@@ -58,10 +58,10 @@
     shift() { return this.gust * (5 * sin(this.t / 47) + 3 * sin(this.t / 19 + 1.3)) * D; }
     at(x, z, out = {}) {
       const p = this.puff(x, z);
-      out.speed = this.mean * (1 + .32 * this.gust * p);
+      out.speed = this.mean * (1 + .32 * this.gust * p) * (this.hit || 1);     // hit: a gust sent by a training level
       out.from = this.from + this.shift() + 4 * D * this.gust * p;
       out.vx = -sin(out.from) * out.speed; out.vz = cos(out.from) * out.speed;
-      out.puff = p;
+      out.puff = this.hit > 1.1 ? 1 : p;
       return out;
     }
   }
@@ -169,7 +169,7 @@
     }
     reset(x, z, heading) {
       Object.assign(this, { x, z, heading, u: .8, v: 0, r: 0, heel: 0, p: 0, y: 0, pitch: 0, windward: 1, sog: 0, puff: 0, flap: 0, righting: 0, boom: 0, boomV: 0, rudder: 0, crewY: 0,
-        capsized: 0, side: 1, slam: 0, assist: 0, face: 1, aws: 0, awa: 0, tws: 0, twa: 0, vmg: 0, drive: 0, sideForce: 0, leeway: 0, load: .3, crewM: 0, waveSlope: 0, spray: 0 });
+        capsized: 0, side: 1, slam: 0, body: 0, bodyT: 0, bodySide: 1, squeeze: 0, way: .8, push: 0, stuck: 0, assist: 0, face: 1, aws: 0, awa: 0, tws: 0, twa: 0, vmg: 0, drive: 0, sideForce: 0, leeway: 0, load: .3, crewM: 0, waveSlope: 0, spray: 0 });
       this.shape = sailShape(this.ctl, .3);
       this.st = strips.map(() => ({ cl: 0, cd: 0, fill: 1, sep: 0, alpha: 0 }));
       this._w = {};
@@ -211,9 +211,11 @@
       const lim = sheetLimit(c.sheet), eb = sign(this.boom) * min(abs(this.boom), 32 * D);
       const vane = sin(-this.awa - eb);
       this.boomV += (vane * 1.9 * this.aws * this.aws * .11 - this.boomV * (.9 + .22 * this.aws)) * dt;
+      if (this.body === 1 && this.boom * this.awa > 0 && abs(this.awa) > 115 * D) this.boomV += (-sign(this.boom) * 2.4 - this.boomV) * min(1, dt * 8);   // rolled gybe: a tug on the sheet brings the boom over
       this.boom += this.boomV * dt;
-      this.slam *= exp(-dt * 4);
-      if (abs(this.boom) > lim) {
+      this.slam *= exp(-dt * 4); this.squeeze *= exp(-dt * .3);
+      if (this.push) { this.boom += clamp(this.push * 62 * D - this.boom, -1.3 * dt, 1.3 * dt); this.boomV = 0; }   // held out against the wind by hand
+      if (abs(this.boom) > lim && !this.push) {
         const s = sign(this.boom), hit = s * this.boomV;
         if (hit > 1.6) this.slam = min(1, hit * .3);
         this.boom = max(lim, abs(this.boom) - 1.9 * dt) * s; if (hit > 0) this.boomV = 0;
@@ -248,7 +250,7 @@
       this.drive = Fx; this.sideForce = Fy; const sailM = Mh;
 
       /* foils */
-      const spd = hypot(this.u, this.v), help = this.capsized ? 0 : this.assist;   // help: 1 while the player is mid tack or gybe
+      const spd = hypot(this.u, this.v), help = this.capsized ? 0 : this.assist, level = this.body ? 0 : help;   // help: 1 while the player is mid tack or gybe
       const rt = clamp(c.tiller, -1, 1) * 38 * D; this.rudder += clamp(rt - this.rudder, -2.4 * dt, 2.4 * dt);
       let hydroM = 0;
       const foil = (x, z, S, slope, stall, defl, e) => {
@@ -270,11 +272,15 @@
       Fy -= .5 * RHO_W * .5 * this.v * abs(this.v) + 25 * this.v;
       N -= 62 * this.u * abs(this.u) * sphi * .55;                  // a heeled hull carves away from its low side
       N -= this.r * (60 + 85 * spd) + 60 * this.r * abs(this.r);
-      if (spd < .9) N += c.tiller * 34 * (1 - spd / .9);            // sculling to escape from irons
+      if (spd < .9 && !this.push && !this.stuck) N += c.tiller * 34 * (1 - spd / .9);            // sculling to escape from irons
       if (help) {                                                   // a well-timed roll: the boat carries its way and keeps turning
         const near = 1 - smooth(35 * D, 60 * D, abs(this.twa));
-        N += help * near * (c.tiller * 150 - this.r * 60); Fx += help * near * max(0, 1.9 - this.u) * 170;
+        N += help * near * (c.tiller * 150 - this.r * 60); Fx += help * near * max(0, min(1.9, this.way * .8) - this.u) * 170;
       }
+
+      /* flattening a rolled boat fans the sail: it wins back the way she had, never more (racing rule 42.3) */
+      if (this.squeeze > .02 && !this.capsized) Fx += this.squeeze * max(0, min(2.6, this.way * .97) - this.u) * 420;
+      if (!help && !this.body && this.squeeze < .05) this.way += (spd - this.way) * dt * .5;
 
       /* waves: ride height, trim and a push down their faces */
       const e = 1.65, hb = sea.height(this.x + sh * e, this.z - ch * e), hs = sea.height(this.x - sh * e, this.z + ch * e);
@@ -295,18 +301,23 @@
       const windward = this.awa >= 0 ? 1 : -1;
       if (c.autoHike) yT2 = clamp(this.crewM / wMg - 2.0 * (this.heel + windward * -0 * D) - 1.5 * this.p, -REACH, REACH) * this.crewSkill;
       else yT2 = this.face * lerp(-.25, REACH, c.hike);
+      if (this.body) {
+        this.bodyT += dt; const s = this.bodySide;
+        if (this.body === 1) yT2 = s * clamp((this.crewM / wMg + 2.4 * (s * 27 * D - this.heel) - .8 * this.p) * s,  -.55, REACH);   // hang on the old side and pull the boat over
+        else { yT2 = clamp(this.crewM / wMg - 3.4 * this.heel - 1.3 * this.p, -REACH, REACH); if (abs(this.heel) < 4 * D && abs(this.p) < .25 && this.bodyT > .35 || this.bodyT > 3) this.body = 0; }  // across, and squeeze it flat
+      }
       if (abs(this.boom) > 1.5 * D) this.face = -sign(this.boom);   // the side the sailor sits on: opposite the boom, steady even dead downwind
-      const vMax = (1.7 + .9 * help) * dt; this.crewY += clamp(yT2 - this.crewY, -vMax, vMax);
+      const vMax = (this.body ? 2.8 : 1.7 + .9 * help) * dt; this.crewY += clamp(yT2 - this.crewY, -vMax, vMax);
       if (abs(this.crewY) > .14) this.side = sign(this.crewY);
       /* by hand: leaning out further than the sail needs rolls the boat to windward, but the sailor balances it before it goes over */
       let arm = this.crewY;
-      if (!c.autoHike) { const need = this.crewM * this.face / wMg, over = arm * this.face - need, run = smooth(100 * D, 135 * D, abs(this.awa));
+      if (!c.autoHike && !this.body) { const need = this.crewM * this.face / wMg, over = arm * this.face - need, run = smooth(100 * D, 135 * D, abs(this.awa));
         const soft = over > 0 ? .30 * tanh(over / .45) : lerp(over, .15 * tanh(over / .2), run); arm = this.face * (need + soft) - (over > 0 ? .35 : .35 * run) * this.p; }
       const relHeel = this.heel - roll * .6;
       let M = sailM + hydroM - (MASS - CREW) * 0 - MASS * G * .33 * tanh(4.6 * relHeel) * max(.12, cphi) + wMg * (arm * cphi + .42 * sphi) + RIG * G * 2.3 * sphi;
       M -= this.p * (95 + 45 * spd);
       M += this.slam * bs * 240 * (1 - .7 * help);
-      M -= help * (this.p * 420 + 2200 * this.heel);
+      M -= level * (this.p * 420 + 2200 * this.heel);
 
       if (this.capsized) {
         this.capsized += dt; Fx = -120 * this.u; Fy = -300 * this.v; N = -140 * this.r;
@@ -332,6 +343,11 @@
       this.vmg = spd * cos(wrap(cog - w.from));
       this.windward = windward;
       if (!isFinite(this.u + this.v + this.r + this.heel)) this.reset(this.x || 0, this.z || 0, this.heading || 0);
+    }
+    /** Throw your weight: on = roll the boat over you, off = cross to the high side and flatten it. */
+    roll(on) {
+      if (on && !this.body && !this.capsized) { this.body = 1; this.bodyT = 0; this.bodySide = this.face; }
+      else if (!on && this.body === 1) { this.body = 2; this.bodyT = 0; if (this.face !== this.bodySide) this.squeeze = smooth(6 * D, 18 * D, this.heel * this.bodySide); }
     }
     rightUp() { if (this.capsized && !this.righting) this.righting = .001; }
   }

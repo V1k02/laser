@@ -84,7 +84,7 @@ h2{font:700 19px/1 var(--head);margin:0}
 #load h1{font-size:58px;margin:0 0 6px}#load p{margin:0;font-size:17px}
 
 /* narrower windows and tablets: the less used buttons fold into a menu */
-@media(max-width:1079px){
+@media(max-width:1179px){
   #menu{display:block}#more{display:none}
   #more.open{display:grid;gap:6px;position:absolute;left:0;top:calc(100% + 8px);width:210px;padding:10px;background:var(--cloth);border-radius:6px;box-shadow:0 8px 28px rgba(4,30,38,.45)}
   #more.open>button,#more.open>label{background:#e3e7e0;min-height:40px}
@@ -95,7 +95,7 @@ h2{font:700 19px/1 var(--head);margin:0}
 /* fingers: bigger targets, bigger steering pad, no key hints */
 @media(pointer:coarse){
   :root{--row:46px}button,#more>label{min-height:44px}
-  .line small,#tag small,kbd,.keys{display:none!important}.thumb{display:block}
+  .line small,#tag small,kbd,.keys,.nk{display:none!important}.thumb{display:block}
   #right{width:calc(300px*var(--g))}#tiller{height:calc(96px*var(--g))}#stick{height:96px}
   #windset input{height:34px}input[type=checkbox]{width:21px;height:21px}
   #left{top:calc(var(--t) + 54px)}
@@ -163,6 +163,36 @@ body{--ks:max(.74,var(--k))}
 @media(max-width:600px){#settings,.flip #settings{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;max-height:45%;border-radius:12px 12px 0 0}.tuning #right{visibility:hidden}.p-cuts,.p-details{display:none!important}}
 @media(max-height:500px){#settings,.flip #settings{top:8px;transform:none;max-height:calc(100% - 16px);width:min(340px,46vw)}#settings header{padding:8px 12px 6px}#setbody{padding:2px 12px 12px}.p-cuts,.p-details{display:none!important}}
 
+/* ---------- training ---------- */
+#task{display:grid;gap:6px;justify-items:center;font-size:17px}#task b{font-weight:600}#task i{display:block;width:150px;height:6px;border-radius:3px;background:linear-gradient(90deg,#ff8a5e var(--v,0%),rgba(255,255,255,.25) var(--v,0%))}
+#say #body{min-height:54px;padding:0 24px;font-size:17px;touch-action:none;background:var(--cloth);color:var(--ink);box-shadow:0 4px 14px rgba(4,30,38,.35)}#say #body.on{background:#ff8a5e}
+#recap{background:var(--sea);color:#fff}#recap:hover{background:#0b4855}
+#levels{position:fixed;inset:0;z-index:6;overflow:auto;touch-action:pan-y;color:#fff;background:rgba(5,42,53,.93);padding:max(24px,var(--t)) max(5vw,var(--r)) 40px max(5vw,var(--l))}
+#levels header{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center;max-width:1180px;margin:0 auto}#levels h2{font-size:clamp(38px,5vw,58px)}#levels header p{margin:0;font-size:17px;grid-row:2;grid-column:1/-1}#levels header button{color:var(--ink);min-height:44px}
+body:has(#levels:not([hidden])) #home{visibility:hidden}
+#groups{max-width:1180px;margin:0 auto}#levels h3{font:700 24px/1 var(--head);margin:30px 0 10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(252px,1fr));gap:10px}
+.lev{display:grid;grid-template-columns:34px 1fr auto;gap:2px 8px;align-items:baseline;align-content:center;text-align:left;white-space:normal;min-height:76px;padding:10px 14px;color:var(--ink);border-radius:6px}
+.lev b{font:700 20px/1.1 var(--head)}.lev .no{font:700 24px/1 var(--head);color:var(--sea);grid-row:1/3;align-self:center}.lev small{grid-column:2/-1;font-size:14px;font-weight:500;color:var(--dim)}
+.lev.up{box-shadow:0 0 0 3px #ff8a5e}.got{white-space:nowrap}.got svg{width:16px;height:16px;fill:#cfd5cf}.got svg.y{fill:#d9620f}
+#lesson{position:fixed;right:var(--r);top:50%;transform:translateY(-50%);width:min(410px,calc(100vw - 20px));max-height:calc(100% - 28px);display:flex;flex-direction:column;z-index:6;overflow:hidden}
+#lesson header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px 8px}#lesson h2{font-size:27px}#lesson header button{background:#e3e7e0;min-height:40px;flex:none}
+#lbody{overflow:auto;padding:0 18px 6px;font-size:16px;line-height:1.42;touch-action:pan-y}#why{margin:0 0 12px}
+#plan{width:100%;height:190px;display:block;border-radius:6px;background:#a9cfd2}
+#steps{margin:12px 0 4px;padding:0;list-style:none;display:grid;gap:2px}#steps li{display:grid;grid-template-columns:24px 1fr;padding:6px 8px;border-radius:5px}#steps li::before{content:attr(data-n);font-weight:600;color:var(--sea)}
+.watching #steps li{color:var(--dim)}.watching #steps li.on{background:var(--sea);color:#fff}.watching #steps li.on::before{color:#fff}
+#lesson footer{display:flex;gap:8px;padding:10px 18px 16px}#lesson footer button{flex:1;min-height:50px;font-size:17px;background:#e3e7e0}#lesson footer button.main{background:var(--red);color:#fff}
+.watching #why{display:none}
+#result{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 32px));padding:24px;text-align:center;z-index:6;font-size:17px;animation:rise .35s ease-out}#result h2{font-size:32px}#result p{margin:8px 0 18px}#stars svg{width:52px;height:52px;fill:#d3d6d0}#stars svg.y{fill:#e2711d}
+#result button{width:100%;min-height:48px;background:#e3e7e0}#result #next{background:var(--red);color:#fff;font-size:18px}#result div:last-child{display:flex;gap:8px;margin-top:8px}
+body.lesson :is(#air,#right,#say,#top){visibility:hidden}
+@media(max-width:600px){#lesson{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;max-height:64%;border-radius:12px 12px 0 0}body.lesson #left{visibility:hidden}#lesson header{padding:12px 14px 6px}#lbody{padding:0 14px 4px}#lesson footer{padding:8px 14px max(12px,env(safe-area-inset-bottom))}.watching #steps li:not(.on){display:none}.watching #steps li.on{min-height:82px;align-items:center}#plan{height:150px}#lesson:not(.watching) #plan{display:none}#levels header p{grid-column:1/-1}#task{font-size:15px;gap:4px}#top>button{padding:0 10px}}
+@media(max-height:500px){#lesson{top:8px;transform:none;max-height:calc(100% - 16px);width:min(360px,48vw)}body.lesson #left{visibility:hidden}#lesson header{padding:8px 12px 4px}#lbody{padding:0 12px;font-size:15px}#lesson footer{padding:6px 12px 10px}#lesson footer button{min-height:44px}.watching #steps li:not(.on){display:none}#plan{height:130px}#lesson:not(.watching) #plan{display:none}#task i{width:110px;height:4px}#task{font-size:14px;gap:3px}#say #body{min-height:46px}.level #say{left:calc(var(--l) + 306px)}.level.flip #say{left:calc(var(--l) + 130px);right:calc(var(--r) + 306px)}#result{padding:12px 20px}#stars svg{width:34px;height:34px}#result p{margin:4px 0 10px}#result button{min-height:42px}}
+@media(prefers-reduced-motion:reduce){#result{animation:none}}
+
+@media(max-width:600px){.level #pull{height:calc((100dvh - var(--t) - var(--b) - 376px - 72px*(var(--g) - 1))*var(--p))}}
+@media(max-width:600px) and (max-height:600px){#say{gap:4px}#say>*{padding:4px 10px}#task{font-size:14px;gap:3px}#task i{height:4px}#say #body{min-height:44px}body:not(.level) #say:has(#body:not([hidden])) #tell{display:none}.level #stow{min-height:36px}}
+
 /* ---------- main menu ---------- */
 body.home:not(.tuning) :is(#top,#left,#air,#right,#say){visibility:hidden!important}
 body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidden}
@@ -173,7 +203,7 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
 #go{display:grid;gap:12px;width:min(360px,100%)}
 #go>button{min-height:58px;font:700 23px/1 var(--head);border-radius:6px;text-align:left;padding:0 20px;box-shadow:0 8px 24px rgba(4,30,38,.3)}
 #sail{background:var(--red);color:#fff;transition:padding .2s ease}#sail:hover{background:#e0451d;padding-left:28px}
-#racing{color:var(--ink)}
+#racing,#school{color:var(--ink)}
 #windpick{display:grid;gap:6px;font-weight:600;font-size:15px;margin-top:4px}
 #winds{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:rgba(5,42,53,.62);padding:4px;border-radius:6px}
 #winds button{background:none;color:#fff;min-height:48px;padding:4px 2px;display:grid;align-content:center;font-size:15px;line-height:1.15}#winds b{font-weight:600}#winds span{font-size:13px;font-weight:500}
@@ -182,7 +212,8 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
 #home>*{animation:rise .7s cubic-bezier(.2,.7,.2,1) both}#go{animation-delay:.12s!important}
 @keyframes rise{from{opacity:0;transform:translateY(18px)}}@keyframes ruffle{from{stroke-dashoffset:140}to{stroke-dashoffset:0}}
 @media(max-width:600px),(max-width:900px) and (orientation:portrait){#home{align-content:space-between;justify-items:stretch;padding:max(28px,var(--t)) 22px max(20px,var(--b));background:linear-gradient(180deg,rgba(5,42,53,.72),transparent 36%,transparent 48%,rgba(5,42,53,.86) 78%)}#go{width:100%;max-width:520px;justify-self:center}#brand p{margin-top:8px}}
-@media(max-height:500px){#home{grid-template:auto/1fr min(340px,46vw);align-items:center;gap:20px;background:linear-gradient(90deg,rgba(5,42,53,.55),rgba(5,42,53,.25) 50%,rgba(5,42,53,.6))}#go{gap:8px;width:100%}#go>button{min-height:46px}#brand strong{font-size:clamp(56px,11vw,96px)}#brand svg{width:64px}}
+@media(max-width:600px) and (max-height:680px){#home{padding-top:max(18px,var(--t));padding-bottom:max(8px,var(--b));gap:10px}#go{gap:8px}#go>button{min-height:50px}#brand svg{width:56px}#brand strong{font-size:60px}#plan{height:132px}}
+@media(max-height:500px){#home{grid-template:auto/1fr min(340px,46vw);align-items:center;gap:20px;background:linear-gradient(90deg,rgba(5,42,53,.55),rgba(5,42,53,.25) 50%,rgba(5,42,53,.6))}#go{gap:8px;width:100%}#go>button{min-height:42px;font-size:19px}#go #windpick{gap:3px}#winds button{min-height:40px}#brand strong{font-size:clamp(56px,11vw,96px)}#brand svg{width:64px}}
 @media(prefers-reduced-motion:reduce){#home>*,#brand path{animation:none}#sail{transition:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -190,8 +221,8 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
 <body class="home">
 <canvas id="sea" aria-label="3D view of your dinghy at sea. Drag to look around, scroll to zoom."></canvas>
 
-<nav id="top"><h1>Catspaw</h1><button id="race">Start race</button><button id="pause">Pause</button><button id="menu" aria-expanded="false" aria-controls="more">Menu</button>
-  <div id="more"><button id="cam">Chase view</button><button id="snd" aria-pressed="false">Sound off</button><button id="help">How to sail</button><button id="set">Settings</button><button id="gohome">Main menu</button></div></nav>
+<nav id="top"><h1>Catspaw</h1><button id="race">Start race</button><button id="recap" hidden>Lesson</button><button id="pause">Pause</button><button id="menu" aria-expanded="false" aria-controls="more">Menu</button>
+  <div id="more"><button id="cam">Chase view</button><button id="snd" aria-pressed="false">Sound off</button><button id="help">How to sail</button><button id="toschool">Training</button><button id="set">Settings</button><button id="gohome">Main menu</button></div></nav>
 
 <div id="left">
   <section id="speed" class="pan" aria-label="Boat speed"><b id="kn">0.0</b><span>knots</span><div id="bar"><div id="pct"></div></div><span id="pctv"></span>
@@ -204,7 +235,7 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
   <div id="now">Wind <span id="tws"></span> kn<span class="nw"> now</span></div><div id="windset"><label for="wind"><span>Average</span><span id="windv"></span></label><input id="wind" type="range" min="4" max="24" step="1" aria-label="Average wind strength"></div>
   <canvas id="chart" aria-label="Chart of the course. Darker water is a gust."></canvas></section>
 
-<div id="say"><div id="clock" hidden></div><div id="tell" role="status" hidden></div><button id="righting" hidden>Right the boat (Space)</button></div>
+<div id="say"><div id="clock" hidden></div><div id="task" hidden><b></b><i></i></div><div id="tell" role="status" hidden></div><button id="righting" hidden>Right the boat (Space)</button><button id="body" hidden></button></div>
 
 <section id="right" class="pan" aria-label="Sail sections and tiller"><h2>Sail from above</h2><canvas id="cuts" aria-label="Sail cross-sections at head, middle and foot, showing depth, draft position and twist"></canvas>
   <div id="tiller" role="group" aria-label="Steering. Drag left or right, or use the arrow keys."><div id="stick"></div><span class="keys">Steer: arrow keys or drag</span><span class="thumb">Drag to steer</span></div></section>
@@ -213,6 +244,7 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
   <p>The wind blows from the top of the chart. You can't sail within about 40° of it, so zigzag upwind and trim the sail until it just stops luffing. Dark ruffled patches on the water are gusts.</p>
   <p>The buttons under the speed bring up each line. Drag its handle down for more, up for less. You can also press the ropes and the daggerboard on the boat itself.</p>
   <p>To tack or gybe, hold the turn until the bow (or stern) passes through the wind, then let go. The boat settles on the new side and eases the sheet for you.</p>
+  <p>In light wind, roll the boat with your weight: hold the roll button<span class="nk"> (X)</span> as you pass through the wind, and let go once the boom is across. Training in the main menu teaches this and 17 other skills.</p>
   <dl><dt>Steer<kbd>Left, Right</kbd></dt><dd>Drag the pad at the bottom, or use the keys.</dd><dt>Mainsheet<kbd>Up, Down</kbd></dt><dd>All the way in bends the boom down until the two blocks meet. Too far in stalls the sail, too far out makes it luff.</dd><dt>Vang<kbd>R, F</kbd></dt><dd>More when it's windy: less twist, more mast bend, a flatter sail.</dd><dt>Cunningham<kbd>T, G</kbd></dt><dd>More when it's windy: stops the draft blowing aft and opens the head. Off in light air and downwind.</dd><dt>Outhaul<kbd>Y, H</kbd></dt><dd>Eased for power on reaches and runs, tighter upwind and in strong wind.</dd><dt>Hiking<kbd>E, Q</kbd></dt><dd>Lean out to keep the boat flat. Automatic unless you move it. Settings can also trim the sheet, vang, cunningham and outhaul for you.</dd><dt>Daggerboard<kbd>B, N</kbd></dt><dd>Down upwind, part up on a run.</dd></dl>
   <p class="keys">C changes the view, P pauses and Space rights a capsized boat.</p>
   <p>The dark tick on each button is the coach's suggested setting. On the sail, red and green telltales stream straight back when the flow is attached.</p>
@@ -226,10 +258,18 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
 
 <main id="home" hidden>
   <div id="brand"><svg viewBox="0 0 120 84" aria-hidden="true"><circle cx="92" cy="17" r="12"/><path d="M6 36c9-8 18-8 27 0s18 8 27 0 18-8 27 0 18 8 27 0M18 54c8-7 16-7 24 0s16 7 24 0 16-7 24 0M32 71c7-6 14-6 21 0s14 6 21 0"/></svg><strong>Catspaw</strong><p>One boat, one sail, and whatever the wind brings.</p></div>
-  <div id="go"><button id="sail">Set sail</button><button id="racing">Race three rivals</button>
+  <div id="go"><button id="sail">Set sail</button><button id="school">Training</button><button id="racing">Race three rivals</button>
     <div id="windpick"><span id="wl">Wind</span><div id="winds" role="radiogroup" aria-labelledby="wl"></div></div>
     <div id="sub"><button id="set2">Settings</button><button id="learn">How to sail</button><span id="best"></span></div></div>
 </main>
+
+<main id="levels" hidden aria-label="Training"><header><h2>Training</h2><p>Read how it works, watch it done, then try it yourself.</p><button id="ashore">Main menu</button></header><div id="groups"></div></main>
+
+<section id="lesson" class="pan" hidden aria-label="Lesson"><header><h2></h2><button id="lessonx">All levels</button></header>
+  <div id="lbody"><p id="why"></p><canvas id="plan" aria-label="The manoeuvre seen from above. Wind blows from the top."></canvas><ol id="steps"></ol></div>
+  <footer><button id="watch">Watch it</button><button id="tryit">Try it</button></footer></section>
+
+<section id="result" class="pan" hidden role="dialog" aria-label="Level result"><div id="stars"></div><h2></h2><p></p><button id="next">Next level</button><div><button id="redo">Again</button><button id="tolevels">All levels</button></div></section>
 
 <div id="load"><h1>Catspaw</h1><p id="stage">Rigging the boat…</p></div>
 
@@ -239,6 +279,7 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
 <script src="js/world.js"></script>
 <script src="js/rig.js"></script>
 <script src="js/game.js"></script>
+<script src="js/school.js"></script>
 <script type="module">
 const stage = document.getElementById('stage');
 try {

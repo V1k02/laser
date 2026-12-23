@@ -15,6 +15,7 @@ A single-handed dinghy sailing simulator in the browser, built with Three.js and
 | Outhaul | Y / H |
 | Hiking | E / Q |
 | Daggerboard | B / N |
+| Roll the boat, or push the boom out in irons (hold) | X |
 | View, pause, right a capsize | C, P, Space |
 
 The buttons under the speed bring up each line: drag its handle down for more, up for less. You can also press the ropes and the daggerboard on the boat itself.
@@ -25,12 +26,17 @@ On a phone or tablet the mainsheet stays out for one thumb while the other steer
 
 To tack or gybe, hold the turn until the boat passes through the wind and let go. It settles on the new side by itself.
 
+## Training
+
+Eighteen levels, from finding the wind to roll tacks. Each one explains a skill, shows it being sailed, then hands you the boat and scores your attempt. The demonstrations are not recordings: a virtual player sails them through the same controls and physics as you.
+
 ## Code
 
 - `js/physics.js`: wind, waves, sail shape and boat dynamics. The sail is split into seven strips, each with its own depth, draft position, twist and angle of attack.
 - `js/rig.js`: bending mast, cloth sail, ropes, telltales and the sailor.
 - `js/world.js`: sky, sea, coast, wakes and spray.
 - `js/game.js`: input, instruments, trim coach, race and rivals.
+- `js/school.js`: the training levels, their demonstrations and scoring.
 - `blender/build_models.py`: builds every model and exports `models.glb`.
 
 ## Run and test
@@ -43,6 +49,7 @@ node tests/polar.js controls     # effect of each control
 node tests/polar.js manoeuvres   # tacks and gybes
 node tests/hike.js               # hiking by hand and automatically
 node tests/helm.js               # tacks and gybes as a player does them
+node tests/school.js              # sails every training level
 node tests/race.js 13            # a full race in 13 knots
 ```
 
