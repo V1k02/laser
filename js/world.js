@@ -83,7 +83,7 @@
         uSun: { value: this.sun }, uDetail: { value: detail }, uGust: { value: gust }, uCloud: { value: new THREE.Vector2(.1, .3) }, uOvercast: { value: 0 },
         uWave: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWave2: { value: Array.from({ length: 8 }, () => new THREE.Vector2()) },
         uT: { value: 0 }, uCenter: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() }, uWindDir: { value: new THREE.Vector2(0, 1) },
-        uWind: { value: 6 }, uHs: { value: .2 }, uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uGustAmt: { value: 1 },
+        uWind: { value: 6 }, uHs: { value: .2 }, uRefl: { value: null }, uMirror: { value: 1 }, uReflM: { value: new THREE.Matrix4() }, uGustAmt: { value: 1 },
         uBoat: { value: Array.from({ length: 5 }, () => new THREE.Vector4(1e5, 1e5, 0, 1)) }, uBoatS: { value: [0, 0, 0, 0, 0] }
       };
       this.horizon = new THREE.Color(.56, .72, .85);
@@ -150,7 +150,7 @@
             gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
           }`,
         fragmentShader: SKY + /* glsl */`
-          uniform vec4 uWave[8]; uniform vec2 uWave2[8]; uniform sampler2D uGust, uRefl; uniform mat4 uReflM;
+          uniform vec4 uWave[8]; uniform vec2 uWave2[8]; uniform float uMirror; uniform sampler2D uGust, uRefl; uniform mat4 uReflM;
           uniform vec2 uDrift, uWindDir; uniform float uT, uWind, uHs, uGustAmt; uniform vec4 uBoat[5]; uniform float uBoatS[5];
           varying vec2 vP; varying vec3 vW; varying float vH;
           float puffAt(vec2 p) { p -= uDrift; return clamp((.68 * texture2D(uGust, p / 420.0).r + .32 * texture2D(uGust, p / 150.0 + vec2(.37, .11)).r - .5) * 2.6, -1.0, 1.0) * uGustAmt; }
@@ -185,7 +185,7 @@
             float nv = max(dot(N, V), 0.0), F = .02 + .98 * pow(1.0 - nv, 5.0); F *= mix(.92, .60, far);
             vec3 refl = sky(R, 1.0 - .55 * far);
             vec4 rp = uReflM * vec4(vW.x, 0.0, vW.z, 1.0); vec2 ruv = rp.xy / rp.w + N.xz * vec2(.10, .16) * mix(1.0, .25, far);
-            vec4 pr = texture2D(uRefl, ruv); refl = mix(refl, pr.rgb / max(pr.a, .001), pr.a);
+            vec4 pr = texture2D(uRefl, ruv); pr *= uMirror; refl = mix(refl, pr.rgb / max(pr.a, .001), pr.a);
             /* light scattered back out of the water: greener and brighter through the crests */
             float crest = clamp(vH / max(uHs, .05) * .9 + .45, 0.0, 1.6), back = pow(max(dot(V, -uSun) * .5 + .5, 0.0), 3.0);
             vec3 body = mix(vec3(.004, .040, .060), vec3(.010, .125, .135), crest * .42 + .12) + vec3(.012, .16, .13) * crest * crest * back * .32;
@@ -209,12 +209,14 @@
       this.water = new THREE.Mesh(g, m); this.water.frustumCulled = false; this.scene.add(this.water);
     }
     makeReflection() {
-      this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 });
+      this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
       this.u.uRefl.value = this.rt.texture; this.rcam = new THREE.PerspectiveCamera();
       this.clip = [new THREE.Plane(new THREE.Vector3(0, 1, 0), .12)];
     }
+    /** Reflections: size of the mirror image as a share of the screen, 0 for none. */
+    setQuality(shadow, mirror) { this.light.castShadow = shadow; this.mirror = mirror; this.u.uMirror.value = mirror ? 1 : 0; }
     renderReflection(cam, w, h, hide) {
-      const k = .5; if (this.rt.width !== (w * k | 0) || this.rt.height !== (h * k | 0)) this.rt.setSize(Math.max(4, w * k | 0), Math.max(4, h * k | 0));
+      const k = this.mirror ?? .5; if (!k) return; if (this.rt.width !== (w * k | 0) || this.rt.height !== (h * k | 0)) this.rt.setSize(Math.max(4, w * k | 0), Math.max(4, h * k | 0));
       const c = this.rcam, r = this.renderer, dir = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
       cam.getWorldDirection(dir);
       c.position.set(cam.position.x, -cam.position.y, cam.position.z);

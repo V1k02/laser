@@ -192,6 +192,7 @@
       this.sleeve = new Rope(this.g, .040, 0xe6e4db, 24); this.sleeve.mesh.material.roughness = .6;
       const R = (k, n, r = .0062) => new Rope(this.g, r, LINES[k], n);
       this.rope = { sheet: R('sheet', 24, .0072), trav: new Rope(this.g, .005, 0xd8d3c4, 5), vang1: R('vang', 2), vang2: R('vang', 2), vang3: R('vang', 2), cun: R('cunningham', 4), out: R('outhaul', 4), leech: new Rope(this.g, .006, 0xd5d8d6, 14) };
+      { const m = this.rope.leech.mesh; m.castShadow = m.receiveShadow = false; m.material.emissive.set(0xd9d6ca); m.material.emissiveIntensity = .55; }   // as bright as the cloth it is sewn into, or it reads as a dark dotted line
       this.tales = [];
       const tg = [0x1f8f45, 0xc22a1a];
       for (const h of [.30, .52, .74]) for (const e of [1, -1]) {

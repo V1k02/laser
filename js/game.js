@@ -85,7 +85,8 @@
   /* lines that can look after themselves; touching one by hand takes it back */
   const AUTO = { sheet: 'autoSheet', vang: 'autoVang', cunningham: 'autoCunningham', outhaul: 'autoOuthaul', hike: 'autoHike' };
   /* what the player can change about the screen; null means pick by screen size */
-  const UI = { style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, hide: [] };
+  const UI = { gfx: 'auto', sharp: 100, shadow: true, mirror: true, style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, hide: [] };
+  const GFX = { low: { sharp: 50, shadow: false, mirror: false }, medium: { sharp: 70, shadow: true, mirror: true }, high: { sharp: 100, shadow: true, mirror: true } };
   const WINDS = [[6, 'Light'], [11, 'Steady'], [16, 'Fresh'], [21, 'Strong']];
   const PARTS = [...CONTROLS.map(c => [c.id, c.name]), ['guide', 'Set for me'], ['air', 'Wind dial'], ['cuts', 'Sail from above'], ['details', 'Speed details']];
 
@@ -94,7 +95,7 @@
       this.models = models;
       const r = this.renderer = new THREE.WebGLRenderer({ canvas: $('sea'), antialias: true, powerPreference: 'high-performance' });
       r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .92; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.autoClear = true;
-      this.scale = Math.min(devicePixelRatio || 1, TOUCH ? 1.25 : 1.75);
+      this.scale = Math.min(devicePixelRatio || 1, 2);
       this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(46, 1, .12, 6000);
       this.world = new World(r, this.scene); this.world.cam = this.cam; this.world.addCoast(models);
       this.wind = new P.Wind(11, 0); this.wind.t = 20; this.sea = new P.Sea(this.wind);
@@ -104,7 +105,7 @@
       this.placeCourse(); this.sound = new Sound(); this.keys = {}; this.steer = 0; this.time = 0; this.cams = { mode: 0, az: 0, el: 0, zoom: 1, h: this.me.heading }; this.eye = new THREE.Vector3(); this.look = new THREE.Vector3();
       this.assist = { coach: true, push: false }; this.acc = 0; this.fps = 60; this.trail = []; this.stars = {};
       Object.assign(this.me.ctl, P.rigGuide(11, 46 * D), { sheet: .84, autoHike: true, autoVang: false, autoCunningham: false, autoOuthaul: false });
-      this.ui = { ...UI, hide: [] }; this.buildUI(); this.buildSettings(); this.restore(); this.applyUI(); this.resize(); if (TOUCH) this.openRope('sheet', true); addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe($('sea'));
+      this.ui = { ...UI, hide: [] }; this.buildUI(); this.buildSettings(); this.restore(); this.applyUI(); this.resize(); if (TOUCH) this.openRope('sheet', true); addEventListener('resize', () => { this.applyGfx(); this.resize(); }); new ResizeObserver(() => this.resize()).observe($('sea'));
       this.last = performance.now(); requestAnimationFrame(t => this.frame(t));
     }
     /* ---------- main menu: the boat sails itself behind it ---------- */
@@ -131,6 +132,9 @@
       const row = (k, name, min, max) => `<label class="slide"><span>${name}</span><output id="o-${k}"></output><input type="range" id="u-${k}" min="${min}" max="${max}" step="5"></label>`;
       const seg = (k, name, opts) => `<div class="seg" role="radiogroup" aria-label="${name}"><span>${name}</span><div>${opts.map(([v, n]) => `<button role="radio" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`;
       $('setui').innerHTML = seg('style', 'Trim buttons', [['full', 'Full'], ['compact', 'Compact']]) + row('size', 'Button size', 60, 130) + row('rope', 'Rope size', 60, 130) + row('pad', 'Steering pad size', 70, 140) + row('solid', 'Panel solidity', 35, 100) + seg('flip', 'Buttons on the', [['0', 'Left'], ['1', 'Right']]);
+      $('setgfx').innerHTML = seg('gfx', 'Quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Mid'], ['high', 'High']]) + row('sharp', 'Sharpness', 40, 100) + seg('shadow', 'Shadows', [['0', 'Off'], ['1', 'On']]) + seg('mirror', 'Reflections', [['0', 'Off'], ['1', 'On']]) + '<p id="gfxnow"></p>';
+      $('u-sharp').addEventListener('input', e => this.setGfx('sharp', +e.target.value));
+      $('setgfx').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) this.setGfx(b.dataset.k, b.dataset.k === 'gfx' ? b.dataset.v : b.dataset.v === '1'); });
       $('setshow').innerHTML = PARTS.map(([k, n]) => `<label class="p-${k}"><input type="checkbox" data-part="${k}">${n}</label>`).join('');
       for (const k of ['size', 'rope', 'pad', 'solid']) $('u-' + k).addEventListener('input', e => { this.ui[k] = +e.target.value; this.applyUI(); });
       $('setui').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; this.ui[b.dataset.k] = b.dataset.k === 'flip' ? b.dataset.v === '1' : b.dataset.v; this.applyUI(); });
@@ -147,7 +151,37 @@
       if (open === !$('settings').hidden) return; $('settings').hidden = !open; document.body.classList.toggle('tuning', open); this.menu(false);
       if (open) { this.wasPaused = this.paused; if (!this.home) this.setPause(true); $('setdone').focus({ preventScroll: true }); } else { if (!this.home) this.setPause(!!this.wasPaused); this.save(); }
     }
+    /* ---------- graphics: Auto starts sharp and only gives something up if that really makes it smoother ---------- */
+    dpr() { return Math.min(devicePixelRatio || 1, 3); }
+    setGfx(k, v) {
+      const u = this.ui; if (k === 'gfx') { u.gfx = v; Object.assign(u, GFX[v]); }
+      else { if (u.gfx === 'auto') Object.assign(u, { sharp: Math.round(this.scale / this.dpr() * 20) * 5, shadow: this.auto.shadow, mirror: !!this.auto.mirror }); u.gfx = 'custom'; u[k] = v; }
+      this.applyUI();
+    }
+    applyGfx() {
+      const u = this.ui, d = this.dpr(), auto = u.gfx === 'auto', key = [d, auto, !auto && [u.sharp, u.shadow, u.mirror]].join(); if (key === this.gfxKey) return; this.gfxKey = key;
+      this.auto = { shadow: true, mirror: .5, scale: Math.min(d, 2) }; this.tune = null; this.useGfx(auto ? this.auto : { shadow: u.shadow, mirror: u.mirror ? .5 : 0, scale: Math.max(.4, d * u.sharp / 100) });
+    }
+    useGfx(q) { this.scale = q.scale; this.world.setQuality(q.shadow, q.mirror); this.resize(); }
+    /** Every second or two on Auto. A step that gains nothing is taken back: the phone is capping the frame rate (battery saver), not struggling. */
+    tuneGfx() {
+      const A = this.auto, d = this.dpr(), top = Math.min(d, 2), low = Math.min(top, Math.max(1, d * .5)), f = this.fps, T = this.tune;
+      if (T && T.from) { if (f < T.was * 1.08) { this.auto = T.from; this.useGfx(T.from); this.tune = { hold: f }; return; } this.tune = null; }
+      if (this.tune && f > this.tune.hold * .75) return;
+      const from = { ...A }, step = () => { this.tune = { from, was: f }; this.dropped = 1; this.useGfx(A); };
+      if (f < 38 && A.scale > low + .01) { A.scale = Math.max(low, A.scale * .85); step(); }
+      else if (f < 30 && A.mirror > .3) { A.mirror = .25; step(); }
+      else if (f < 30 && A.shadow) { A.shadow = false; step(); }
+      else if (f < 24 && A.scale > .8) { A.scale = Math.max(.8, A.scale * .8); step(); }
+      else if (f > 57 && A.scale < top && !this.dropped) { A.scale = Math.min(top, A.scale * 1.08); this.useGfx(A); }
+    }
+    showGfx() {
+      const u = this.ui, a = u.gfx === 'auto', A = this.auto, v = { gfx: u.gfx, shadow: +(a ? A.shadow : u.shadow), mirror: +!!(a ? A.mirror : u.mirror) }, s = a ? Math.round(this.scale / this.dpr() * 100) : u.sharp;
+      for (const b of document.querySelectorAll('#setgfx [data-k]')) b.setAttribute('aria-checked', b.dataset.v === String(v[b.dataset.k])); if (document.activeElement !== $('u-sharp') || a) $('u-sharp').value = s; $('o-sharp').textContent = s + '%';
+      const c = this.renderer.domElement; $('gfxnow').textContent = `${c.width} × ${c.height} at ${Math.round(this.fps)} frames a second.${a ? ' Auto lowers detail only when the game runs slowly.' : ''}`;
+    }
     applyUI() {
+      this.applyGfx(); this.showGfx();
       const u = this.ui, small = this.small.matches, v = { style: u.style ?? (small ? 'compact' : 'full'), size: u.size ?? (small ? 90 : 100), rope: u.rope ?? (small ? 80 : 100), pad: u.pad, solid: u.solid, flip: u.flip }, S = document.body.style, C = document.body.classList;
       for (const [k, n] of [['size', '--k'], ['rope', '--p'], ['pad', '--g'], ['solid', '--o']]) { S.setProperty(n, v[k] / 100); $('u-' + k).value = v[k]; $('o-' + k).textContent = v[k] + '%'; }
       C.toggle('compact', v.style === 'compact'); C.toggle('flip', v.flip);
@@ -491,7 +525,8 @@
       }
       this.draw(run, dt);
       this.fps += (1 / dt - this.fps) * .04; this.fc = (this.fc || 0) + 1;                 // keep it smooth on slower machines
-      if (this.fc % 90 === 0 && !document.hidden) { const top = Math.min(devicePixelRatio || 1, 1.75); if (this.fps < 38 && this.scale > .7) { this.scale = Math.max(.7, this.scale * .85); this.resize(); } else if (this.fps > 57 && this.scale < top && !this.dropped) { this.scale = Math.min(top, this.scale * 1.08); this.resize(); } if (this.fps < 38) this.dropped = 1; }
+      if (this.fc % 90 === 0 && this.fc > 170 && !document.hidden && this.ui.gfx === 'auto') this.tuneGfx();
+      if (this.fc % 20 === 0 && !$('settings').hidden) this.showGfx();
     }
     effects(dt) {
       for (const b of [this.me, ...this.rivals.map(r => r.b)]) {
@@ -555,7 +590,7 @@
     /** In the capsize level the ropes come first. */
     readyToRight() { const V = this.level; return !(V && V.L.over && V.mode === 'try') || V.run.i > 2; }
     prog(b, o) { if (o.done) return 1e6 - o.done; const t = o.leg < 3 ? COURSE.marks[o.leg].p : [clamp(b.x, -38, 40), 0]; return (o.ok ? 1000 : 0) + o.leg * 1000 - Math.hypot(b.x - t[0], b.z - t[1]); }
-    ctx(id) { const c = $(id), r = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight; if (!w) return null; if (c.width !== (w * r | 0) || c.height !== (h * r | 0)) { c.width = w * r | 0; c.height = h * r | 0; } const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); return [g, w, h]; }
+    ctx(id) { const c = $(id), r = this.dpr(), w = c.clientWidth, h = c.clientHeight; if (!w) return null; if (c.width !== (w * r | 0) || c.height !== (h * r | 0)) { c.width = w * r | 0; c.height = h * r | 0; } const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); return [g, w, h]; }
     dial() {                                                        // bow up: true wind, apparent wind, boom
       const q = this.ctx('dial'); if (!q) return; const [g, w, h] = q, b = this.me, r = Math.min(w, h) / 2 - 13; g.translate(w / 2, h / 2);
       const at = (a, d) => [Math.sin(a) * d, -Math.cos(a) * d];

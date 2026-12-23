@@ -151,7 +151,7 @@ body{--ks:max(.74,var(--k))}
 #setbody{overflow:auto;padding:2px 16px 16px;touch-action:pan-y;overscroll-behavior:contain}
 #settings h3{font:700 18px/1 var(--head);margin:18px 0 8px}#setbody>h3:first-child{margin-top:4px}
 .line[data-auto] .long::after{content:" auto";font-size:13px;font-weight:500;color:var(--dim)}
-#setui{display:grid;gap:10px}
+#setui,#setgfx{display:grid;gap:10px}#gfxnow{margin:0;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}#setgfx .seg button{padding:0 12px}
 .slide{display:grid;grid-template-columns:1fr auto;font-weight:600;font-size:15px}.slide output{font-variant-numeric:tabular-nums;color:var(--dim)}.slide input{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--sea);touch-action:pan-y}
 .seg{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600;font-size:15px}.seg>div{display:flex;background:#dfe3dd;border-radius:5px;padding:3px}
 .seg button{background:none;min-height:36px;padding:0 14px}.seg button[aria-checked=true]{background:#fff;box-shadow:0 1px 4px rgba(4,30,38,.3)}
@@ -252,6 +252,7 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
 
 <section id="settings" class="pan" hidden role="dialog" aria-label="Settings"><header><h2>Settings</h2><button id="reset">Reset</button><button id="setdone">Done</button></header>
   <div id="setbody"><h3>Automatic</h3><div class="checks"><label><input type="checkbox" id="a-sheet">Auto sheet</label><label><input type="checkbox" id="a-vang">Auto vang</label><label><input type="checkbox" id="a-cunningham">Auto cunningham</label><label><input type="checkbox" id="a-outhaul">Auto outhaul</label><label><input type="checkbox" id="a-hike">Auto hike</label></div>
+  <h3>Graphics</h3><div id="setgfx"></div>
   <h3>Controls</h3><div id="setui"></div>
   <h3>Show on screen</h3><div id="setshow" class="checks"></div>
   <h3>Sailing</h3><div class="checks"><label class="wide"><input type="checkbox" id="a-coach">Coach tips and marks</label><label class="keys"><input type="checkbox" id="a-push">Arrow keys push the tiller, so the boat turns the other way</label></div><i id="windhome"></i></div></section>
