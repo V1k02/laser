@@ -145,6 +145,15 @@
     }
   }
 
+  /** Traveller block: a small sheave on the traveller line with the mainsheet sheave on top. +Y points along the sheet. */
+  function travellerBlock() {
+    const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x1b1f21, roughness: .5 }), steel = new THREE.MeshStandardMaterial({ color: 0xb9c0c2, roughness: .3, metalness: .8 });
+    for (const [y, r] of [[0, .019], [.046, .027]]) for (const [z, w, k, m] of [[0, .020, .7, steel], [-.012, .007, 1, dark], [.012, .007, 1, dark]]) {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(r * k, r * k, w, 16), m); c.rotation.x = Math.PI / 2; c.position.set(0, y, z); c.castShadow = true; g.add(c);
+    }
+    return g;
+  }
+
   /* ---------- one complete boat ---------- */
   class BoatView {
     constructor(world, models, opt) {
@@ -158,6 +167,8 @@
       const get = n => hull.getObjectByName(n);
       this.rudder = get('Rudder'); this.ext = get('TillerExt'); this.boom = get('Boom'); this.board = get('Daggerboard'); this.mast = get('Mast'); this.boom.rotation.order = 'YZX';
       this.mastParts = []; this.mast.traverse(o => { if (o.isMesh) { o.geometry = o.geometry.clone(); this.mastParts.push({ g: o.geometry, p0: o.geometry.attributes.position.array.slice() }); } });
+      this.boomParts = []; this.boom.traverse(o => { if (o.isMesh) { o.geometry = o.geometry.clone(); this.boomParts.push({ g: o.geometry, p0: o.geometry.attributes.position.array.slice() }); } });
+      this.trav = travellerBlock(); this.g.add(this.trav); this.down = 0; this.lines = {};
       this.sailor = new Sailor(man);
       this.geo = sailGeometry(); this.sail = new THREE.Group(); this.g.add(this.sail);
       this.uni = { uSunV: { value: V() }, uWrinkle: { value: 0 } };
@@ -198,26 +209,37 @@
       /* spars */
       const p = V();
       for (const { g, p0 } of this.mastParts) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) { this.mastAt(p0[i + 1], b, p); a[i] = p0[i] + p.x - 1.12; a[i + 2] = p0[i + 2] + p.z; } g.attributes.position.needsUpdate = true; }
-      const bs = b.boom >= 0 ? 1 : -1, rise = (1 - Math.min(1, sh.leech)) * (.05 + .07 * Math.min(1.2, b.load)) + .015, sb = Math.sin(b.boom), cb = Math.cos(b.boom);
+      /* sheet hard in: the boom is hauled down and bends until its block meets the traveller block */
+      this.down += (sh.down * (1 - smooth(8 * D, 16 * D, Math.abs(b.boom))) - this.down) * (1 - Math.exp(-dt * 10));
+      const dn = this.down, bow = this.bow = .23 * dn;
+      for (const { g, p0 } of this.boomParts) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) a[i + 1] = p0[i + 1] - bow * (p0[i] / 2.6) ** 2; g.attributes.position.needsUpdate = true; }
+      const bs = b.boom >= 0 ? 1 : -1, rise = -.037 * dn + (1 - dn) * (1 - Math.min(1, sh.leech)) * (.05 + .07 * Math.min(1.2, b.load)) + .015 * (1 - dn), sb = Math.sin(b.boom), cb = Math.cos(b.boom);
       this.boom.rotation.set(0, b.boom, -rise);
-      const onBoom = (d, y = 0) => V(1.10 - cb * d * Math.cos(rise) - .03, .97 + d * Math.sin(rise) + y, sb * d * Math.cos(rise));
+      const onBoom = (d, y = 0) => V(1.10 - cb * d * Math.cos(rise) - .03, .97 + d * Math.sin(rise) - bow * (d / 2.6) ** 2 + y, sb * d * Math.cos(rise));
       this.rudder.rotation.y = b.rudder; this.board.position.y = .30 + .62 * (1 - b.ctl.board);
       const tl = .985, te = V(-2.145 + Math.cos(b.rudder) * tl, .395, -Math.sin(b.rudder) * tl), rat = V(-.02, .425, 0);
       this.sailor.pose(b, te, rat, dt);
       this.ext.position.copy(te); this.ext.quaternion.setFromUnitVectors(V(1, 0, 0), this.sailor.handA.clone().sub(te).normalize());
       this.shapeSail(b, dt, t, bs, rise);
       /* running rigging, in the colours used on the trim panel */
-      const apex = V(-1.95, .43 + .05 * b.ctl.sheet, clamp(sb * 2.6, -.30, .30)), aft = onBoom(2.60, -.09), mid = onBoom(1.16, -.09);
+      const aft = onBoom(2.60, -.066), root = V(-1.93, .29, 0), pull = aft.clone().sub(root), far = pull.length(); pull.divideScalar(far);
+      /* the traveller line has a fixed length, so its apex rides on an ellipse and points at the boom block */
+      const apex = root.clone().addScaledVector(pull, Math.min(far - .101, 1 / Math.hypot(pull.z / .60, Math.hypot(pull.x, pull.y) / .447))); apex.z = clamp(apex.z, -.30, .30); apex.y = Math.max(apex.y, .50);
+      const lead = aft.clone().sub(apex).normalize(); this.trav.position.copy(apex); this.trav.quaternion.setFromUnitVectors(V(0, 1, 0), lead);
+      const top = apex.clone().addScaledVector(lead, .046), mid = onBoom(1.16, -.09);
       const slack = b.flap * .10 + .01;
       this.rope.trav.set([V(-1.93, .29, -.40), apex, V(-1.93, .29, .40)]);
-      this.rope.sheet.set([...sag(apex, aft, slack * .5, 4), ...sag(onBoom(2.55, -.07), onBoom(1.21, -.07), .02, 4), mid, ...sag(mid, rat, slack, 5), ...sag(rat, this.sailor.handF, .05, 4), this.sailor.handF.clone().add(V(-.03, -.12, 0)), V(-.35, .16, -.06), V(-.62, .10, .05)]);
+      this.rope.sheet.set([...sag(top, aft, slack * .5 * Math.min(1, far - .5), 4), ...sag(onBoom(2.55, -.07), onBoom(1.21, -.07), .02, 4), mid, ...sag(mid, rat, slack, 5), ...sag(rat, this.sailor.handF, .05, 4), this.sailor.handF.clone().add(V(-.03, -.12, 0)), V(-.35, .16, -.06), V(-.62, .10, .05)]);
       const vk = onBoom(.60, -.045), vb = V(1.07, .44, 0), mv = vk.clone().lerp(vb, .45);
       this.rope.vang1.set([vk, mv]); this.rope.vang2.set([mv.clone().add(V(0, 0, .018)), vb.clone().add(V(0, 0, .018))]); this.rope.vang3.set([mv.clone().add(V(0, 0, -.018)), vb.clone().add(V(0, 0, -.018))]);
       const drop = .10 * b.ctl.cunningham, cg = this.at(1, 1); this.rope.cun.set([V(cg.x, 1.13 - drop, cg.z), V(1.05, 1.02, .035), V(1.03, .46, .05), V(.86, .335, .065)]);
       this.rope.out.set([onBoom(2.70 - .05 * (1 - b.ctl.outhaul), .055), onBoom(1.08, .045), onBoom(.06, .04), V(1.03, .46, -.05)]);
+      this.lines = { sheet: [top, aft, mid, rat, this.sailor.handF.clone()], vang: [vk, vb], cunningham: [V(cg.x, 1.13 - drop, cg.z), V(1.05, 1.02, .035), V(1.03, .46, .05), V(.86, .335, .065)], outhaul: [onBoom(2.70, .055), onBoom(.06, .04), V(1.03, .46, -.05)] };
       this.uni.uSunV.value.copy(this.world.sun).transformDirection(this.world.cam.matrixWorldInverse);
       this.uni.uWrinkle.value = clamp(.10 + .55 * sh.bend + .25 * Math.min(1, b.load) - .95 * b.ctl.cunningham, 0, .5);
     }
+    /** Brighten the line being worked. */
+    glow(id) { const m = { sheet: ['sheet'], vang: ['vang1', 'vang2', 'vang3'], cunningham: ['cun'], outhaul: ['out'] }; for (const k in m) for (const r of m[k]) this.rope[r].mesh.material.emissive.setHex(k === id ? LINES[k] : 0); }
     shapeSail(b, dt, t, bs, rise) {
       const A = this.arr, sh = b.shape, k = 1 - Math.exp(-dt * 9), n = P.strips.length, p = V();
       for (let j = 0; j <= NV; j++) {
@@ -230,7 +252,7 @@
           const u = i / NU, z = u < dp ? (2 * dp * u - u * u) / (dp * dp) : (1 - 2 * dp + 2 * dp * u - u * u) / ((1 - dp) * (1 - dp));
           const flap = fl * u * (Math.sin(u * 7.5 - t * 15 + h * 5) + .5 * Math.sin(u * 13 - t * 23 + h * 11)), off = cam * z * this.belly[j] + flap;
           const o = (j * (NU + 1) + i) * 3, shelf = h < .03 ? Math.sin(Math.PI * u) * .03 : 0;
-          A[o] = p.x - ct * c * u + st * off; A[o + 1] = y0 + u * c * Math.sin(rise) * (1 - h) + shelf; A[o + 2] = p.z + st * c * u + ct * off;
+          A[o] = p.x - ct * c * u + st * off; A[o + 1] = y0 + (u * c * Math.sin(rise) - this.bow * (u * c / 2.6) ** 2) * (1 - h) + shelf; A[o + 2] = p.z + st * c * u + ct * off;
         }
       }
       this.geo.attributes.position.needsUpdate = true; this.geo.computeVertexNormals();

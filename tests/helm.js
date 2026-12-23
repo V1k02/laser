@@ -1,0 +1,32 @@
+// node tests/helm.js   Tacks and gybes the way a player does them: hold the arrow key, let go at some point, touch nothing else
+const P = require('../js/physics.js');
+globalThis.window = globalThis; window.Phys = P; globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {};
+require('../js/targets.js'); require('../js/game.js');
+const { D, KN, wrap } = P, dt = 1 / 120;
+let bad = 0;
+
+/** dir 1 starts with the wind on the starboard side, -1 on port. letGo: degrees past the wind when the key is released. */
+function turn(kn, from, letGo, sheet, dir) {
+  const wind = new P.Wind(kn, 0), sea = new P.Sea(wind), tack = from < 90; wind.gust = 0;
+  const me = new P.Boat({ heading: -dir * from * D });
+  Object.assign(me.ctl, P.rigGuide(kn, from * D)); me.settle(0); me.u = 1.5; me.ctl.autoSheet = true;
+  const g = Object.assign(Object.create(Game.prototype), { me, wind, keys: {}, assist: { push: false }, say() {} });
+  const run = () => { g.input(dt); wind.step(dt); sea.step(dt); me.step(dt, wind, sea); };
+  for (let t = 0; t < 20; t += dt) run();
+  me.ctl.autoSheet = false; if (sheet !== undefined) me.ctl.sheet = sheet;
+  const key = (dir > 0) === tack ? 'ArrowRight' : 'ArrowLeft', past = () => tack ? dir * me.heading / D : dir * wrap(Math.PI - me.heading) / D, u0 = me.sog;
+  let held = 0, min = 9, heel = 0, slow = 0; g.keys[key] = 1;
+  for (let t = 0; t < 30 && !me.capsized; t += dt) {
+    if (g.keys[key]) { held = t; if (past() >= letGo && Math.abs(past()) < 90 || t > 15) g.keys[key] = 0; }
+    run(); min = Math.min(min, me.sog); heel = Math.max(heel, Math.abs(me.heel) / D); if (me.sog < .6) slow += dt;
+  }
+  const twa = -dir * me.twa / D, fault = me.capsized ? 'CAPSIZED' : twa < 0 ? 'NOT THROUGH' : twa < 32 ? 'IN IRONS' : slow > 1 ? 'STOPPED' : '';
+  if (fault) bad++;
+  return `held ${held.toFixed(1)}s  min ${(min * KN).toFixed(1)}/${(u0 * KN).toFixed(1)} kn  heel ${heel.toFixed(0)}  ends ${twa.toFixed(0)} deg at ${(me.sog * KN).toFixed(1)} kn  ${fault || 'ok'}`;
+}
+for (const kn of [5, 8, 11, 16, 20, 24]) for (const dir of [1, -1]) {
+  const side = dir > 0 ? 'stbd' : 'port';
+  for (const l of [-8, 5, 25, 45, 60]) console.log(`${kn} kn ${side} tack, let go ${l} past:`.padEnd(44), turn(kn, 45, l, undefined, dir));
+  for (const [l, s] of [[5], [30], [60], [30, .45], [30, .8]]) console.log(`${kn} kn ${side} gybe, let go ${l} past, sheet ${s ?? 'trimmed'}:`.padEnd(44), turn(kn, 150, l, s, dir));
+}
+console.log(bad ? `${bad} FAILED` : 'all ok'); process.exitCode = bad ? 1 : 0;

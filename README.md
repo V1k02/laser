@@ -17,7 +17,9 @@ A single-handed dinghy sailing simulator in the browser, built with Three.js and
 | Daggerboard | B / N |
 | View, pause, right a capsize | C, P, Space |
 
-Everything also works by dragging the on-screen ropes and tiller.
+Press the vang, cunningham, outhaul or mainsheet, on the panel or on the boat, to bring up its rope. Drag down to tighten, up to loosen. The tiller, mainsheet, hiking and daggerboard can also be dragged on screen.
+
+To tack or gybe, hold the turn until the boat passes through the wind and let go. It settles on the new side by itself.
 
 ## Code
 
@@ -35,6 +37,7 @@ Open `index.html`, or serve the folder with any static server. Three.js loads fr
 node tests/polar.js polar        # speed at each wind strength and angle
 node tests/polar.js controls     # effect of each control
 node tests/polar.js manoeuvres   # tacks and gybes
+node tests/helm.js               # tacks and gybes as a player does them
 node tests/race.js 13            # a full race in 13 knots
 ```
 

@@ -55,6 +55,20 @@ input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:var(--sea)}
 .rope input::-moz-range-thumb{width:12px;height:12px;border-radius:50%;border:5px solid var(--ink);background:var(--cloth)}
 .rope i{position:absolute;top:0;width:3px;height:27px;margin-left:-1.5px;background:var(--ink);opacity:.55;border-radius:2px;pointer-events:none}
 
+button.line{min-height:0;padding:4px 9px 2px;margin:0 -9px;background:#e3e7e0;text-align:left;font-weight:500}button.line:hover{background:#fff}
+button.line[aria-pressed=true],button.name[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--c)}
+.name{font-weight:600;font-size:15px}button.name{min-height:0;padding:0 7px;margin-left:-7px;background:#e3e7e0}
+.cord{position:absolute;left:0;right:0;top:9px;height:9px;border-radius:5px;background:linear-gradient(90deg,transparent var(--v,50%),rgba(243,241,234,.74) var(--v,50%)),repeating-linear-gradient(115deg,rgba(255,255,255,.34) 0 2px,transparent 2px 7px),var(--c)}
+.line .rope{display:block}
+
+#pull{position:fixed;right:254px;bottom:14px;width:136px;display:grid;justify-items:center;gap:6px;color:#fff;z-index:3;animation:drop .22s ease-out}
+#pull>div{background:rgba(9,49,60,.88);border-radius:4px;padding:6px 10px;text-align:center;width:100%;font-weight:600}
+#pull small{display:block;font-size:13px;font-weight:500}
+#cord{width:136px;height:min(300px,40vh);touch-action:none;cursor:ns-resize;display:block;border-radius:6px;background:rgba(9,49,60,.34)}
+#stow{width:100%;color:var(--ink)}
+@keyframes drop{from{transform:translateY(-26px);opacity:0}}
+@media(prefers-reduced-motion:reduce){#pull{animation:none}}
+
 #right{right:14px;bottom:14px;width:226px;padding:10px 12px}
 #cuts{width:100%;height:138px;display:block;margin-top:4px}
 #tiller{position:relative;height:62px;margin-top:8px;border-radius:4px;background:#d5ded9;touch-action:none;cursor:ew-resize;overflow:hidden;user-select:none}
@@ -69,8 +83,9 @@ input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:var(--sea)}
 #load h1{font-size:58px;margin:0 0 6px}#load p{margin:0;font-size:17px}
 body.folded #lines,body.folded #trim header label,body.folded #guide{display:none}body.folded #trim{width:auto}
 
+@media(max-width:960px){#pull{right:204px;top:64px;bottom:auto;width:112px}#cord{width:112px}}
 @media(max-width:860px){
-  #top{right:172px}#air{width:150px}#dial{height:118px}#chart{height:104px}#speed{width:160px;top:102px}#speed b{font-size:42px}
+  #pull{right:174px}#top{right:172px}#air{width:150px}#dial{height:118px}#chart{height:104px}#speed{width:160px;top:102px}#speed b{font-size:42px}
   #say{top:auto;bottom:212px;max-width:calc(100vw - 32px)}
   #right{width:180px;padding:8px 10px}#trim{width:calc(100vw - 218px);padding:8px 11px}.line small{display:none}#lines{gap:0 14px}#cuts{height:120px}
 }
@@ -78,6 +93,7 @@ body.folded #lines,body.folded #trim header label,body.folded #guide{display:non
   #top{right:14px}#top h1{display:none}#top button{padding:0 9px}#air{top:98px;width:122px;padding:6px 8px}#dial{height:96px}#chart{display:none}#speed{top:98px;width:134px;padding:8px 10px}#speed dl{display:none}
   #right{left:10px;right:10px;bottom:10px;width:auto;padding:6px 8px}#right h2,#cuts{display:none}#tiller{margin:0;height:64px}
   #trim{left:10px;right:10px;width:auto!important;bottom:96px}#a-coach,#trim header label:nth-of-type(3){display:none}#say{bottom:326px}
+  #pull{right:10px;top:98px}#pull small{display:none}#cord{height:clamp(150px,calc(100vh - 550px),300px)}body:has(#pull:not([hidden])) #air{visibility:hidden}
 }
 @media(max-height:640px){#chart{display:none}#speed dl{display:none}}
 </style>
@@ -99,12 +115,16 @@ body.folded #lines,body.folded #trim header label,body.folded #guide{display:non
 
 <section id="trim" class="pan" aria-label="Sail trim"><header><h2>Trim</h2><label><input type="checkbox" id="a-hike">Auto hike</label><label><input type="checkbox" id="a-sheet">Auto sheet</label><label><input type="checkbox" id="a-coach">Coach</label><button id="guide">Set for me</button><button id="fold" aria-expanded="true">Hide</button></header><div id="lines"></div></section>
 
+<section id="pull" hidden aria-label="Rope in hand"><div><span id="pullname"></span> <span id="pullv"></span><small id="pullkeys"></small></div><canvas id="cord" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100"></canvas><button id="stow">Done</button></section>
+
 <section id="right" class="pan" aria-label="Sail sections and tiller"><h2>Sail from above</h2><canvas id="cuts" aria-label="Sail cross-sections at head, middle and foot, showing depth, draft position and twist"></canvas>
   <div id="tiller" role="group" aria-label="Steering. Drag left or right, or use the arrow keys."><div id="stick"></div><span>Steer: arrow keys or drag</span></div></section>
 
 <section id="card" class="pan" hidden aria-label="How to sail"><h2>How to sail</h2>
   <p>The wind blows from the top of the chart. You can't sail within about 40° of it, so zigzag upwind and trim the sail until it just stops luffing. Dark ruffled patches on the water are gusts.</p>
-  <dl><dt>Left, Right</dt><dd>Steer</dd><dt>Up, Down</dt><dd>Mainsheet in and out. Too far in stalls the sail, too far out makes it luff.</dd><dt>Vang R, F</dt><dd>More when it's windy: less twist, more mast bend, a flatter sail.</dd><dt>Cunningham T, G</dt><dd>More when it's windy: stops the draft blowing aft and opens the head. Off in light air and downwind.</dd><dt>Outhaul Y, H</dt><dd>Eased for power on reaches and runs, tighter upwind and in strong wind.</dd><dt>Hiking E, Q</dt><dd>Lean out to keep the boat flat. Automatic unless you move it.</dd><dt>Daggerboard B, N</dt><dd>Down upwind, part up on a run.</dd><dt>C, P, Space</dt><dd>Change view, pause, right a capsized boat</dd></dl>
+  <dl><dt>Left, Right</dt><dd>Steer</dd><dt>Up, Down</dt><dd>Mainsheet in and out. All the way in bends the boom down until the two blocks meet. Too far in stalls the sail, too far out makes it luff.</dd><dt>Vang R, F</dt><dd>More when it's windy: less twist, more mast bend, a flatter sail.</dd><dt>Cunningham T, G</dt><dd>More when it's windy: stops the draft blowing aft and opens the head. Off in light air and downwind.</dd><dt>Outhaul Y, H</dt><dd>Eased for power on reaches and runs, tighter upwind and in strong wind.</dd><dt>Hiking E, Q</dt><dd>Lean out to keep the boat flat. Automatic unless you move it.</dd><dt>Daggerboard B, N</dt><dd>Down upwind, part up on a run.</dd><dt>C, P, Space</dt><dd>Change view, pause, right a capsized boat</dd></dl>
+  <p>Press the vang, cunningham, outhaul or mainsheet, on the panel or on the boat itself, and its rope appears. Drag the handle down to tighten, up to loosen.</p>
+  <p>To tack or gybe, hold the turn until the bow (or stern) passes through the wind, then let go. The boat settles on the new side and eases the sheet for you.</p>
   <p>The dark tick on each rope is the coach's suggested setting. On the sail, red and green telltales stream straight back when the flow is attached.</p>
   <label><input type="checkbox" id="a-push">Arrow keys push the tiller, so the boat turns the other way</label><button id="close">Go sailing</button></section>
 
