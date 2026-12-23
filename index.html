@@ -100,7 +100,7 @@ h2{font:700 19px/1 var(--head);margin:0}
   #windset input{height:34px}input[type=checkbox]{width:21px;height:21px}
   #left{top:calc(var(--t) + 54px)}
 }
-@media(pointer:coarse) and (max-width:860px){#right{width:270px}}
+@media(pointer:coarse) and (max-width:860px){#right{width:270px}#cuts{height:138px}}
 @media(pointer:coarse) and (max-height:760px){#speed dl{display:none}#chart{height:92px}#cuts{height:130px}}
 @media(pointer:coarse) and (max-height:680px){#chart{display:none}}
 
@@ -139,13 +139,13 @@ h2{font:700 19px/1 var(--head);margin:0}
 
 <div id="left">
   <section id="speed" class="pan" aria-label="Boat speed"><b id="kn">0.0</b><span>knots</span><div id="bar"><div id="pct"></div></div><span id="pctv"></span>
-    <dl><dt>Heel</dt><dd id="heel"></dd><dt>Upwind VMG</dt><dd id="vmg"></dd><dt>True wind angle</dt><dd id="twa"></dd></dl></section>
+    <dl><dt>Heel</dt><dd id="heel"></dd><dt>Upwind VMG</dt><dd id="vmg"></dd><dt>Wind angle</dt><dd id="twa"></dd></dl></section>
   <section id="trim" aria-label="Sail trim"><div id="lines"></div><button id="guide">Set for me</button>
     <div id="pull" hidden role="group" aria-label="Rope in hand"><div id="tag"><span id="pullname"></span> <span id="pullv"></span><small id="pullkeys"></small></div><div id="well"><canvas id="cord" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100"></canvas></div><button id="stow">Done</button></div></section>
 </div>
 
 <section id="air" class="pan" aria-label="Wind"><canvas id="dial" aria-label="Boat from above with true wind (dark arrow), apparent wind (blue arrow) and sail"></canvas>
-  <div id="now">Wind <span id="tws"></span> kn<span class="nw"> now</span></div><div id="windset"><label for="wind"><span>Average wind</span><span id="windv"></span></label><input id="wind" type="range" min="4" max="24" step="1" aria-label="Average wind strength"></div>
+  <div id="now">Wind <span id="tws"></span> kn<span class="nw"> now</span></div><div id="windset"><label for="wind"><span>Average</span><span id="windv"></span></label><input id="wind" type="range" min="4" max="24" step="1" aria-label="Average wind strength"></div>
   <canvas id="chart" aria-label="Chart of the course. Darker water is a gust."></canvas></section>
 
 <div id="say"><div id="clock" hidden></div><div id="tell" role="status" hidden></div><button id="righting" hidden>Right the boat (Space)</button></div>
