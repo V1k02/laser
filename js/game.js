@@ -139,13 +139,27 @@
       for (const k of ['size', 'rope', 'pad', 'solid']) $('u-' + k).addEventListener('input', e => { this.ui[k] = +e.target.value; this.applyUI(); });
       $('setui').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; this.ui[b.dataset.k] = b.dataset.k === 'flip' ? b.dataset.v === '1' : b.dataset.v; this.applyUI(); });
       $('setshow').addEventListener('change', e => { const k = e.target.dataset.part, h = new Set(this.ui.hide); e.target.checked ? h.delete(k) : h.add(k); this.ui.hide = [...h]; if (this.line && h.has(this.line.id)) this.stowRope(); this.applyUI(); });
-      $('reset').onclick = () => { this.ui = { ...UI, hide: [] }; this.applyUI(); }; $('setdone').onclick = () => this.settings(false); $('set').onclick = $('set2').onclick = () => this.settings(true);
+      $('reset').onclick = () => this.resetTab();
+      const tabs = [...$('settabs').children]; $('settabs').onclick = e => { const b = e.target.closest('[role=tab]'); if (b) this.showTab(b.id.slice(2)); };
+      $('settabs').addEventListener('keydown', e => { const i = tabs.indexOf(e.target), n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key]; if (i < 0 || n === undefined) return; e.preventDefault(); const b = tabs[(n + tabs.length) % tabs.length]; this.showTab(b.id.slice(2)); b.focus(); });
+      this.showTab('sail');
+      $('setdone').onclick = () => this.settings(false); $('set').onclick = $('set2').onclick = () => this.settings(true);
       $('sail').onclick = () => this.setSail(false); $('racing').onclick = () => this.setSail(true); $('learn').onclick = () => { $('card').hidden = false; }; $('gohome').onclick = () => this.goHome();
       $('school').onclick = $('toschool').onclick = $('lessonx').onclick = $('tolevels').onclick = () => this.openSchool(); $('ashore').onclick = () => { $('levels').hidden = true; };
       $('groups').onclick = e => { const b = e.target.closest('[data-n]'); if (b) this.openLevel(+b.dataset.n - 1); };
       $('watch').onclick = () => this.watchLevel(); $('tryit').onclick = $('redo').onclick = () => this.tryLevel(); $('recap').onclick = () => this.openLevel(this.level.i); $('next').onclick = () => this.openLevel(this.level.i + 1);
       const hold = $('body'); hold.addEventListener('pointerdown', e => { e.preventDefault(); hold.setPointerCapture(e.pointerId); this.body(true); }); for (const k of ['pointerup', 'pointercancel']) hold.addEventListener(k, () => this.body(false)); hold.addEventListener('contextmenu', e => e.preventDefault());
       $('winds').innerHTML = WINDS.map(([k, n]) => `<button role="radio" data-kn="${k}"><b>${n}</b><span>${k} kn</span></button>`).join(''); $('winds').onclick = e => { const b = e.target.closest('[data-kn]'); if (b) this.setWind(+b.dataset.kn); };
+    }
+    showTab(id) {
+      this.tab = id; for (const b of $('settabs').children) { const on = b.id === 't-' + id; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; $('p-' + b.id.slice(2)).hidden = !on; if (on) $('reset').setAttribute('aria-label', 'Reset ' + b.textContent.toLowerCase()); }
+      $('setbody').scrollTop = 0;
+    }
+    /** Reset touches only the section on show. */
+    resetTab() {
+      const keys = { gfx: ['gfx', 'sharp', 'shadow', 'mirror'], ctl: ['style', 'size', 'rope', 'pad', 'solid', 'flip'], show: ['hide'] }[this.tab];
+      if (keys) { for (const k of keys) this.ui[k] = k === 'hide' ? [] : UI[k]; this.applyUI(); return; }
+      for (const e of $('p-sail').querySelectorAll('[type=checkbox]')) { e.checked = e.id === 'a-hike' || e.id === 'a-coach'; e.dispatchEvent(new Event('change')); }
     }
     settings(open) {
       if (open === !$('settings').hidden) return; $('settings').hidden = !open; document.body.classList.toggle('tuning', open); this.menu(false);

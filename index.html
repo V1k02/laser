@@ -151,23 +151,24 @@ body{--ks:max(.74,var(--k))}
 @media(max-width:600px){.compact{--cw:74px}.flip #top{left:var(--l)}.flip #right{right:var(--r)}.flip #pull{right:auto;left:var(--l)}.no-air #pull{top:calc(var(--t) + 54px)}}
 @media(max-height:500px){.compact{--sw:176px;--cw:160px}.flip #pull{left:auto;right:calc(var(--r) + max(var(--sw),var(--cw)*var(--k)) + 10px)}.flip #top{left:calc(var(--l) + 130px)}.flip #say{left:calc(var(--l) + 130px);right:calc(var(--r) + 250px)}}
 
-#settings{position:fixed;right:var(--r);top:50%;transform:translateY(-50%);width:min(400px,calc(100vw - 20px));max-height:calc(100% - 28px);display:flex;flex-direction:column;z-index:7;overflow:hidden}
+#settings{position:fixed;right:var(--r);top:14px;width:min(400px,calc(100vw - 20px));max-height:calc(100% - 28px);display:flex;flex-direction:column;z-index:7;overflow:hidden}
 #settings header{display:flex;align-items:center;gap:8px;padding:14px 16px 10px}#settings h2{font-size:26px;margin-right:auto}
 #settings header button{background:#e3e7e0;min-height:40px}#settings #setdone{background:var(--sea);color:#fff;padding:0 18px}
-#setbody{overflow:auto;padding:2px 16px 16px;touch-action:pan-y;overscroll-behavior:contain}
-#settings h3{font:700 18px/1 var(--head);margin:18px 0 8px}#setbody>h3:first-child{margin-top:4px}
+#setbody{overflow:auto;padding:14px 16px 16px;touch-action:pan-y;overscroll-behavior:contain}
+#settings h3{font:700 18px/1 var(--head);margin:18px 0 8px}#setbody h3:first-child{margin-top:0}
+#settabs{display:grid;grid-template-columns:repeat(4,1fr);margin:0 16px;border-bottom:2px solid #d5dad2;flex:none}#settabs button{background:none;border-radius:0;padding:0 2px;min-height:42px;margin-bottom:-2px;border-bottom:3px solid transparent;font-size:15px;color:var(--dim)}#settabs button[aria-selected=true]{color:var(--sea);border-color:var(--sea)}#settabs button:focus-visible{outline-offset:-3px}
 .line[data-auto] .long::after{content:" auto";font-size:13px;font-weight:500;color:var(--dim)}
 #setui,#setgfx{display:grid;gap:10px}#gfxnow{margin:0;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}#setgfx .seg button{padding:0 12px}
 .slide{display:grid;grid-template-columns:1fr auto;font-weight:600;font-size:15px}.slide output{font-variant-numeric:tabular-nums;color:var(--dim)}.slide input{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--sea);touch-action:pan-y}
 .seg{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600;font-size:15px}.seg>div{display:flex;background:#dfe3dd;border-radius:5px;padding:3px}
 .seg button{background:none;min-height:36px;padding:0 14px}.seg button[aria-checked=true]{background:#fff;box-shadow:0 1px 4px rgba(4,30,38,.3)}
-.checks{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}.checks label{display:flex;gap:9px;align-items:center;min-height:38px;font-weight:600;font-size:15px;cursor:pointer}.checks label.wide,.checks label.keys{grid-column:1/-1}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}.checks input{flex:none}.checks label{display:flex;gap:9px;align-items:center;min-height:38px;font-weight:600;font-size:15px;cursor:pointer}.checks label.wide,.checks label.keys{grid-column:1/-1}
 #windset{margin:0}#setbody #windset{margin-top:14px;font-size:15px}
 /* while settings are open the live controls stay in view on the other side */
 .tuning #say,.tuning #top{visibility:hidden}
 .flip #settings{right:auto;left:var(--l)}
-@media(max-width:600px){#settings,.flip #settings{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;max-height:45%;border-radius:12px 12px 0 0}.tuning #right{visibility:hidden}.p-cuts,.p-details{display:none!important}}
-@media(max-height:500px){#settings,.flip #settings{top:8px;transform:none;max-height:calc(100% - 16px);width:min(340px,46vw)}#settings header{padding:8px 12px 6px}#setbody{padding:2px 12px 12px}.p-cuts,.p-details{display:none!important}}
+@media(max-width:600px){#settings,.flip #settings{left:0;right:0;top:auto;bottom:0;width:auto;height:45%;max-height:none;border-radius:12px 12px 0 0}.tuning #right{visibility:hidden}.p-cuts,.p-details{display:none!important}}
+@media(max-height:500px){#settings,.flip #settings{top:8px;height:auto;max-height:calc(100% - 16px);width:min(340px,46vw)}#settings header{padding:8px 12px 2px}#settabs{margin:0 12px}#settabs button{font-size:14px}#setbody{padding:10px 12px 12px}.checks{grid-template-columns:1.2fr 1fr;column-gap:6px}.checks label{font-size:14px;gap:7px}.p-cuts,.p-details{display:none!important}}
 
 /* ---------- training ---------- */
 #task{display:grid;gap:6px;justify-items:center;font-size:17px}#task b{font-weight:600}#task i{display:block;width:150px;height:6px;border-radius:3px;background:linear-gradient(90deg,#ff8a5e var(--v,0%),rgba(255,255,255,.25) var(--v,0%))}
@@ -257,11 +258,12 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
   <button id="close">Got it</button></section>
 
 <section id="settings" class="pan" hidden role="dialog" aria-label="Settings"><header><h2>Settings</h2><button id="reset">Reset</button><button id="setdone">Done</button></header>
-  <div id="setbody"><h3>Automatic</h3><div class="checks"><label><input type="checkbox" id="a-sheet">Auto sheet</label><label><input type="checkbox" id="a-vang">Auto vang</label><label><input type="checkbox" id="a-cunningham">Auto cunningham</label><label><input type="checkbox" id="a-outhaul">Auto outhaul</label><label><input type="checkbox" id="a-hike">Auto hike</label></div>
-  <h3>Graphics</h3><div id="setgfx"></div>
-  <h3>Controls</h3><div id="setui"></div>
-  <h3>Show on screen</h3><div id="setshow" class="checks"></div>
-  <h3>Sailing</h3><div class="checks"><label class="wide"><input type="checkbox" id="a-coach">Coach tips and marks</label><label class="keys"><input type="checkbox" id="a-push">Arrow keys push the tiller, so the boat turns the other way</label></div><i id="windhome"></i></div></section>
+  <div id="settabs" role="tablist" aria-label="Settings sections"><button role="tab" id="t-sail" aria-controls="p-sail">Sailing</button><button role="tab" id="t-gfx" aria-controls="p-gfx">Graphics</button><button role="tab" id="t-ctl" aria-controls="p-ctl">Controls</button><button role="tab" id="t-show" aria-controls="p-show">Screen</button></div>
+  <div id="setbody"><div role="tabpanel" id="p-sail" aria-labelledby="t-sail"><h3>Let the boat handle</h3><div class="checks"><label><input type="checkbox" id="a-sheet">Auto sheet</label><label><input type="checkbox" id="a-vang">Auto vang</label><label><input type="checkbox" id="a-cunningham">Auto cunningham</label><label><input type="checkbox" id="a-outhaul">Auto outhaul</label><label><input type="checkbox" id="a-hike">Auto hike</label></div>
+  <h3>Help and steering</h3><div class="checks"><label class="wide"><input type="checkbox" id="a-coach">Coach tips and marks</label><label class="keys"><input type="checkbox" id="a-push">Arrow keys push the tiller, so the boat turns the other way</label></div><i id="windhome"></i></div>
+  <div role="tabpanel" id="p-gfx" aria-labelledby="t-gfx" hidden><div id="setgfx"></div></div>
+  <div role="tabpanel" id="p-ctl" aria-labelledby="t-ctl" hidden><div id="setui"></div></div>
+  <div role="tabpanel" id="p-show" aria-labelledby="t-show" hidden><h3>Show while sailing</h3><div id="setshow" class="checks"></div></div></div></section>
 
 <main id="home" hidden>
   <div id="brand"><svg viewBox="0 0 120 84" aria-hidden="true"><circle cx="92" cy="17" r="12"/><path d="M6 36c9-8 18-8 27 0s18 8 27 0 18-8 27 0 18 8 27 0M18 54c8-7 16-7 24 0s16 7 24 0 16-7 24 0M32 71c7-6 14-6 21 0s14 6 21 0"/></svg><strong>Catspaw</strong><p>One boat, one sail, and whatever the wind brings.</p></div>
