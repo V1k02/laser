@@ -17,7 +17,9 @@ A single-handed dinghy sailing simulator in the browser, built with Three.js and
 | Daggerboard | B / N |
 | View, pause, right a capsize | C, P, Space |
 
-Press the vang, cunningham, outhaul or mainsheet, on the panel or on the boat, to bring up its rope. Drag down to tighten, up to loosen. The tiller, mainsheet, hiking and daggerboard can also be dragged on screen.
+The buttons under the speed bring up each line: drag its handle down for more, up for less. You can also press the ropes and the daggerboard on the boat itself.
+
+On a phone or tablet the mainsheet stays out for one thumb while the other steers.
 
 To tack or gybe, hold the turn until the boat passes through the wind and let go. It settles on the new side by itself.
 

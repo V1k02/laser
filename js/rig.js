@@ -122,15 +122,18 @@
       this.head.copy(this.b.Head.P); this.handA.set(-1.0, .42, -d * .05); this.handF.set(-.1, .30, 0);
     }
     pose(boat, tillerEnd, ratchet, dt) {
-      const k = 1 - Math.exp(-dt * 9); this.y += (boat.crewY - this.y) * k; this.s += (boat.side - this.s) * (1 - Math.exp(-dt * 5));
+      const k = 1 - Math.exp(-dt * 9); if (Math.abs(boat.boom) > 1.5 * D) this.face = boat.boom > 0 ? -1 : 1;    // always on the side away from the boom, so the sail is in front
+      const f = this.face || boat.side, seat = f * Math.max(boat.crewY * f, .30); this.y += (seat - this.y) * (seat * this.y < 0 ? 1 - Math.exp(-dt * 4) : k); this.s += (f - this.s) * (1 - Math.exp(-dt * 4));
       if (boat.capsized && Math.abs(boat.heel) > .85) return this.standOnBoard(boat);
       const y = this.y, s = this.s < 0 ? -1 : 1, ay = Math.abs(y), hike = smooth(.40, 1.14, ay), cross = 1 - Math.min(1, Math.abs(this.s) * 1.05);
       const F = V(.30, 0, -this.s - .001 * s).normalize(), out = V(0, 0, s), up = V(0, 1, 0);
       const hz = ay < .36 ? lerp(y, s * .40, smooth(.0, .3, ay) * (1 - cross)) : s * lerp(.40, .70, hike);
       const root = V(-.56, lerp(.475, .425, hike) - .03 * cross + (boat.capsized ? .1 : 0), hz);
       const lean = lerp(-.10, 1.02, hike) - cross * .75, tilt = a => up.clone().multiplyScalar(Math.cos(a)).addScaledVector(out, Math.sin(a) * (cross > .5 ? 0 : 1)).addScaledVector(F, cross > .1 ? cross * .7 : 0).normalize();
-      this.aim('Hips', tilt(lean * .82 - .05), F, root); this.aim('Spine', tilt(lean * .95), F); this.aim('Chest', tilt(lean * .98 + .02), F.clone().addScaledVector(V(1, 0, 0), .15).normalize());
-      const look = V(1, .10 + .18 * hike, -s * .42).normalize(), hd = tilt(lean * .52); this.aim('Neck', tilt(lean * .74), F); this.aim('Head', hd, look.addScaledVector(hd, -look.dot(hd)).normalize());
+      /* chest and head turn to the middle of the sail wherever the boom is */
+      const sail = V(1.10 - Math.cos(boat.boom) * 1.1, 1.95, Math.sin(boat.boom) * 1.1).sub(root).setY(0).normalize(), T = F.clone().lerp(sail, .6 * (1 - cross)).normalize();
+      this.aim('Hips', tilt(lean * .82 - .05), F, root); this.aim('Spine', tilt(lean * .95), F.clone().lerp(T, .5).normalize()); this.aim('Chest', tilt(lean * .98 + .02), T);
+      const hd = tilt(lean * .52), look = sail.clone().lerp(V(1, 0, 0), cross).setY(.28 + .12 * hike).normalize(); this.aim('Neck', tilt(lean * .74), T); this.aim('Head', hd, look.addScaledVector(hd, -look.dot(hd)).normalize());
       for (const c of 'LR') {                                       // feet under the hiking strap
         const e = c === 'L' ? 1 : -1, fx = -.56 + e * s * .13 + .02;
         this.limb('Thigh' + c, 'Shin' + c, 'Foot' + c, V(fx, .17, -s * .03 * (1 - cross) + 0), V(e * s * .12, 1, s * .1), 1, V(0, .35, -s).normalize(), V(0, 1, s * .35).normalize());
@@ -234,7 +237,7 @@
       this.rope.vang1.set([vk, mv]); this.rope.vang2.set([mv.clone().add(V(0, 0, .018)), vb.clone().add(V(0, 0, .018))]); this.rope.vang3.set([mv.clone().add(V(0, 0, -.018)), vb.clone().add(V(0, 0, -.018))]);
       const drop = .10 * b.ctl.cunningham, cg = this.at(1, 1); this.rope.cun.set([V(cg.x, 1.13 - drop, cg.z), V(1.05, 1.02, .035), V(1.03, .46, .05), V(.86, .335, .065)]);
       this.rope.out.set([onBoom(2.70 - .05 * (1 - b.ctl.outhaul), .055), onBoom(1.08, .045), onBoom(.06, .04), V(1.03, .46, -.05)]);
-      this.lines = { sheet: [top, aft, mid, rat, this.sailor.handF.clone()], vang: [vk, vb], cunningham: [V(cg.x, 1.13 - drop, cg.z), V(1.05, 1.02, .035), V(1.03, .46, .05), V(.86, .335, .065)], outhaul: [onBoom(2.70, .055), onBoom(.06, .04), V(1.03, .46, -.05)] };
+      this.lines = { sheet: [top, aft, mid, rat, this.sailor.handF.clone()], vang: [vk, vb], cunningham: [V(cg.x, 1.13 - drop, cg.z), V(1.05, 1.02, .035), V(1.03, .46, .05), V(.86, .335, .065)], outhaul: [onBoom(2.70, .055), onBoom(.06, .04), V(1.03, .46, -.05)], board: [V(.25, .30, 0), V(.25, .52 + .62 * (1 - b.ctl.board), 0)] };
       this.uni.uSunV.value.copy(this.world.sun).transformDirection(this.world.cam.matrixWorldInverse);
       this.uni.uWrinkle.value = clamp(.10 + .55 * sh.bend + .25 * Math.min(1, b.load) - .95 * b.ctl.cunningham, 0, .5);
     }

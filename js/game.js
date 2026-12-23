@@ -11,8 +11,8 @@
     { id: 'hike', name: 'Hiking', keys: ['KeyE', 'KeyQ'], hint: 'E out, Q in', tip: 'Body weight to windward. Moving it turns automatic hiking off.' },
     { id: 'board', name: 'Daggerboard', keys: ['KeyB', 'KeyN'], hint: 'B down, N up', tip: 'Down to go upwind, part up when running.' }
   ];
-  const press = new Set(['vang', 'cunningham', 'outhaul']);          // worked only by their rope; the mainsheet keeps its slider too
-  const ROPES = ['sheet', 'vang', 'cunningham', 'outhaul'], lineOf = id => CONTROLS.find(c => c.id === id);
+  const TOUCH = matchMedia('(pointer: coarse)').matches;            // no keyboard to hand: the mainsheet stays out, ready for a thumb
+  const lineOf = id => CONTROLS.find(c => c.id === id), colour = id => '#' + (window.LINE_COLORS[id] ?? 0x5d6b70).toString(16).padStart(6, '0');
   const COURSE = {
     pin: [-38, 0], boat: [40, 0],
     marks: [{ p: [0, -260], o: [0, -1], n: 'windward mark' }, { p: [-140, -120], o: [-1, 0], n: 'wing mark' }, { p: [0, 48], o: [0, 1], n: 'leeward mark' }]
@@ -87,7 +87,7 @@
       this.models = models;
       const r = this.renderer = new THREE.WebGLRenderer({ canvas: $('sea'), antialias: true, powerPreference: 'high-performance' });
       r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .92; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.autoClear = true;
-      this.scale = Math.min(devicePixelRatio || 1, 1.75);
+      this.scale = Math.min(devicePixelRatio || 1, TOUCH ? 1.25 : 1.75);
       this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(46, 1, .12, 6000);
       this.world = new World(r, this.scene); this.world.cam = this.cam; this.world.addCoast(models);
       this.wind = new P.Wind(11, 0); this.wind.t = 20; this.sea = new P.Sea(this.wind);
@@ -97,7 +97,7 @@
       this.placeCourse(); this.sound = new Sound(); this.keys = {}; this.steer = 0; this.time = 0; this.cams = { mode: 0, az: 0, el: 0, zoom: 1, h: this.me.heading }; this.eye = new THREE.Vector3(); this.look = new THREE.Vector3();
       this.assist = { coach: true, push: false }; this.acc = 0; this.fps = 60; this.trail = [];
       Object.assign(this.me.ctl, P.rigGuide(11, 46 * D), { sheet: .84, autoHike: true });
-      this.buildUI(); this.restore(); this.resize(); addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe($('sea'));
+      this.buildUI(); this.restore(); this.resize(); if (TOUCH) this.openRope('sheet', true); addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe($('sea'));
       this.last = performance.now(); requestAnimationFrame(t => this.frame(t));
     }
     placeCourse() {
@@ -108,12 +108,13 @@
 
     /* ---------- interface ---------- */
     buildUI() {
-      const col = window.LINE_COLORS, css = c => '#' + (c ?? 0x5d6b70).toString(16).padStart(6, '0');
-      $('lines').innerHTML = CONTROLS.map(c => press.has(c.id) ? `<button class="line" id="c-${c.id}" style="--c:${css(col[c.id])}" title="${c.tip}" aria-pressed="false"><span class="name">${c.name}</span><small>${c.hint}</small><span class="rope"><i id="g-${c.id}"></i><span class="cord"></span></span></button>`
-        : `<div class="line" style="--c:${css(col[c.id])}" title="${c.tip}">${c.id === 'sheet' ? `<button class="name" id="b-sheet" aria-pressed="false">${c.name}</button>` : `<label for="c-${c.id}">${c.name}</label>`}<small>${c.hint}</small><div class="rope"><i id="g-${c.id}"></i><input type="range" id="c-${c.id}" min="0" max="100" aria-label="${c.name}. ${c.tip}"></div></div>`).join('');
-      for (const c of CONTROLS) if (press.has(c.id)) $('c-' + c.id).onclick = () => this.toggleRope(c.id); else $('c-' + c.id).addEventListener('input', e => this.setCtl(c.id, e.target.value / 100));
-      $('b-sheet').onclick = () => this.toggleRope('sheet'); $('stow').onclick = () => this.stowRope();
-      const cord = $('cord'), haul = e => { const y = e.clientY - cord.getBoundingClientRect().top; this.setCtl(this.line.id, (y - this.line.grab - 74) / (cord.clientHeight - 74 - 40)); };
+      $('lines').innerHTML = CONTROLS.map(c => `<button class="line" id="c-${c.id}" style="--c:${colour(c.id)}" title="${c.tip}" aria-pressed="false"><span class="name">${c.name}</span><small>${c.keys.map(k => k.slice(3)).join(' / ')}</small><span class="track"><i id="g-${c.id}"></i></span></button>`).join('');
+      for (const c of CONTROLS) $('c-' + c.id).onclick = () => this.toggleRope(c.id);
+      $('stow').onclick = () => this.stowRope(); if (TOUCH) $('righting').textContent = 'Right the boat';
+      $('menu').onclick = () => this.menu(!$('more').classList.contains('open'));
+      /* on a phone the wind setting moves into the menu, out of the way of the ropes */
+      const small = matchMedia('(max-width:600px),(max-height:500px)'), place = () => small.matches ? $('more').append($('windset')) : $('chart').before($('windset')); small.addEventListener('change', place); place();
+      const cord = $('cord'), haul = e => { const y = e.clientY - cord.getBoundingClientRect().top; this.setCtl(this.line.id, (y - this.line.grab - this.run()[0]) / this.run()[1]); };
       cord.addEventListener('pointerdown', e => { const L = this.line; if (!L) return; e.preventDefault(); cord.setPointerCapture(e.pointerId); L.pin = true; const y = e.clientY - cord.getBoundingClientRect().top - this.gripY(); L.grab = Math.abs(y) < 44 ? y : 0; L.held = true; haul(e); });
       cord.addEventListener('pointermove', e => { if (this.line && this.line.held) haul(e); });
       for (const k of ['pointerup', 'pointercancel']) cord.addEventListener(k, () => { if (this.line) this.line.held = false; });
@@ -121,9 +122,9 @@
       const flags = { 'a-hike': v => this.me.ctl.autoHike = v, 'a-sheet': v => this.me.ctl.autoSheet = v, 'a-coach': v => this.assist.coach = v, 'a-push': v => this.assist.push = v };
       for (const k in flags) $(k).addEventListener('change', e => { flags[k](e.target.checked); this.save(); });
       $('wind').addEventListener('input', e => this.setWind(+e.target.value));
-      $('race').onclick = () => this.race ? this.endRace() : this.startRace(); $('cam').onclick = () => this.nextCam(); $('help').onclick = $('close').onclick = () => { $('card').hidden = !$('card').hidden; };
+      $('race').onclick = () => this.race ? this.endRace() : this.startRace(); $('cam').onclick = () => this.nextCam(); $('help').onclick = $('close').onclick = () => { $('card').hidden = !$('card').hidden; this.menu(false); };
       $('snd').onclick = () => { this.sound.on ? this.sound.stop() : this.sound.start(); $('snd').setAttribute('aria-pressed', this.sound.on); $('snd').textContent = this.sound.on ? 'Sound on' : 'Sound off'; };
-      $('pause').onclick = () => this.setPause(!this.paused); $('righting').onclick = () => this.me.rightUp(); $('fold').onclick = () => { const f = document.body.classList.toggle('folded'); $('fold').textContent = f ? 'Show trim' : 'Hide'; $('fold').setAttribute('aria-expanded', !f); };
+      $('pause').onclick = () => this.setPause(!this.paused); $('righting').onclick = () => this.me.rightUp();
       $('guide').onclick = () => { const g = P.rigGuide(this.me.tws * KN, this.me.twa); for (const k in g) this.me.ctl[k] = g[k]; this.me.ctl.sheet = this.me.idealSheet(); };
       const code = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'Space', ...CONTROLS.flatMap(c => c.keys)]);
       addEventListener('keydown', e => {
@@ -131,7 +132,7 @@
         if (e.code === 'Space' && e.target.closest?.('button,input')) return;
         if (code.has(e.code)) { e.preventDefault(); this.keys[e.code] = 1; }
         if (e.repeat) return;
-        if (e.code === 'KeyC') this.nextCam(); if (e.code === 'KeyP') this.setPause(!this.paused); if (e.code === 'Space') this.me.rightUp(); if (e.code === 'Escape') { $('card').hidden = true; this.stowRope(); }
+        if (e.code === 'KeyC') this.nextCam(); if (e.code === 'KeyP') this.setPause(!this.paused); if (e.code === 'Space') this.me.rightUp(); if (e.code === 'Escape') { $('card').hidden = true; this.menu(false); this.stowRope(); }
       });
       addEventListener('keyup', e => { this.keys[e.code] = 0; }); addEventListener('blur', () => { this.keys = {}; });
       document.addEventListener('visibilitychange', () => { this.last = performance.now(); this.keys = {}; if (document.hidden) this.save(); });
@@ -147,7 +148,7 @@
         if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.cams.zoom = clamp(this.cams.zoom * pinch / d, .35, 4); pinch = d; return; }
         this.cams.az -= dx * .0055; this.cams.el = clamp(this.cams.el + dy * .004, -.9, 1.1);
       });
-      for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, e => { pts.delete(e.pointerId); pinch = 0; if (tap && k === 'pointerup') { const id = this.pickLine(e.clientX, e.clientY, e.pointerType === 'mouse' ? 9 : 20); id ? this.openRope(id, true) : this.stowRope(); } tap = null; });
+      for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, e => { pts.delete(e.pointerId); pinch = 0; if (tap && k === 'pointerup') { const id = this.pickLine(e.clientX, e.clientY, e.pointerType === 'mouse' ? 9 : 20); if (id) this.openRope(id, true); else if ($('more').classList.contains('open')) this.menu(false); else if (!(TOUCH && this.line && this.line.id === 'sheet')) this.stowRope(); } tap = null; });
       s.addEventListener('dblclick', () => { this.cams.az = this.cams.el = 0; this.cams.zoom = 1; });
       s.addEventListener('wheel', e => { e.preventDefault(); this.cams.zoom = clamp(this.cams.zoom * Math.exp(e.deltaY * .001), .35, 4); }, { passive: false });
     }
@@ -155,18 +156,21 @@
     openRope(id, pin) {
       const L = this.line; if (L && L.id === id) { L.pin = L.pin || pin; L.idle = 0; return; }
       if (L && L.held) return;
-      const q = lineOf(id); this.line = { id, pin, idle: 0, grab: 0, held: false, col: '#' + window.LINE_COLORS[id].toString(16).padStart(6, '0') };
-      $('pull').hidden = false; $('pullname').textContent = q.name; $('pullkeys').textContent = id === 'sheet' ? 'Up in, Down out' : q.hint; $('cord').setAttribute('aria-label', `${q.name} rope. Drag down to tighten, up to loosen, or press ${q.hint}.`); this.view.glow(id); this.pressed();
+      const q = lineOf(id); this.line = { id, pin, idle: 0, grab: 0, held: false, col: colour(id) };
+      $('pullname').textContent = q.name; $('pullkeys').textContent = id === 'sheet' ? 'Up in, Down out' : q.hint; $('pull').hidden = false; $('cord').setAttribute('aria-label', `${q.name}. Drag down for more, up for less, or press ${q.hint}.`); this.view.glow(id); this.pressed();
     }
-    stowRope() { if (!this.line) return; this.line = undefined; $('pull').hidden = true; this.view.glow(); this.pressed(); }
+    stowRope() { if (!this.line) return; const id = this.line.id; this.line = undefined; if (TOUCH && id !== 'sheet') return this.openRope('sheet', true); $('pull').hidden = true; this.view.glow(); this.pressed(); }
     toggleRope(id) { this.line && this.line.id === id && this.line.pin ? this.stowRope() : this.openRope(id, true); }
-    pressed() { for (const id of ROPES) $(id === 'sheet' ? 'b-sheet' : 'c-' + id).setAttribute('aria-pressed', !!this.line && this.line.id === id); }
-    gripY() { return 74 + this.me.ctl[this.line.id] * ($('cord').clientHeight - 74 - 40); }
+    pressed() { for (const { id } of CONTROLS) $('c-' + id).setAttribute('aria-pressed', !!this.line && this.line.id === id); }
+    menu(open) { $('more').classList.toggle('open', open); $('menu').setAttribute('aria-expanded', open); }
+    /** Where the handle travels on the rope: first position and length. */
+    run() { const h = $('cord').clientHeight, a = Math.min(74, h * .30); return [a, Math.max(20, h - a - Math.min(40, h * .17))]; }
+    gripY() { const [a, l] = this.run(); return a + this.me.ctl[this.line.id] * l; }
     /** Which control line on the boat is under the pointer, if any. */
     pickLine(px, py, reach) {
       let best = reach, id = null; const v = this._pv || (this._pv = new THREE.Vector3()), to = p => { v.copy(p); this.view.g.localToWorld(v); v.project(this.cam); return v.z < 1 ? [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h] : null; };
-      for (const k of ROPES) {
-        const pts = (this.view.lines[k] || []).map(to);
+      for (const k in this.view.lines) {
+        const pts = this.view.lines[k].map(to);
         for (let i = 1; i < pts.length; i++) {
           const a = pts[i - 1], b = pts[i]; if (!a || !b) continue; const dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(a[0] + dx * t - px, a[1] + dy * t - py);
           if (d < best) { best = d; id = k; }
@@ -176,13 +180,14 @@
     }
     drawRope(dt) {
       const L = this.line; if (!L) return; L.idle += dt; if (!L.pin && L.idle > 2.2) return this.stowRope();
-      const q = this.ctx('cord'); if (!q) return; const [g, w, h] = q, v = this.me.ctl[L.id], x = w / 2, y = this.gripY(), pct = Math.round(v * 100);
-      if (L.pct !== pct) { L.pct = pct; $('pullv').textContent = pct + '%'; $('cord').setAttribute('aria-valuenow', pct); }
+      const q = this.ctx('cord'); if (!q) return; const [g, w, h] = q, v = this.me.ctl[L.id], x = w / 2, y = this.gripY(), pct = Math.round(v * 100), [y0, len] = this.run(), auto = L.id === 'sheet' ? this.me.ctl.autoSheet : L.id === 'hike' && this.me.ctl.autoHike, txt = pct + '%' + (auto ? ' auto' : '');
+      if (L.txt !== txt) { L.txt = txt; $('pullv').textContent = txt; $('cord').setAttribute('aria-valuenow', pct); }
       const ideal = L.id === 'sheet' ? this.me.idealSheet() : P.rigGuide(this.me.tws * KN, this.me.twa)[L.id];
       g.lineCap = 'round'; g.lineJoin = 'round';
-      if (this.assist.coach) {                                      // where the coach would cleat it
-        const ty = 74 + ideal * (h - 74 - 40); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 46, ty); g.lineTo(x - 26, ty); g.moveTo(x + 26, ty); g.lineTo(x + 46, ty); g.stroke();
+      if (this.assist.coach && ideal !== undefined) {                                      // where the coach would cleat it
+        const ty = y0 + ideal * len; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 46, ty); g.lineTo(x - 26, ty); g.moveTo(x + 26, ty); g.lineTo(x + 46, ty); g.stroke();
       }
+      if (L.id === 'board') return this.drawBoard(g, x, y, w, h, L.held);
       /* slack rope hangs in a lazy curve, a loaded one is straight */
       const sway = 9 * (1 - v) * (1 - v), px = s => x + sway * Math.sin((s - 40) / Math.max(30, y - 40) * Math.PI * 2 + (RM ? 0 : Math.sin(this.time * 1.6) * .3)) * (s > 40 && s < y ? 1 : 0);
       const path = (a, b) => { g.beginPath(); for (let s = a; s <= b; s += 3) s === a ? g.moveTo(px(s), s) : g.lineTo(px(s), s); g.lineTo(px(b), b); };
@@ -192,12 +197,22 @@
       };
       cord(-8, y);
       /* cam cleat */
+      g.save(); g.translate(x, 0); g.scale(y0 / 74, y0 / 74); g.translate(-x, 0);
       g.fillStyle = '#c3cacb'; g.beginPath(); g.roundRect(x - 34, 16, 68, 9, 4); g.fill(); g.beginPath(); g.roundRect(x - 34, 47, 68, 9, 4); g.fill();
       for (const s of [-1, 1]) { g.save(); g.translate(x + s * 20, 36); g.rotate(s * (L.held ? .5 : .12)); g.fillStyle = '#14191b'; g.beginPath(); g.ellipse(0, 0, 12, 15, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5; for (let i = -2; i < 3; i++) { g.beginPath(); g.moveTo(-s * 11, i * 5); g.lineTo(-s * 5, i * 5 + 2); g.stroke(); } g.restore(); }
+      g.restore();
       /* handle and tail */
       g.strokeStyle = L.col; g.lineWidth = 8; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 3, y + 22, x - 5, y + 33); g.stroke();
       g.fillStyle = 'rgba(6,30,38,.45)'; g.beginPath(); g.roundRect(x - 36, y - 9, 72, 23, 11); g.fill(); g.fillStyle = L.held ? '#fff' : '#f3f1ea'; g.beginPath(); g.roundRect(x - 36, y - 12, 72, 23, 11); g.fill();
       g.fillStyle = L.col; g.beginPath(); g.roundRect(x - 9, y - 14, 18, 27, 6); g.fill();
+    }
+    /** The daggerboard slides down through its slot in the deck. */
+    drawBoard(g, x, y, w, h, held) {
+      const deck = h - Math.min(26, h * .13);
+      g.fillStyle = 'rgba(6,30,38,.45)'; g.beginPath(); g.roundRect(x - 24, y, 52, h, 6); g.fill(); g.fillStyle = '#dfe5e4'; g.beginPath(); g.roundRect(x - 26, y, 52, h, 6); g.fill();
+      g.fillStyle = 'rgba(16,45,56,.16)'; g.fillRect(x + 12, y, 14, h); g.strokeStyle = 'rgba(16,45,56,.4)'; g.lineWidth = 2; for (let s = y + 26; s < deck; s += 22) { g.beginPath(); g.moveTo(x - 26, s); g.lineTo(x - 14, s); g.stroke(); }
+      g.fillStyle = 'rgba(12,80,96,.82)'; g.fillRect(0, deck, w, h - deck); g.fillStyle = '#f3f1ea'; g.fillRect(0, deck - 7, w, 8); g.fillStyle = '#14191b'; g.fillRect(x - 32, deck - 7, 64, 8);
+      g.fillStyle = held ? '#fff' : '#f3f1ea'; g.beginPath(); g.roundRect(x - 38, y - 12, 76, 23, 11); g.fill(); g.fillStyle = '#5d6b70'; g.beginPath(); g.roundRect(x - 13, y - 5, 26, 9, 4); g.fill();
     }
     setCtl(id, v) { const c = this.me.ctl; c[id] = clamp(v, 0, 1); if (id === 'hike' && c.autoHike) { c.autoHike = false; $('a-hike').checked = false; } if (id === 'sheet' && this.turn) this.turn.sheet = undefined; if (id === 'sheet' && c.autoSheet) { c.autoSheet = false; $('a-sheet').checked = false; } }
     setWind(kn) { this.wind.set(kn); $('wind').value = kn; $('windv').textContent = kn + ' kn'; clearTimeout(this.wt); this.wt = setTimeout(() => { this.sea.build(this.wind); this.world.u.uOvercast.value = smooth(13, 24, kn) * .75; this.world.light.intensity = 3.3 - 1.5 * smooth(13, 24, kn); this.world.bakeEnv(); this.save(); }, 120); }
@@ -297,7 +312,7 @@
       c.tiller += clamp(t - c.tiller, -rate * dt, rate * dt);
       for (const q of CONTROLS) {
         const up = k[q.keys[0]] || (q.id === 'sheet' && k.ArrowUp), dn = k[q.keys[1]] || (q.id === 'sheet' && k.ArrowDown);
-        if ((up || dn) && (press.has(q.id) || this.line && this.line.id === q.id)) this.openRope(q.id, false);
+        if ((up || dn) && (q.id !== 'sheet' || this.line && this.line.id === q.id)) this.openRope(q.id, false);
         if (up || dn) this.setCtl(q.id, c[q.id] + (up ? 1 : -1) * dt * (q.id === 'sheet' ? (dn ? .75 : .45) : .5));
       }
     }
@@ -305,7 +320,7 @@
     /* ---------- the coach reads the same strip data the forces come from ---------- */
     advice() {
       const b = this.me, c = b.ctl, A = Math.abs(b.awa) / D, T = Math.abs(b.twa) / D, st = b.st, sh = b.shape, g = P.rigGuide(b.tws * KN, b.twa), lee = -b.windward * b.heel / D;
-      if (b.capsized) return b.righting ? 'Coming up. Keep the sheet loose' : 'Capsized. Climb on the daggerboard and press Space';
+      if (b.capsized) return b.righting ? 'Coming up. Keep the sheet loose' : TOUCH ? 'Capsized. Press the button to right the boat' : 'Capsized. Climb on the daggerboard and press Space';
       if (T < 26 && b.u < .9) return 'In irons. Hold the helm over and ease the sheet to fall off';
       if (b.flap > .5) return T < 38 ? 'Pinching. Bear away until the sail fills' : 'Sail is luffing. Sheet in';
       if (lee > 13) return c.cunningham < .7 || c.vang < .6 ? 'Overpowered. Cunningham and vang on, dump some sheet' : 'Overpowered. Ease the sheet and feather up';
@@ -376,7 +391,7 @@
       }
       const head = this.view.g.getObjectByName('Head'); if (head) head.scale.setScalar(c.mode === 1 ? .001 : 1);
       this.eye.y = Math.max(this.eye.y, this.sea.height(this.eye.x, this.eye.z) + .28); this.cam.position.copy(this.eye); this.cam.lookAt(this.look);
-      const lift = c.mode === 1 ? 0 : this.h > 520 && !document.body.classList.contains('folded') ? .085 : .02; this.cam.setViewOffset(this.w, this.h, 0, this.h * lift, this.w, this.h); this.cam.updateMatrixWorld(); this.cam.matrixWorldInverse.copy(this.cam.matrixWorld).invert();
+      const lift = c.mode === 1 ? 0 : this.w < this.h ? .05 : .03; this.cam.setViewOffset(this.w, this.h, 0, this.h * lift, this.w, this.h); this.cam.updateMatrixWorld(); this.cam.matrixWorldInverse.copy(this.cam.matrixWorld).invert();
     }
 
     hud(dt) {
@@ -384,7 +399,7 @@
       $('kn').textContent = kn.toFixed(1); $('pct').style.width = Math.min(100, pct) + '%'; $('pctv').textContent = Math.abs(b.twa) < 28 * D ? 'No-go zone' : `${Math.round(pct)}% of target`;
       $('heel').textContent = Math.abs(Math.round(b.heel / D)) + '°' + (Math.abs(b.heel) < 1.5 * D ? '' : lee > 0 ? ' leeward' : ' windward'); $('vmg').textContent = b.vmg.toFixed(1) === '-0.0' ? '0.0' : (b.vmg * KN).toFixed(1); $('twa').textContent = Math.abs(Math.round(b.twa / D)) + '°'; $('tws').textContent = (b.tws * KN).toFixed(0);
       const g = P.rigGuide(b.tws * KN, b.twa); g.sheet = b.idealSheet(); if (c.autoHike) c.hike = clamp((b.crewY * b.windward / 1.16 + .216) / 1.216, 0, 1);
-      for (const q of CONTROLS) { const el = $('c-' + q.id), v = Math.round(c[q.id] * 100); if (document.activeElement !== el || !el.matches(':active')) el.value = v; el.style.setProperty('--v', v + '%'); const gg = $('g-' + q.id); gg.hidden = !this.assist.coach || g[q.id] === undefined; if (!gg.hidden) gg.style.left = `calc(11px + (100% - 22px) * ${g[q.id].toFixed(3)})`; }
+      for (const q of CONTROLS) { $('c-' + q.id).style.setProperty('--v', Math.round(c[q.id] * 100) + '%'); const gg = $('g-' + q.id); gg.hidden = !this.assist.coach || g[q.id] === undefined; if (!gg.hidden) gg.style.left = (g[q.id] * 100).toFixed(1) + '%'; }
       $('stick').style.transform = `rotate(${c.tiller * 34}deg)`;
       this.msgT = (this.msgT || 0) - dt; const adv = this.advice(); if (adv !== this.advN) { this.advN = adv; this.advT = 0; } this.advT += dt; if (this.advT > .6) this.advShow = adv;
       const urgent = b.capsized, line = urgent ? adv : this.msgT > 0 ? this.msg : this.assist.coach ? this.advShow || '' : ''; if ($('tell').textContent !== line) $('tell').textContent = line; $('tell').hidden = !line; $('righting').hidden = !b.capsized || !!b.righting;
