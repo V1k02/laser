@@ -84,7 +84,7 @@ h2{font:700 19px/1 var(--head);margin:0}
 #load h1{font-size:58px;margin:0 0 6px}#load p{margin:0;font-size:17px}
 
 /* narrower windows and tablets: the less used buttons fold into a menu */
-@media(max-width:1259px){
+@media(max-width:1079px){
   #menu{display:block}#more{display:none}
   #more.open{display:grid;gap:6px;position:absolute;left:0;top:calc(100% + 8px);width:210px;padding:10px;background:var(--cloth);border-radius:6px;box-shadow:0 8px 28px rgba(4,30,38,.45)}
   #more.open>button,#more.open>label{background:#e3e7e0;min-height:40px}
@@ -149,7 +149,8 @@ body{--ks:max(.74,var(--k))}
 #settings header{display:flex;align-items:center;gap:8px;padding:14px 16px 10px}#settings h2{font-size:26px;margin-right:auto}
 #settings header button{background:#e3e7e0;min-height:40px}#settings #setdone{background:var(--sea);color:#fff;padding:0 18px}
 #setbody{overflow:auto;padding:2px 16px 16px;touch-action:pan-y;overscroll-behavior:contain}
-#settings h3{font:700 18px/1 var(--head);margin:18px 0 8px}
+#settings h3{font:700 18px/1 var(--head);margin:18px 0 8px}#setbody>h3:first-child{margin-top:4px}
+.line[data-auto] .long::after{content:" auto";font-size:13px;font-weight:500;color:var(--dim)}
 #setui{display:grid;gap:10px}
 .slide{display:grid;grid-template-columns:1fr auto;font-weight:600;font-size:15px}.slide output{font-variant-numeric:tabular-nums;color:var(--dim)}.slide input{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--sea);touch-action:pan-y}
 .seg{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600;font-size:15px}.seg>div{display:flex;background:#dfe3dd;border-radius:5px;padding:3px}
@@ -190,7 +191,7 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
 <canvas id="sea" aria-label="3D view of your dinghy at sea. Drag to look around, scroll to zoom."></canvas>
 
 <nav id="top"><h1>Catspaw</h1><button id="race">Start race</button><button id="pause">Pause</button><button id="menu" aria-expanded="false" aria-controls="more">Menu</button>
-  <div id="more"><button id="cam">Chase view</button><button id="snd" aria-pressed="false">Sound off</button><button id="help">How to sail</button><label><input type="checkbox" id="a-sheet">Auto sheet</label><label><input type="checkbox" id="a-hike">Auto hike</label><button id="set">Settings</button><button id="gohome">Main menu</button></div></nav>
+  <div id="more"><button id="cam">Chase view</button><button id="snd" aria-pressed="false">Sound off</button><button id="help">How to sail</button><button id="set">Settings</button><button id="gohome">Main menu</button></div></nav>
 
 <div id="left">
   <section id="speed" class="pan" aria-label="Boat speed"><b id="kn">0.0</b><span>knots</span><div id="bar"><div id="pct"></div></div><span id="pctv"></span>
@@ -212,13 +213,14 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
   <p>The wind blows from the top of the chart. You can't sail within about 40° of it, so zigzag upwind and trim the sail until it just stops luffing. Dark ruffled patches on the water are gusts.</p>
   <p>The buttons under the speed bring up each line. Drag its handle down for more, up for less. You can also press the ropes and the daggerboard on the boat itself.</p>
   <p>To tack or gybe, hold the turn until the bow (or stern) passes through the wind, then let go. The boat settles on the new side and eases the sheet for you.</p>
-  <dl><dt>Steer<kbd>Left, Right</kbd></dt><dd>Drag the pad at the bottom, or use the keys.</dd><dt>Mainsheet<kbd>Up, Down</kbd></dt><dd>All the way in bends the boom down until the two blocks meet. Too far in stalls the sail, too far out makes it luff.</dd><dt>Vang<kbd>R, F</kbd></dt><dd>More when it's windy: less twist, more mast bend, a flatter sail.</dd><dt>Cunningham<kbd>T, G</kbd></dt><dd>More when it's windy: stops the draft blowing aft and opens the head. Off in light air and downwind.</dd><dt>Outhaul<kbd>Y, H</kbd></dt><dd>Eased for power on reaches and runs, tighter upwind and in strong wind.</dd><dt>Hiking<kbd>E, Q</kbd></dt><dd>Lean out to keep the boat flat. Automatic unless you move it.</dd><dt>Daggerboard<kbd>B, N</kbd></dt><dd>Down upwind, part up on a run.</dd></dl>
+  <dl><dt>Steer<kbd>Left, Right</kbd></dt><dd>Drag the pad at the bottom, or use the keys.</dd><dt>Mainsheet<kbd>Up, Down</kbd></dt><dd>All the way in bends the boom down until the two blocks meet. Too far in stalls the sail, too far out makes it luff.</dd><dt>Vang<kbd>R, F</kbd></dt><dd>More when it's windy: less twist, more mast bend, a flatter sail.</dd><dt>Cunningham<kbd>T, G</kbd></dt><dd>More when it's windy: stops the draft blowing aft and opens the head. Off in light air and downwind.</dd><dt>Outhaul<kbd>Y, H</kbd></dt><dd>Eased for power on reaches and runs, tighter upwind and in strong wind.</dd><dt>Hiking<kbd>E, Q</kbd></dt><dd>Lean out to keep the boat flat. Automatic unless you move it. Settings can also trim the sheet, vang, cunningham and outhaul for you.</dd><dt>Daggerboard<kbd>B, N</kbd></dt><dd>Down upwind, part up on a run.</dd></dl>
   <p class="keys">C changes the view, P pauses and Space rights a capsized boat.</p>
   <p>The dark tick on each button is the coach's suggested setting. On the sail, red and green telltales stream straight back when the flow is attached.</p>
   <button id="close">Got it</button></section>
 
 <section id="settings" class="pan" hidden role="dialog" aria-label="Settings"><header><h2>Settings</h2><button id="reset">Reset</button><button id="setdone">Done</button></header>
-  <div id="setbody"><div id="setui"></div>
+  <div id="setbody"><h3>Automatic</h3><div class="checks"><label><input type="checkbox" id="a-sheet">Auto sheet</label><label><input type="checkbox" id="a-vang">Auto vang</label><label><input type="checkbox" id="a-cunningham">Auto cunningham</label><label><input type="checkbox" id="a-outhaul">Auto outhaul</label><label><input type="checkbox" id="a-hike">Auto hike</label></div>
+  <h3>Controls</h3><div id="setui"></div>
   <h3>Show on screen</h3><div id="setshow" class="checks"></div>
   <h3>Sailing</h3><div class="checks"><label class="wide"><input type="checkbox" id="a-coach">Coach tips and marks</label><label class="keys"><input type="checkbox" id="a-push">Arrow keys push the tiller, so the boat turns the other way</label></div><i id="windhome"></i></div></section>
 

@@ -82,6 +82,8 @@
     }
   }
 
+  /* lines that can look after themselves; touching one by hand takes it back */
+  const AUTO = { sheet: 'autoSheet', vang: 'autoVang', cunningham: 'autoCunningham', outhaul: 'autoOuthaul', hike: 'autoHike' };
   /* what the player can change about the screen; null means pick by screen size */
   const UI = { style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, hide: [] };
   const WINDS = [[6, 'Light'], [11, 'Steady'], [16, 'Fresh'], [21, 'Strong']];
@@ -101,7 +103,7 @@
       this.rivals = []; this.pool = [['207311', 0x1b5fa8, '#1b5fa8', 0xd9a514], ['199428', 0x2c7a46, '#2c7a46', 0xd8dcda], ['212087', 0x6b2f7a, '#6b2f7a', 0x2f7f8e]];
       this.placeCourse(); this.sound = new Sound(); this.keys = {}; this.steer = 0; this.time = 0; this.cams = { mode: 0, az: 0, el: 0, zoom: 1, h: this.me.heading }; this.eye = new THREE.Vector3(); this.look = new THREE.Vector3();
       this.assist = { coach: true, push: false }; this.acc = 0; this.fps = 60; this.trail = [];
-      Object.assign(this.me.ctl, P.rigGuide(11, 46 * D), { sheet: .84, autoHike: true });
+      Object.assign(this.me.ctl, P.rigGuide(11, 46 * D), { sheet: .84, autoHike: true, autoVang: false, autoCunningham: false, autoOuthaul: false });
       this.ui = { ...UI, hide: [] }; this.buildUI(); this.buildSettings(); this.restore(); this.applyUI(); this.resize(); if (TOUCH) this.openRope('sheet', true); addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe($('sea'));
       this.last = performance.now(); requestAnimationFrame(t => this.frame(t));
     }
@@ -169,7 +171,7 @@
       cord.addEventListener('pointermove', e => { if (this.line && this.line.held) haul(e); });
       for (const k of ['pointerup', 'pointercancel']) cord.addEventListener(k, () => { if (this.line) this.line.held = false; });
       cord.addEventListener('wheel', e => { e.preventDefault(); if (this.line) this.setCtl(this.line.id, this.me.ctl[this.line.id] + e.deltaY * .0006); }, { passive: false });
-      const flags = { 'a-hike': v => this.me.ctl.autoHike = v, 'a-sheet': v => this.me.ctl.autoSheet = v, 'a-coach': v => this.assist.coach = v, 'a-push': v => this.assist.push = v };
+      const flags = { ...Object.fromEntries(Object.entries(AUTO).map(([id, f]) => ['a-' + id, v => this.me.ctl[f] = v])), 'a-coach': v => this.assist.coach = v, 'a-push': v => this.assist.push = v };
       for (const k in flags) $(k).addEventListener('change', e => { flags[k](e.target.checked); this.save(); });
       $('wind').addEventListener('input', e => this.setWind(+e.target.value));
       $('race').onclick = () => this.race ? this.endRace() : this.startRace(); $('cam').onclick = () => this.nextCam(); $('help').onclick = $('close').onclick = () => { $('card').hidden = !$('card').hidden; this.menu(false); };
@@ -231,7 +233,7 @@
     }
     drawRope(dt) {
       const L = this.line; if (!L) return; L.idle += dt; if (!L.pin && L.idle > 2.2) return this.stowRope();
-      const q = this.ctx('cord'); if (!q) return; const [g, w, h] = q, v = this.me.ctl[L.id], x = w / 2, y = this.gripY(), pct = Math.round(v * 100), [y0, len] = this.run(), auto = L.id === 'sheet' ? this.me.ctl.autoSheet : L.id === 'hike' && this.me.ctl.autoHike, txt = pct + '%' + (auto ? ' auto' : '');
+      const q = this.ctx('cord'); if (!q) return; const [g, w, h] = q, v = this.me.ctl[L.id], x = w / 2, y = this.gripY(), pct = Math.round(v * 100), [y0, len] = this.run(), auto = this.me.ctl[AUTO[L.id]], txt = pct + '%' + (auto ? ' auto' : '');
       if (L.txt !== txt) { L.txt = txt; $('pullv').textContent = txt; $('cord').setAttribute('aria-valuenow', pct); }
       const ideal = L.id === 'sheet' ? this.me.idealSheet() : P.rigGuide(this.me.tws * KN, this.me.twa)[L.id];
       g.lineCap = 'round'; g.lineJoin = 'round'; const kx = Math.min(1, w / 104); g.translate(x * (1 - kx), 0); g.scale(kx, 1);   // narrow rope: squeeze, never clip
@@ -265,7 +267,12 @@
       g.fillStyle = 'rgba(12,80,96,.82)'; g.fillRect(-w, deck, w * 3, h - deck); g.fillStyle = '#f3f1ea'; g.fillRect(-w, deck - 7, w * 3, 8); g.fillStyle = '#14191b'; g.fillRect(x - 32, deck - 7, 64, 8);
       g.fillStyle = held ? '#fff' : '#f3f1ea'; g.beginPath(); g.roundRect(x - 38, y - 12, 76, 23, 11); g.fill(); g.fillStyle = '#5d6b70'; g.beginPath(); g.roundRect(x - 13, y - 5, 26, 9, 4); g.fill();
     }
-    setCtl(id, v) { const c = this.me.ctl; c[id] = clamp(v, 0, 1); if (id === 'hike' && c.autoHike) { c.autoHike = false; $('a-hike').checked = false; } if (id === 'sheet' && this.turn) this.turn.sheet = undefined; if (id === 'sheet' && c.autoSheet) { c.autoSheet = false; $('a-sheet').checked = false; } }
+    setCtl(id, v) { const c = this.me.ctl; c[id] = clamp(v, 0, 1); if (id === 'sheet' && this.turn) this.turn.sheet = undefined; if (c[AUTO[id]]) { c[AUTO[id]] = false; $('a-' + id).checked = false; } }
+    /** Vang, cunningham and outhaul follow the rig guide for the wind and course, at the pace of a pair of hands. */
+    autoTrim(dt) {
+      const b = this.me, c = b.ctl; if (b.capsized || !(c.autoVang || c.autoCunningham || c.autoOuthaul)) return; const g = P.rigGuide(b.tws * KN, b.twa);
+      for (const id of ['vang', 'cunningham', 'outhaul']) if (c[AUTO[id]]) c[id] += clamp(g[id] - c[id], -.3 * dt, .3 * dt);
+    }
     setWind(kn) { this.wind.set(kn); $('wind').value = kn; $('windv').textContent = kn + ' kn'; for (const b of $('winds').children) b.setAttribute('aria-checked', +b.dataset.kn === kn); clearTimeout(this.wt); this.wt = setTimeout(() => { this.sea.build(this.wind); this.world.u.uOvercast.value = smooth(13, 24, kn) * .75; this.world.light.intensity = 3.3 - 1.5 * smooth(13, 24, kn); this.world.bakeEnv(); this.save(); }, 120); }
     setPause(p) { this.paused = p; $('pause').textContent = p ? 'Resume' : 'Pause'; }
     nextCam() { const c = this.cams; c.mode = (c.mode + 1) % 4; c.az = c.el = 0; c.zoom = 1; c.jump = 1; $('cam').textContent = ['Chase view', 'Helm view', 'Sail view', 'Overhead'][c.mode]; }
@@ -279,7 +286,7 @@
       if (s.pos) { [this.me.x, this.me.z, this.me.heading, this.me.u] = s.pos; const sh = this.me.ctl.sheet; this.me.settle(this.wind.from); this.me.ctl.sheet = sh; }
       if (s.ui) for (const k in UI) if (k in s.ui) this.ui[k] = s.ui[k]; if (!Array.isArray(this.ui.hide)) this.ui.hide = [];
       this.assist.coach = s.coach ?? true; this.assist.push = s.push ?? false; this.best = s.best || 0;
-      $('a-hike').checked = this.me.ctl.autoHike; $('a-sheet').checked = this.me.ctl.autoSheet; $('a-coach').checked = this.assist.coach; $('a-push').checked = this.assist.push;
+      for (const id in AUTO) $('a-' + id).checked = !!this.me.ctl[AUTO[id]]; $('a-coach').checked = this.assist.coach; $('a-push').checked = this.assist.push;
       this.setWind(clamp(s.kn || 11, 4, 24)); if (h && h.snapshot) h.snapshot(() => this.state());
     }
     resize() {
@@ -396,7 +403,7 @@
       const dt = Math.min(.1, (now - this.last) / 1000); this.last = now; if (dt <= 0) return;
       const run = this.paused ? 0 : dt; this.time += run;
       if (run) {
-        this.home ? this.demo(run) : this.input(run); this.acc += run; const h = 1 / 120;
+        this.home ? this.demo(run) : this.input(run); this.autoTrim(run); this.acc += run; const h = 1 / 120;
         while (this.acc >= h) {
           this.acc -= h; this.wind.step(h); this.sea.step(h); this.me.step(h, this.wind, this.sea);
           for (const r of this.rivals) { r.act(h, this.wind, this.race.t, this.race); r.b.step(h, this.wind, this.sea); }
@@ -464,7 +471,7 @@
       const urgent = b.capsized, line = urgent ? adv : this.msgT > 0 ? this.msg : this.assist.coach ? this.advShow || '' : ''; if ($('tell').textContent !== line) $('tell').textContent = line; $('tell').hidden = !line; $('righting').hidden = !b.capsized || !!b.righting;
       const R = this.race; $('clock').hidden = !R;
       if (R) { const t = R.done || R.t, all = [[this.prog(b, R), 'You'], ...this.rivals.map(r => [this.prog(r.b, r), r.name])].sort((a, z) => z[0] - a[0]), pos = R.done ? R.order.indexOf('You') + 1 : all.findIndex(a => a[1] === 'You') + 1; $('clock').textContent = `${t < 0 ? 'Start in ' : ''}${mmss(Math.abs(t))}${t >= 0 ? `, ${['1st', '2nd', '3rd', '4th'][pos - 1]} of 4` : ''}${t >= 0 && !R.done ? ', next: ' + (!R.ok ? 'start line' : R.leg < 3 ? COURSE.marks[R.leg].n : 'finish') : ''}`; }
-      if (!b.capsized && $('a-hike').checked !== c.autoHike) $('a-hike').checked = c.autoHike;
+      for (const id in AUTO) { if (!b.capsized) $('a-' + id).checked = !!c[AUTO[id]]; $('c-' + id).toggleAttribute('data-auto', !!c[AUTO[id]]); }
       this.dial(); this.sections(); this.chart();
     }
     prog(b, o) { if (o.done) return 1e6 - o.done; const t = o.leg < 3 ? COURSE.marks[o.leg].p : [clamp(b.x, -38, 40), 0]; return (o.ok ? 1000 : 0) + o.leg * 1000 - Math.hypot(b.x - t[0], b.z - t[1]); }

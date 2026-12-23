@@ -19,7 +19,7 @@ A single-handed dinghy sailing simulator in the browser, built with Three.js and
 
 The buttons under the speed bring up each line: drag its handle down for more, up for less. You can also press the ropes and the daggerboard on the boat itself.
 
-Settings changes the size, style, side and solidity of the on-screen controls, and which ones are shown.
+Settings can hand the sheet, vang, cunningham, outhaul and hiking to the boat; moving one yourself takes it back. It also changes the size, style, side and solidity of the on-screen controls, and which ones are shown.
 
 On a phone or tablet the mainsheet stays out for one thumb while the other steers.
 
