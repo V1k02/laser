@@ -1,0 +1,175 @@
+/* Regattas, their courses, the way round them, and the arrows, beacons and chart that show it.
+   Wind blows from the top (north, -z). Marks are left to port unless they form a gate. */
+(function () {
+  'use strict';
+  const P = window.Phys, { clamp, wrap, D } = P, hyp = Math.hypot;
+  const PIN = [-38, 0], BOAT = [40, 0];
+  const gate = (x, z, w = 13) => ({ gate: [[x - w, z], [x + w, z]] });
+  /** Trapezoid: 1 upwind of the start, 2 across a reach, 3 straight downwind of 2, then a short reach to the finish. */
+  const trapezoid = L => ({ 1: [0, -L], 2: [-130, 75 - L], 3: [-117, 45], '3g': gate(-130, 45), '4g': gate(0, -28), finish: [[-66, 28], [-66, 58]] });
+
+  const RACES = [
+    { id: 'club', name: 'Club race', place: 'Home waters', kn: 0, gust: 1, chop: 1, hills: 1, light: true, about: 'A single triangle in whatever wind you picked in the main menu. A good first race.', water: 'Depends on the wind',
+      marks: { 1: [0, -260], 2: [-140, -120], 3: [0, 48] }, order: ['1', '2', '3'], shape: 'Triangle' },
+    { id: 'kristal', name: 'Krištáľový pohár', place: 'Slnečné jazerá, Senec, Slovakia', kn: 9, gust: 1.15, chop: .5, hills: .1, about: 'The spring regatta of Yacht Club Slovan. A small lake, flat water and a short course twice round.', water: 'Flat lake',
+      marks: { 1: [0, -150], '2g': gate(0, -26) }, order: ['1', '2g', '1'], finish: [BOAT, PIN], shape: 'Up and down, twice' },
+    { id: 'slovan', name: 'Pohár Slovana', place: 'Slnečné jazerá, Senec, Slovakia', kn: 8, gust: 1.5, chop: .5, hills: .1, about: 'The autumn regatta of Yacht Club Slovan, sailed in memory of Tonka Malá. Light wind that shifts a lot, so watch the arrows on the beat.', water: 'Flat lake',
+      marks: { 1: [0, -125], 2: [-78, -46], 3: [0, 34] }, order: ['1', '2', '3', '1', '3'], shape: 'Triangle, then up and down' },
+    { id: 'attersee', name: 'EurILCA Europa Cup Austria', place: 'Union Yacht Club Attersee, Austria', kn: 11, gust: .8, chop: .75, hills: 1.5, about: 'The Austrian round of the Europa Cup, in the steady Rosenwind the lake is known for. Outer trapezoid course.', water: 'Short lake chop',
+      marks: trapezoid(205), order: ['1', '2', '3g', '2', '3'], shape: 'Outer trapezoid (O2)' },
+    { id: 'garda', name: 'EurILCA Europa Cup Italy', place: 'Riva del Garda, Italy', kn: 16, gust: .7, chop: .8, hills: 2.3, about: 'The afternoon Ora blowing up the lake between the cliffs. Strong and steady: hike hard. Inner trapezoid course.', water: 'Lake waves',
+      marks: trapezoid(230), order: ['1', '4g', '1', '2', '3'], shape: 'Inner trapezoid (I2)' },
+    { id: 'kiel', name: 'Kieler Woche', place: 'Kiel-Schilksee, Germany', kn: 14, gust: 1.2, chop: 1.15, hills: .16, light: true, about: 'Open Baltic water with changeable wind and a real sea running. Outer trapezoid course.', water: 'Baltic waves',
+      marks: trapezoid(250), order: ['1', '2', '3g', '2', '3'], shape: 'Outer trapezoid (O2)' },
+    { id: 'hyeres', name: 'Semaine Olympique Française', place: 'Hyères, France', kn: 19, gust: 1.25, chop: 1.1, hills: .9, light: true, about: 'Mistral. The hardest race here: big gusts and steep waves. Inner trapezoid course.', water: 'Steep sea',
+      marks: trapezoid(260), order: ['1', '4g', '1', '2', '3'], shape: 'Inner trapezoid (I2)' }
+  ];
+
+  const mid = ([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], unit = (x, z) => { const d = hyp(x, z) || 1; return [x / d, z / d]; };
+  /** Turns a race into legs. A line is crossed along n; a mark is rounded across the ray that points away from the course (o), in direction l. */
+  function build(R) {
+    const fin = R.finish || R.marks.finish || [PIN, BOAT], C = { id: R.id, race: R, pin: PIN, boat: BOAT, legs: [], floats: [], own: !!R.marks.finish, start: { k: 'line', a: PIN, b: BOAT, n: [0, -1], c: mid([PIN, BOAT]) } };
+    const stops = R.order.map(id => { const m = R.marks[id]; return m.gate ? { k: 'gate', id: id[0], a: m.gate[0], b: m.gate[1], c: mid(m.gate) } : { k: 'mark', id, c: m }; });
+    const d = [fin[1][0] - fin[0][0], fin[1][1] - fin[0][1]], n = unit(d[1], -d[0]); stops.push({ k: 'finish', a: fin[0], b: fin[1], n, c: mid(fin) });
+    stops.forEach((s, i) => {
+      if (s.k !== 'mark') return; const from = i ? stops[i - 1].c : C.start.c, to = stops[i + 1].c, i1 = unit(s.c[0] - from[0], s.c[1] - from[1]), i2 = unit(to[0] - s.c[0], to[1] - s.c[1]);
+      s.o = unit(i1[0] - i2[0], i1[1] - i2[1]); s.l = [s.o[1], -s.o[0]];
+    });
+    C.legs = stops; const seen = new Set(), add = (p, id, small) => { const k = p.join(); if (!seen.has(k)) { seen.add(k); C.floats.push({ p, id, small }); } };
+    seen.add(BOAT.join()); add(PIN, '', 1); for (const s of stops) { if (s.k === 'mark') add(s.c, s.id); else { add(s.a, s.k === 'gate' ? s.id : '', s.k !== 'gate'); add(s.b, s.k === 'gate' ? s.id : '', s.k !== 'gate'); } }
+    return C;
+  }
+  const nameOf = s => s.k === 'finish' ? 'Finish' : s.k === 'line' ? 'Start line' : s.k === 'gate' ? `Gate ${s.id}` : `Mark ${s.id}`;
+  const orderText = C => ['Start', ...C.legs.map(s => s.k === 'finish' ? 'Finish' : s.k === 'gate' ? `${s.id}s/${s.id}p` : s.id)].join(' – ');
+
+  /** Did p0 → p1 go over the line a–b in direction n (1), against it (-1), or not at all (0)? */
+  function crossed(L, x0, z0, x1, z1) {
+    const s0 = (x0 - L.a[0]) * L.n[0] + (z0 - L.a[1]) * L.n[1], s1 = (x1 - L.a[0]) * L.n[0] + (z1 - L.a[1]) * L.n[1]; if (s0 <= 0 === s1 <= 0) return 0;
+    const dx = L.b[0] - L.a[0], dz = L.b[1] - L.a[1], t = ((x1 - L.a[0]) * dx + (z1 - L.a[1]) * dz) / (dx * dx + dz * dz); return t > 0 && t < 1 ? (s1 > 0 ? 1 : -1) : 0;
+  }
+  /** Follows one boat round. o: { leg, ok, done, thru }. Returns what just happened: start, thru, back, wrong, leg, finish or ''. */
+  function track(C, o, b, t) {
+    const x0 = o.px ?? b.x, z0 = o.pz ?? b.z, x1 = b.x, z1 = b.z; o.px = x1; o.pz = z1; if (t < 0 || o.done) return '';
+    if (!o.ok) { if (crossed(C.start, x0, z0, x1, z1) === 1) { o.ok = true; return 'start'; } return ''; }
+    const s = C.legs[o.leg], next = () => { o.leg++; o.stage = 0; o.thru = 0; return 'leg'; };
+    if (s.k === 'finish') { if (crossed(s, x0, z0, x1, z1) === 1) { o.done = t; return 'finish'; } return ''; }
+    if (s.k === 'gate') {                                          // through from above, then back up outside either buoy
+      const zz = s.c[1], inside = x1 > s.a[0] && x1 < s.b[0];
+      if (z0 < zz && z1 >= zz && inside) { o.thru = 1; return 'thru'; }
+      if (o.thru && z0 >= zz && z1 < zz) { if (inside) { o.thru = 0; return 'back'; } return next(); }
+      return '';
+    }
+    const a = (x1 - s.c[0]) * s.o[0] + (z1 - s.c[1]) * s.o[1], l0 = (x0 - s.c[0]) * s.l[0] + (z0 - s.c[1]) * s.l[1], l1 = (x1 - s.c[0]) * s.l[0] + (z1 - s.c[1]) * s.l[1];
+    if (a > 0 && a < 90) { if (l0 < 0 && l1 >= 0) return next(); if (l0 >= 0 && l1 < 0 && a < 14) return 'wrong'; }
+    return '';
+  }
+
+  const CLOSE = 44 * D, WIDE = 48, OUT = Math.tan(48 * D);
+  /** The points to steer for on one leg, from where the boat is now. */
+  function points(s, x, z, thru) {
+    if (s.k === 'line' || s.k === 'finish') {
+      const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], len = hyp(dx, dz), pad = Math.min(.36, 11 / len), t = clamp(((x - s.a[0]) * dx + (z - s.a[1]) * dz) / (len * len), pad, 1 - pad), at = d => [s.a[0] + dx * t + s.n[0] * d, s.a[1] + dz * t + s.n[1] * d];
+      return (x - s.a[0]) * s.n[0] + (z - s.a[1]) * s.n[1] > 0 ? [at(-9), at(6)] : [at(6)];         // already past it: back first
+    }
+    if (s.k === 'gate') {
+      const w = Math.abs(x - s.a[0]) < Math.abs(x - s.b[0]), m = w ? s.a : s.b, k = w ? -1 : 1, zz = m[1], off = (x - m[0]) * k, up = (x0, z0) => [x0 + k * (z0 - zz + 7) * OUT, zz - 7];
+      if (thru) return off > 1.6 ? [up(x, z)] : [[m[0] + k * 4.5, zz + 6], up(m[0] + k * 4.5, zz + 6)];   // out past the buoy, then up on the tack that leads away
+      const go = [clamp(x, s.a[0] + 7, s.b[0] - 7), zz + 2], turn = [[m[0] + k * 4.5, zz + 6], up(m[0] + k * 4.5, zz + 6)];
+      return z > zz - 1 ? [[off > 0 ? m[0] + k * 7 : x, zz - 9], go, ...turn] : [go, ...turn];
+    }
+    const at = (o, l) => [s.c[0] + s.o[0] * o + s.l[0] * l, s.c[1] + s.o[1] * o + s.l[1] * l], a = (x - s.c[0]) * s.o[0] + (z - s.c[1]) * s.o[1], l = (x - s.c[0]) * s.l[0] + (z - s.c[1]) * s.l[1], turn = [at(clamp(a, 6, 9), .5), at(2, 8)];
+    if (a > 1.8 && l < 0) return l < -30 ? [at(5, -10), ...turn] : turn;                       // past the mark on the right side: just turn
+    if (a > -5 && l > -2) return [at(-7, l > 3 ? 3 : -4), at(5, -10), ...turn];               // wrong side: back round below it
+    return [at(5, -10), ...turn];
+  }
+  /** A way that can be sailed from p to q: straight, or tack by tack when q lies upwind. side: +1 heads right of the wind first. */
+  function sail(p, q, up, side, out, wide = WIDE) {
+    let [x, z] = p; const ux = Math.sin(up), uz = -Math.cos(up);
+    for (let n = 0; n < 9; n++) {
+      const dx = q[0] - x, dz = q[1] - z, rel = wrap(Math.atan2(dx, -dz) - up); if (Math.abs(rel) >= CLOSE - .01 || hyp(dx, dz) < 1.5) break;
+      /* a: how far on this tack to the layline. Turn earlier at the edge of the corridor */
+      const fwd = dx * ux + dz * uz, lat = (dx * -uz + dz * ux) * side, a = (fwd / Math.cos(CLOSE) + lat / Math.sin(CLOSE)) / 2, go = Math.min(a, Math.max(0, (wide + lat) / Math.sin(CLOSE)));
+      if (go > (n ? .5 : 3)) { x += Math.sin(up + side * CLOSE) * go; z -= Math.cos(up + side * CLOSE) * go; out.push([x, z, 'tack']); } side = -side;
+    }
+    out.push([q[0], q[1]]); return side;
+  }
+  /** The way from the boat to the next mark, round it, and a little on. o as in track(). */
+  function route(C, o, b, up, before, wide) {
+    const out = [[b.x, b.z]]; let side = Math.sign(wrap(b.heading - up)) || 1; if (o.done) return out;
+    const legs = o.ok && !before ? C.legs.slice(o.leg, o.leg + 2) : [C.start, C.legs[0]];
+    legs.forEach((s, i) => { const p = out[out.length - 1], pts = points(s, p[0], p[1], !i && o.thru); (i ? pts.slice(0, 1) : pts).forEach(q => { const a = out[out.length - 1]; if (i) side = Math.sign(a[0] - (out[out.length - 2] || a)[0]) || side; side = sail(a, q, up, side, out, wide); }); });
+    return out;
+  }
+  /** The whole course as one sailable line, for the preview. */
+  function whole(C) {
+    const out = [[8, 14]]; let side = 1;
+    for (const s of [C.start, ...C.legs]) { const p = out[out.length - 1]; points(s, p[0], p[1], 0).forEach(q => { side = sail(out[out.length - 1], q, 0, side, out); }); if (s.k === 'gate') side = out[out.length - 1][0] < s.c[0] ? -1 : 1; }
+    return out;
+  }
+  const away = (s, x, z) => { if (s.k === 'mark') return hyp(x - s.c[0], z - s.c[1]); if (s.k === 'gate') return hyp(x - clamp(x, s.a[0], s.b[0]), z - s.c[1]); const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], t = clamp(((x - s.a[0]) * dx + (z - s.a[1]) * dz) / (dx * dx + dz * dz), 0, 1); return hyp(x - s.a[0] - dx * t, z - s.a[1] - dz * t); };
+  /** Point d metres along a line of points, with its direction. */
+  function along(pts, d) {
+    for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], n = hyp(b[0] - a[0], b[1] - a[1]); if (d <= n && n > 0) { const t = d / n; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(b[0] - a[0], -(b[1] - a[1])), i]; } d -= n; }
+    return null;
+  }
+  const lengthOf = pts => pts.reduce((s, p, i) => i ? s + hyp(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0, 0);
+
+  /* ---------- the course from above: cards, preview and the chart in the race ---------- */
+  function drawCourse(g, w, h, C, v = {}) {
+    const pts = C.path || (C.path = whole(C)), big = v.big, pad = big ? 34 : 11; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const [x, z] of [...pts, ...C.floats.map(f => f.p), C.boat]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    if (v.route) z1 = Math.max(z1, 62);
+    const s = Math.min((w - pad * 2) / (x1 - x0), (h - pad * 2) / (z1 - z0)), X = x => w / 2 + (x - (x0 + x1) / 2) * s, Z = z => h / 2 + (z - (z0 + z1) / 2) * s;
+    if (v.under) v.under(X, Z, s, (x0 + x1) / 2, (z0 + z1) / 2);
+    g.lineJoin = g.lineCap = 'round';
+    const line = (p, col, wd, dash = []) => { g.strokeStyle = col; g.lineWidth = wd; g.setLineDash(dash); g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q[0]), Z(q[1])) : g.moveTo(X(q[0]), Z(q[1]))); g.stroke(); g.setLineDash([]); };
+    line(pts, v.route ? 'rgba(255,255,255,.5)' : '#fff', big ? 3 : v.route ? 1.5 : 2);
+    if (big) { const n = lengthOf(pts); g.fillStyle = '#fff'; for (let d = 26 / s; d < n; d += 62 / s) { const a = along(pts, d); if (a) arrow(g, X(a[0]), Z(a[1]), a[2], 7); } }
+    if (v.route) line(v.route, '#ff5a24', 3, [6, 5]);
+    const now = v.leg, L = C.legs, tgt = now === undefined ? null : now < 0 ? C.start : L[now];
+    line([C.pin, C.boat], tgt === C.start ? '#ff5a24' : '#102d38', big ? 4 : 2.5); if (C.own) { const f = L[L.length - 1]; line([f.a, f.b], tgt === f ? '#ff5a24' : '#102d38', big ? 4 : 2.5, tgt === f ? [] : [4, 4]); }
+    const r = big ? 12 : v.num ? 7.5 : 4.5, on = f => tgt && (tgt.k === 'mark' ? tgt.c === f.p : tgt.k === 'gate' && (tgt.a === f.p || tgt.b === f.p));
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const f of C.floats) {
+      const hot = on(f), R = f.small ? r * .42 : f.id && C.legs.some(q => q.k === 'gate' && (q.a === f.p || q.b === f.p)) ? r * .8 : r; g.fillStyle = hot ? '#ff5a24' : f.small ? '#102d38' : '#a8431f'; g.beginPath(); g.arc(X(f.p[0]), Z(f.p[1]), hot ? R * 1.25 : R, 0, 7); g.fill();
+      if (hot) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); } if (f.id && (big || v.num)) { g.fillStyle = '#fff'; g.font = `700 ${big ? 15 : 11}px Barlow, sans-serif`; g.fillText(f.id, X(f.p[0]), Z(f.p[1]) + .5); }
+    }
+    g.fillStyle = '#102d38'; const bx = X(C.boat[0]), bz = Z(C.boat[1]), k = big ? 6 : 3.4; g.fillRect(bx - k * .6, bz - k, k * 1.2, k * 2);
+    if (big) {
+      g.font = '600 15px Barlow, sans-serif'; g.fillStyle = '#102d38'; const name = C.own ? 'Start' : 'Start and finish', fits = bx + 18 + g.measureText(name).width < w; g.textAlign = fits ? 'left' : 'right'; g.fillText(name, fits ? bx + 12 : w - 8, fits ? bz : bz - 17); if (C.own) { const f = L[L.length - 1]; g.textAlign = 'center'; g.fillText('Finish', X(f.c[0]), Z(f.b[1]) + 15); }
+      g.textAlign = 'left'; g.save(); g.translate(20, 14); g.beginPath(); g.moveTo(0, 28); g.lineTo(-8, 14); g.lineTo(8, 14); g.fill(); g.fillRect(-1.5, 0, 3, 15); g.restore(); g.fillText('Wind', 36, 27);
+    }
+    return { X, Z, s, pts };
+  }
+  function arrow(g, x, y, a, k) { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -k); g.lineTo(k * .8, k * .6); g.lineTo(-k * .8, k * .6); g.fill(); g.restore(); }
+
+  /* ---------- on the water: arrows to follow, a lit line to cross, a beacon over the next mark ---------- */
+  class Guide {
+    constructor(scene) {
+      const T = window.THREE, flat = (c, o) => new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: T.DoubleSide, fog: false }); this.scene = scene; this.g = new T.Group(); scene.add(this.g);
+      const sh = new T.Shape([[0, 2.1], [1.2, -.1], [1.2, -1.9], [0, .3], [-1.2, -1.9], [-1.2, -.1]].map(p => new T.Vector2(...p))), geo = new T.ShapeGeometry(sh).rotateX(-Math.PI / 2);
+      this.arrows = new T.InstancedMesh(geo, Object.assign(flat(0xffb11f, 1), { polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -400 }), 22); this.dots = new T.InstancedMesh(new T.SphereGeometry(.26, 12, 8), new T.MeshBasicMaterial({ color: 0xffffff, fog: false }), 24);
+      this.beams = [0, 1].map(() => { const m = new T.Mesh(new T.CylinderGeometry(1, 1, 26, 18, 1, true).translate(0, 13, 0), flat(0xff6a2a, .42)); return m; });
+      this.tag = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthTest: false, sizeAttenuation: false, fog: false })); this.tag.renderOrder = 9; this.tags = {};
+      for (const m of [this.arrows, this.dots]) m.frustumCulled = false; this.arrows.renderOrder = 3; this.g.add(this.arrows, this.dots, ...this.beams, this.tag); this.m = new T.Matrix4(); this.q = new T.Quaternion(); this.p = new T.Vector3(); this.k = new T.Vector3(); this.e = new T.Euler(0, 0, 0, 'YXZ'); this.g.visible = false;
+    }
+    label(text) {
+      if (this.tags[text]) return this.tags[text]; const T = window.THREE, c = document.createElement('canvas'), g = c.getContext('2d'), wide = text.length > 1; c.width = wide ? 256 : 128; c.height = 128;
+      g.fillStyle = '#ff5a24'; g.strokeStyle = '#fff'; g.lineWidth = 8; g.beginPath(); g.roundRect(8, 8, c.width - 16, 112, 56); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = `700 ${wide ? 62 : 80}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, c.width / 2, 68);
+      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return this.tags[text] = [t, c.width / c.height];
+    }
+    /** s: what to make for. way: route() or null. */
+    update(s, way, sea, time, green, tall, d = 0) {
+      this.g.visible = !!s; if (!s) return; const T = window.THREE, { m, q, p, k, e } = this; let n = 0;
+      if (way) { const run = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : time * 2.4 % 7; for (let d = 6 + run; n < 22 && d < 160; d += 7) { const a = along(way, d); if (!a) break; const y = sea.height(a[0], a[1]), dx = sea.height(a[0] + 1, a[1]) - sea.height(a[0] - 1, a[1]), size = Math.min(1, (d - 5) / 3) * (1 + d / 90); q.setFromEuler(e.set(0, -a[2], 0)); const f = Math.sin(a[2]) * dx * .5; q.setFromEuler(e.set(f, -a[2], 0)); m.compose(p.set(a[0], y + .30 + d * .004, a[1]), q, k.set(size, size, size)); this.arrows.setMatrixAt(n++, m); } }
+      this.arrows.count = n; this.arrows.instanceMatrix.needsUpdate = true; n = 0;
+      if (s.a) { const len = hyp(s.b[0] - s.a[0], s.b[1] - s.a[1]), N = Math.min(24, Math.round(len / 3.4)); q.identity(); for (let i = 1; i < N; i++) { const t = i / N, x = s.a[0] + (s.b[0] - s.a[0]) * t, z = s.a[1] + (s.b[1] - s.a[1]) * t; m.compose(p.set(x, sea.height(x, z) + .1, z), q, k.set(1, 1, 1)); this.dots.setMatrixAt(n++, m); } this.dots.material.color.set(s.k === 'line' ? green ? 0x35d07f : 0xff4326 : s.k === 'finish' ? 0x35d07f : 0xff8a3a); }
+      this.dots.count = n; this.dots.instanceMatrix.needsUpdate = true;
+      const at = s.a ? [s.a, s.b] : [s.c]; this.beams.forEach((b, i) => { b.visible = !!at[i]; if (at[i]) { const f = clamp(d / 220, .1, .8); b.position.set(at[i][0], 1.8, at[i][1]); b.scale.set(f, 1, f); } });
+      const [tex, r] = this.label(s.k === 'line' ? 'Start' : s.k === 'finish' ? 'Finish' : s.id), z = tall ? .075 : .062; if (this.tag.material.map !== tex) { this.tag.material.map = tex; this.tag.material.needsUpdate = true; } this.tag.scale.set(z * r, z, 1); this.tag.position.set(s.c[0], (s.a ? 2.4 : 2.8) + Math.min(7, d * .06), s.c[1]);
+    }
+  }
+
+  const COURSES = Object.fromEntries(RACES.map(R => [R.id, build(R)]));
+  Object.assign(window, { RACES, COURSES, COURSE: COURSES.club, Course: { track, route, points, whole, along, away, crossed, drawCourse, nameOf, orderText, lengthOf, Guide, arrow } });
+})();

@@ -274,22 +274,25 @@
       const k = clamp((r - edge) / 620, 0, 1), end = smooth(1.95, 1.45, Math.abs(a));
       if (r < edge) return -6;
       const hill = 34 * n(a * .55 + 1.1, r / 5200) + 175 * Math.pow(n(a * .42, r / 4100 + .4), 1.7) * smooth(.12, 1, k) + 26 * n(a * 2.3, r / 900);
-      return -6 + (hill * smooth(0, .55, k) + 9 * smooth(0, .05, k)) * end;
+      return -6 + (hill * (this.hill ?? 1) * smooth(0, .55, k) + 9 * smooth(0, .05, k)) * end;
     }
+    /** Shore for a venue: hills 1 is home, .1 flat country, 2 and up mountains. */
+    setHills(k, light) { if (k !== (this.hill ?? 1)) { this.hill = k; this.scene.remove(this.coast); this.coast.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && o.userData.land) { o.geometry.dispose(); o.material.dispose(); } }); this.addCoast(this.coastModels); } this.coastModels.Lighthouse.visible = light; }
     addCoast(models) {
+      this.coastModels = models; const shore = this.coast = new THREE.Group(); this.scene.add(shore);
       const A = 300, R = 26, pos = [], col = [], idx = [], c = new THREE.Color();
       for (let j = 0; j <= R; j++) for (let i = 0; i <= A; i++) {
         const a = lerp(-2, 2, i / A), r = 930 + 1500 * Math.pow(j / R, 1.35), h = this.coastHeight(a, r);
         pos.push(Math.sin(a) * r, h, -Math.cos(a) * r);
         const n = P.noise(a * 3.1, r / 260), m = P.noise(a * 9, r / 90);
         if (h < 2.5) c.setRGB(.46, .40, .29); else if (n * .7 + m * .3 > .50) c.setRGB(.035 + .03 * m, .085 + .04 * m, .03); else c.setRGB(.17 + .08 * m, .19 + .05 * m, .085);
-        if (h > 105) c.lerp(new THREE.Color(.26, .25, .22), smooth(105, 170, h) * .7);
+        if (h > 105) c.lerp(new THREE.Color(.26, .25, .22), smooth(105, 170, h) * .7); if (h > 230) c.lerp(new THREE.Color(.42, .42, .41), smooth(230, 330, h) * .6);
         col.push(c.r, c.g, c.b);
       }
       for (let j = 0; j < R; j++) for (let i = 0; i < A; i++) { const a = j * (A + 1) + i; idx.push(a, a + 1, a + A + 1, a + 1, a + A + 2, a + A + 1); }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-      this.scene.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })));
+      const land = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })); land.userData.land = true; shore.add(land);
       let s = 77; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
       const put = (name, n, test) => {
         const parts = []; models[name].traverse(o => { if (o.isMesh) parts.push(o); });
@@ -298,13 +301,13 @@
           const a = lerp(-1.7, 1.7, rnd()), r = lerp(1000, 1900, rnd() ** 1.6), h = this.coastHeight(a, r), k = test(a, r, h);
           if (k) ms.push(new THREE.Matrix4().compose(new THREE.Vector3(Math.sin(a) * r, h - .4, -Math.cos(a) * r), q.setFromAxisAngle(up, rnd() * 6.28).clone(), new THREE.Vector3(k, k * (.8 + .4 * rnd()), k)));
         }
-        for (const p of parts) { const im = new THREE.InstancedMesh(p.geometry, p.material, ms.length); ms.forEach((m, i) => im.setMatrixAt(i, m)); im.frustumCulled = false; this.scene.add(im); }
+        for (const p of parts) { const im = new THREE.InstancedMesh(p.geometry, p.material, ms.length); ms.forEach((m, i) => im.setMatrixAt(i, m)); im.frustumCulled = false; shore.add(im); }
       };
       const town = (a, r) => P.noise(a * 1.9 + .2, r / 2600);
       put('House', 130, (a, r, h) => h > 3.5 && h < 42 && town(a, r) > .54 ? 1.15 : 0);
       put('Tree', 3600, (a, r, h) => h > 4 && h < 120 && P.noise(a * 3.1, r / 260) > .47 ? 1.5 + rnd() * 1.4 : 0);
       const la = -.62; let lr = 950; while (this.coastHeight(la, lr) < 4 && lr < 1500) lr += 6;
-      const L = models.Lighthouse; L.position.set(Math.sin(la) * lr, this.coastHeight(la, lr) - .5, -Math.cos(la) * lr); L.scale.setScalar(1.5); this.scene.add(L);
+      const L = models.Lighthouse; L.position.set(Math.sin(la) * lr, this.coastHeight(la, lr) - .5, -Math.cos(la) * lr); L.scale.setScalar(1.5); shore.add(L);
     }
   }
 

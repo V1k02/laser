@@ -20,6 +20,8 @@ A single-handed dinghy sailing simulator in the browser, built with Three.js and
 
 The buttons under the speed bring up each line: drag its handle down for more, up for less. You can also press the ropes and the daggerboard on the boat itself.
 
+Race opens a list of regattas modelled on real events, among them Pohár Slovana in Senec and the EurILCA Europa Cup at Attersee and Garda. Each has its own wind, water, shore and course, using the real course order at a much shorter length. Picking one shows the course map before the start. While racing, a map, an arrow with the next mark and its distance, arrows on the water and a beacon show where to go; the arrows can be turned off in Settings, under Screen.
+
 Settings can hand the sheet, vang, cunningham, outhaul and hiking to the boat; moving one yourself takes it back. It has four sections: Sailing (automatic trim, coach tips, steering), Graphics (quality, sharpness, shadows, reflections), Controls (size, style, side and solidity) and Screen (what is shown). Reset applies to the open section only.
 
 On a phone or tablet the mainsheet stays out for one thumb while the other steers.
@@ -35,7 +37,8 @@ Eighteen levels, from finding the wind to roll tacks. Each one explains a skill,
 - `js/physics.js`: wind, waves, sail shape and boat dynamics. The sail is split into seven strips, each with its own depth, draft position, twist and angle of attack.
 - `js/rig.js`: bending mast, cloth sail, ropes, telltales and the sailor.
 - `js/world.js`: sky, sea, coast, wakes and spray.
-- `js/game.js`: input, instruments, trim coach, race and rivals.
+- `js/game.js`: input, instruments, trim coach, race flow and rivals.
+- `js/races.js`: the regattas, their courses, mark rounding, the route shown to the player, and the course map.
 - `js/school.js`: the training levels, their demonstrations and scoring.
 - `blender/build_models.py`: builds every model and exports `models.glb`.
 
@@ -50,7 +53,7 @@ node tests/polar.js manoeuvres   # tacks and gybes
 node tests/hike.js               # hiking by hand and automatically
 node tests/helm.js               # tacks and gybes as a player does them
 node tests/school.js              # sails every training level
-node tests/race.js 13            # a full race in 13 knots
+node tests/race.js garda         # one regatta: three rivals, and a boat that only follows the arrows (no name runs all)
 ```
 
 To rebuild the models:

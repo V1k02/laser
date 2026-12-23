@@ -70,7 +70,7 @@
   class Sea {
     constructor(wind) { this.build(wind); }
     build(wind) {
-      const U = wind.mean, lp = 2.4 + .72 * U, hs = .036 * U + .0012 * U * U;
+      const U = wind.mean, lp = 2.4 + .72 * U, hs = (.036 * U + .0012 * U * U) * (wind.chop || 1);
       const L = [1.9, 1.42, 1.13, .92, .71, .52, .37, .26], W = [.45, .8, 1, .85, .6, .42, .28, .2];
       const spread = [8, -16, 5, 27, -32, 40, -12, -48];
       const norm = sqrt(W.reduce((a, w) => a + w * w / 2, 0)), to = wind.from + PI;
