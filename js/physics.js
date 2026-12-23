@@ -167,7 +167,7 @@
     }
     reset(x, z, heading) {
       Object.assign(this, { x, z, heading, u: .8, v: 0, r: 0, heel: 0, p: 0, y: 0, pitch: 0, windward: 1, sog: 0, puff: 0, flap: 0, righting: 0, boom: 0, boomV: 0, rudder: 0, crewY: 0,
-        capsized: 0, side: 1, slam: 0, assist: 0, aws: 0, awa: 0, tws: 0, twa: 0, vmg: 0, drive: 0, sideForce: 0, leeway: 0, load: .3, crewM: 0, waveSlope: 0, spray: 0 });
+        capsized: 0, side: 1, slam: 0, assist: 0, face: 1, aws: 0, awa: 0, tws: 0, twa: 0, vmg: 0, drive: 0, sideForce: 0, leeway: 0, load: .3, crewM: 0, waveSlope: 0, spray: 0 });
       this.shape = sailShape(this.ctl, .3);
       this.st = strips.map(() => ({ cl: 0, cd: 0, fill: 1, sep: 0, alpha: 0 }));
       this._w = {};
@@ -176,7 +176,7 @@
     /** Set the boom and sheet as they would already be on this heading. */
     settle(windFrom) {
       const twa = wrap(windFrom - this.heading), want = clamp(abs(twa) * .62 - 14 * D, 5 * D, 80 * D);
-      this.boom = (twa >= 0 ? -1 : 1) * want; this.boomV = 0; this.awa = twa; this.crewY = (twa >= 0 ? 1 : -1) * .3; this.side = this.windward = sign(this.crewY);
+      this.boom = (twa >= 0 ? -1 : 1) * want; this.boomV = 0; this.awa = twa; this.crewY = (twa >= 0 ? 1 : -1) * .3; this.face = this.side = this.windward = sign(this.crewY);
       this.ctl.sheet = clamp(.97 * (1 - Math.pow((want / D - 3.5) / 84.5, 1 / 1.12)), 0, 1);
       return this;
     }
@@ -292,11 +292,16 @@
       let yT2;
       const windward = this.awa >= 0 ? 1 : -1;
       if (c.autoHike) yT2 = clamp(this.crewM / wMg - 2.0 * (this.heel + windward * -0 * D) - 1.5 * this.p, -REACH, REACH) * this.crewSkill;
-      else yT2 = windward * lerp(-.25, REACH, c.hike);
+      else yT2 = this.face * lerp(-.25, REACH, c.hike);
+      if (abs(this.boom) > 1.5 * D) this.face = -sign(this.boom);   // the side the sailor sits on: opposite the boom, steady even dead downwind
       const vMax = (1.7 + .9 * help) * dt; this.crewY += clamp(yT2 - this.crewY, -vMax, vMax);
       if (abs(this.crewY) > .14) this.side = sign(this.crewY);
+      /* by hand: leaning out further than the sail needs rolls the boat to windward, but the sailor balances it before it goes over */
+      let arm = this.crewY;
+      if (!c.autoHike) { const need = this.crewM * this.face / wMg, over = arm * this.face - need, run = smooth(100 * D, 135 * D, abs(this.awa));
+        const soft = over > 0 ? .30 * tanh(over / .45) : lerp(over, .15 * tanh(over / .2), run); arm = this.face * (need + soft) - (over > 0 ? .35 : .35 * run) * this.p; }
       const relHeel = this.heel - roll * .6;
-      let M = sailM + hydroM - (MASS - CREW) * 0 - MASS * G * .33 * tanh(4.6 * relHeel) * max(.12, cphi) + wMg * (this.crewY * cphi + .42 * sphi) + RIG * G * 2.3 * sphi;
+      let M = sailM + hydroM - (MASS - CREW) * 0 - MASS * G * .33 * tanh(4.6 * relHeel) * max(.12, cphi) + wMg * (arm * cphi + .42 * sphi) + RIG * G * 2.3 * sphi;
       M -= this.p * (95 + 45 * spd);
       M += this.slam * bs * 240 * (1 - .7 * help);
       M -= help * (this.p * 420 + 2200 * this.heel);

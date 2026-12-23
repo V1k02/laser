@@ -4,12 +4,12 @@
   const P = window.Phys, { clamp, lerp, smooth, wrap, D, KN } = P, $ = id => document.getElementById(id);
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const CONTROLS = [
-    { id: 'sheet', name: 'Mainsheet', keys: ['KeyW', 'KeyS'], hint: 'W in, S out', tip: 'Boom angle. The last bit pulls the boom down and closes the leech.' },
-    { id: 'vang', name: 'Vang', keys: ['KeyR', 'KeyF'], hint: 'R on, F off', tip: 'Holds the boom down: less twist, more mast bend, flatter sail.' },
-    { id: 'cunningham', name: 'Cunningham', keys: ['KeyT', 'KeyG'], hint: 'T on, G off', tip: 'Luff tension: pulls the draft forward and opens the head.' },
-    { id: 'outhaul', name: 'Outhaul', keys: ['KeyY', 'KeyH'], hint: 'Y on, H off', tip: 'Foot tension: depth of the bottom third.' },
-    { id: 'hike', name: 'Hiking', keys: ['KeyE', 'KeyQ'], hint: 'E out, Q in', tip: 'Body weight to windward. Moving it turns automatic hiking off.' },
-    { id: 'board', name: 'Daggerboard', keys: ['KeyB', 'KeyN'], hint: 'B down, N up', tip: 'Down to go upwind, part up when running.' }
+    { id: 'sheet', name: 'Mainsheet', short: 'Sheet', keys: ['KeyW', 'KeyS'], hint: 'W in, S out', tip: 'Boom angle. The last bit pulls the boom down and closes the leech.' },
+    { id: 'vang', name: 'Vang', short: 'Vang', keys: ['KeyR', 'KeyF'], hint: 'R on, F off', tip: 'Holds the boom down: less twist, more mast bend, flatter sail.' },
+    { id: 'cunningham', name: 'Cunningham', short: 'Cunn.', keys: ['KeyT', 'KeyG'], hint: 'T on, G off', tip: 'Luff tension: pulls the draft forward and opens the head.' },
+    { id: 'outhaul', name: 'Outhaul', short: 'Outhaul', keys: ['KeyY', 'KeyH'], hint: 'Y on, H off', tip: 'Foot tension: depth of the bottom third.' },
+    { id: 'hike', name: 'Hiking', short: 'Hike', keys: ['KeyE', 'KeyQ'], hint: 'E out, Q in', tip: 'Body weight to windward. Moving it turns automatic hiking off.' },
+    { id: 'board', name: 'Daggerboard', short: 'Board', keys: ['KeyB', 'KeyN'], hint: 'B down, N up', tip: 'Down to go upwind, part up when running.' }
   ];
   const TOUCH = matchMedia('(pointer: coarse)').matches;            // no keyboard to hand: the mainsheet stays out, ready for a thumb
   const lineOf = id => CONTROLS.find(c => c.id === id), colour = id => '#' + (window.LINE_COLORS[id] ?? 0x5d6b70).toString(16).padStart(6, '0');
@@ -82,6 +82,11 @@
     }
   }
 
+  /* what the player can change about the screen; null means pick by screen size */
+  const UI = { style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, hide: [] };
+  const WINDS = [[6, 'Light'], [11, 'Steady'], [16, 'Fresh'], [21, 'Strong']];
+  const PARTS = [...CONTROLS.map(c => [c.id, c.name]), ['guide', 'Set for me'], ['air', 'Wind dial'], ['cuts', 'Sail from above'], ['details', 'Speed details']];
+
   class Game {
     constructor(models) {
       this.models = models;
@@ -97,8 +102,53 @@
       this.placeCourse(); this.sound = new Sound(); this.keys = {}; this.steer = 0; this.time = 0; this.cams = { mode: 0, az: 0, el: 0, zoom: 1, h: this.me.heading }; this.eye = new THREE.Vector3(); this.look = new THREE.Vector3();
       this.assist = { coach: true, push: false }; this.acc = 0; this.fps = 60; this.trail = [];
       Object.assign(this.me.ctl, P.rigGuide(11, 46 * D), { sheet: .84, autoHike: true });
-      this.buildUI(); this.restore(); this.resize(); if (TOUCH) this.openRope('sheet', true); addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe($('sea'));
+      this.ui = { ...UI, hide: [] }; this.buildUI(); this.buildSettings(); this.restore(); this.applyUI(); this.resize(); if (TOUCH) this.openRope('sheet', true); addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe($('sea'));
       this.last = performance.now(); requestAnimationFrame(t => this.frame(t));
+    }
+    /* ---------- main menu: the boat sails itself behind it ---------- */
+    goHome() {
+      if (this.race) this.endRace(); this.menu(false); this.settings(false); this.setPause(false); $('card').hidden = true; this.keys = {}; this.pad = undefined; this.turn = undefined;
+      this.home = { sheet: this.me.ctl.sheet, side: Math.sign(this.me.twa) || 1, a: 0 }; this.cams.blend = 0; if (this.me.capsized) this.launchBoat();
+      document.body.classList.add('home'); $('home').hidden = false; $('best').textContent = this.best ? `Best race ${mmss(this.best)}` : '';
+    }
+    launchBoat() { const m = this.me; m.reset(30, 60, this.wind.from - 46 * D); m.settle(this.wind.from); m.u = 2; this.turn = undefined; this.view.wake.clear(); this.cams.h = m.heading; }
+    setSail(race) {
+      const H = this.home; if (!H) return; this.settings(false); $('card').hidden = true; this.home = null; this.me.assist = 0; this.course = undefined; if (!this.me.ctl.autoSheet) this.me.ctl.sheet = H.sheet;
+      document.body.classList.remove('home'); $('home').hidden = true; document.activeElement?.blur?.();
+      const c = this.cams; c.mode = 0; c.az = c.el = 0; c.zoom = 1; $('cam').textContent = 'Chase view';
+      if (race) this.startRace(); else { this.launchBoat(); if (!this.me.ctl.autoSheet) this.me.ctl.sheet = this.me.idealSheet(); this.say(TOUCH ? 'Drag the pad to steer, the rope to trim' : 'Left and Right to steer, Up and Down for the mainsheet', 6); }
+      c.jump = 1; c.blend = RM ? 0 : 1;
+    }
+    demo(dt) {
+      const H = this.home, b = this.me, far = Math.hypot(b.x, b.z) > 260, out = Math.sin(this.wind.from - H.side * 75 * D) * b.x > 0; if (far && out) H.side *= -1;
+      P.helm(b, this.wind.from - H.side * 75 * D); b.assist = Math.abs(b.twa) < 55 * D ? 1 : 0; b.ctl.sheet += clamp(b.idealSheet() - b.ctl.sheet, -.9 * dt, .55 * dt); if (b.capsized) this.launchBoat();
+    }
+
+    /* ---------- settings: every change shows straight away on the controls behind the sheet ---------- */
+    buildSettings() {
+      const row = (k, name, min, max) => `<label class="slide"><span>${name}</span><output id="o-${k}"></output><input type="range" id="u-${k}" min="${min}" max="${max}" step="5"></label>`;
+      const seg = (k, name, opts) => `<div class="seg" role="radiogroup" aria-label="${name}"><span>${name}</span><div>${opts.map(([v, n]) => `<button role="radio" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`;
+      $('setui').innerHTML = seg('style', 'Trim buttons', [['full', 'Full'], ['compact', 'Compact']]) + row('size', 'Button size', 60, 130) + row('rope', 'Rope size', 60, 130) + row('pad', 'Steering pad size', 70, 140) + row('solid', 'Panel solidity', 35, 100) + seg('flip', 'Buttons on the', [['0', 'Left'], ['1', 'Right']]);
+      $('setshow').innerHTML = PARTS.map(([k, n]) => `<label class="p-${k}"><input type="checkbox" data-part="${k}">${n}</label>`).join('');
+      for (const k of ['size', 'rope', 'pad', 'solid']) $('u-' + k).addEventListener('input', e => { this.ui[k] = +e.target.value; this.applyUI(); });
+      $('setui').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; this.ui[b.dataset.k] = b.dataset.k === 'flip' ? b.dataset.v === '1' : b.dataset.v; this.applyUI(); });
+      $('setshow').addEventListener('change', e => { const k = e.target.dataset.part, h = new Set(this.ui.hide); e.target.checked ? h.delete(k) : h.add(k); this.ui.hide = [...h]; if (this.line && h.has(this.line.id)) this.stowRope(); this.applyUI(); });
+      $('reset').onclick = () => { this.ui = { ...UI, hide: [] }; this.applyUI(); }; $('setdone').onclick = () => this.settings(false); $('set').onclick = $('set2').onclick = () => this.settings(true);
+      $('sail').onclick = () => this.setSail(false); $('racing').onclick = () => this.setSail(true); $('learn').onclick = () => { $('card').hidden = false; }; $('gohome').onclick = () => this.goHome();
+      $('winds').innerHTML = WINDS.map(([k, n]) => `<button role="radio" data-kn="${k}"><b>${n}</b><span>${k} kn</span></button>`).join(''); $('winds').onclick = e => { const b = e.target.closest('[data-kn]'); if (b) this.setWind(+b.dataset.kn); };
+    }
+    settings(open) {
+      if (open === !$('settings').hidden) return; $('settings').hidden = !open; document.body.classList.toggle('tuning', open); this.menu(false);
+      if (open) { this.wasPaused = this.paused; if (!this.home) this.setPause(true); $('setdone').focus({ preventScroll: true }); } else { if (!this.home) this.setPause(!!this.wasPaused); this.save(); }
+    }
+    applyUI() {
+      const u = this.ui, small = this.small.matches, v = { style: u.style ?? (small ? 'compact' : 'full'), size: u.size ?? (small ? 90 : 100), rope: u.rope ?? (small ? 80 : 100), pad: u.pad, solid: u.solid, flip: u.flip }, S = document.body.style, C = document.body.classList;
+      for (const [k, n] of [['size', '--k'], ['rope', '--p'], ['pad', '--g'], ['solid', '--o']]) { S.setProperty(n, v[k] / 100); $('u-' + k).value = v[k]; $('o-' + k).textContent = v[k] + '%'; }
+      C.toggle('compact', v.style === 'compact'); C.toggle('flip', v.flip);
+      for (const b of document.querySelectorAll('#setui [data-k]')) b.setAttribute('aria-checked', b.dataset.v === (b.dataset.k === 'flip' ? (v.flip ? '1' : '0') : v[b.dataset.k]));
+      for (const e of document.querySelectorAll('[data-part]')) e.checked = !u.hide.includes(e.dataset.part);
+      for (const c of CONTROLS) $('c-' + c.id).hidden = u.hide.includes(c.id); $('guide').hidden = u.hide.includes('guide'); for (const k of ['air', 'cuts', 'details']) C.toggle('no-' + k, u.hide.includes(k));
+      (small || u.hide.includes('air') ? $('windhome') : $('chart')).before($('windset'));
     }
     placeCourse() {
       const m = this.models, put = (o, [x, z]) => { const c = o.clone(true); c.traverse(q => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); this.scene.add(c); return { o: c, x, z }; };
@@ -108,12 +158,12 @@
 
     /* ---------- interface ---------- */
     buildUI() {
-      $('lines').innerHTML = CONTROLS.map(c => `<button class="line" id="c-${c.id}" style="--c:${colour(c.id)}" title="${c.tip}" aria-pressed="false"><span class="name">${c.name}</span><small>${c.keys.map(k => k.slice(3)).join(' / ')}</small><span class="track"><i id="g-${c.id}"></i></span></button>`).join('');
+      $('lines').innerHTML = CONTROLS.map(c => `<button class="line" id="c-${c.id}" style="--c:${colour(c.id)}" title="${c.tip}" aria-label="${c.name}" aria-pressed="false"><span class="name"><span class="long">${c.name}</span><span class="brief">${c.short}</span></span><small>${c.keys.map(k => k.slice(3)).join(' / ')}</small><span class="track"><i id="g-${c.id}"></i></span></button>`).join('');
       for (const c of CONTROLS) $('c-' + c.id).onclick = () => this.toggleRope(c.id);
       $('stow').onclick = () => this.stowRope(); if (TOUCH) $('righting').textContent = 'Right the boat';
       $('menu').onclick = () => this.menu(!$('more').classList.contains('open'));
-      /* on a phone the wind setting moves into the menu, out of the way of the ropes */
-      const small = matchMedia('(max-width:600px),(max-height:500px)'), place = () => small.matches ? $('more').append($('windset')) : $('chart').before($('windset')); small.addEventListener('change', place); place();
+      /* on a phone the wind setting moves into Settings, out of the way of the ropes */
+      this.small = matchMedia('(max-width:600px),(max-height:500px)'); this.small.addEventListener('change', () => this.applyUI());
       const cord = $('cord'), haul = e => { const y = e.clientY - cord.getBoundingClientRect().top; this.setCtl(this.line.id, (y - this.line.grab - this.run()[0]) / this.run()[1]); };
       cord.addEventListener('pointerdown', e => { const L = this.line; if (!L) return; e.preventDefault(); cord.setPointerCapture(e.pointerId); L.pin = true; const y = e.clientY - cord.getBoundingClientRect().top - this.gripY(); L.grab = Math.abs(y) < 44 ? y : 0; L.held = true; haul(e); });
       cord.addEventListener('pointermove', e => { if (this.line && this.line.held) haul(e); });
@@ -130,6 +180,7 @@
       addEventListener('keydown', e => {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.code === 'Space' && e.target.closest?.('button,input')) return;
+        if (this.home || !$('settings').hidden) { if (e.code === 'Enter' && this.home && $('settings').hidden && $('card').hidden && !e.target.closest?.('button,input')) this.setSail(false); if (e.code === 'Escape') { $('settings').hidden ? $('card').hidden = true : this.settings(false); } return; }
         if (code.has(e.code)) { e.preventDefault(); this.keys[e.code] = 1; }
         if (e.repeat) return;
         if (e.code === 'KeyC') this.nextCam(); if (e.code === 'KeyP') this.setPause(!this.paused); if (e.code === 'Space') this.me.rightUp(); if (e.code === 'Escape') { $('card').hidden = true; this.menu(false); this.stowRope(); }
@@ -157,7 +208,7 @@
       const L = this.line; if (L && L.id === id) { L.pin = L.pin || pin; L.idle = 0; return; }
       if (L && L.held) return;
       const q = lineOf(id); this.line = { id, pin, idle: 0, grab: 0, held: false, col: colour(id) };
-      $('pullname').textContent = q.name; $('pullkeys').textContent = id === 'sheet' ? 'Up in, Down out' : q.hint; $('pull').hidden = false; $('cord').setAttribute('aria-label', `${q.name}. Drag down for more, up for less, or press ${q.hint}.`); this.view.glow(id); this.pressed();
+      $('pullname').innerHTML = `<span class="long">${q.name}</span><span class="brief">${q.short}</span>`; $('pullkeys').textContent = id === 'sheet' ? 'Up in, Down out' : q.hint; $('pull').hidden = false; $('cord').setAttribute('aria-label', `${q.name}. Drag down for more, up for less, or press ${q.hint}.`); this.view.glow(id); this.pressed();
     }
     stowRope() { if (!this.line) return; const id = this.line.id; this.line = undefined; if (TOUCH && id !== 'sheet') return this.openRope('sheet', true); $('pull').hidden = true; this.view.glow(); this.pressed(); }
     toggleRope(id) { this.line && this.line.id === id && this.line.pin ? this.stowRope() : this.openRope(id, true); }
@@ -183,7 +234,7 @@
       const q = this.ctx('cord'); if (!q) return; const [g, w, h] = q, v = this.me.ctl[L.id], x = w / 2, y = this.gripY(), pct = Math.round(v * 100), [y0, len] = this.run(), auto = L.id === 'sheet' ? this.me.ctl.autoSheet : L.id === 'hike' && this.me.ctl.autoHike, txt = pct + '%' + (auto ? ' auto' : '');
       if (L.txt !== txt) { L.txt = txt; $('pullv').textContent = txt; $('cord').setAttribute('aria-valuenow', pct); }
       const ideal = L.id === 'sheet' ? this.me.idealSheet() : P.rigGuide(this.me.tws * KN, this.me.twa)[L.id];
-      g.lineCap = 'round'; g.lineJoin = 'round';
+      g.lineCap = 'round'; g.lineJoin = 'round'; const kx = Math.min(1, w / 104); g.translate(x * (1 - kx), 0); g.scale(kx, 1);   // narrow rope: squeeze, never clip
       if (this.assist.coach && ideal !== undefined) {                                      // where the coach would cleat it
         const ty = y0 + ideal * len; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 46, ty); g.lineTo(x - 26, ty); g.moveTo(x + 26, ty); g.lineTo(x + 46, ty); g.stroke();
       }
@@ -211,21 +262,22 @@
       const deck = h - Math.min(26, h * .13);
       g.fillStyle = 'rgba(6,30,38,.45)'; g.beginPath(); g.roundRect(x - 24, y, 52, h, 6); g.fill(); g.fillStyle = '#dfe5e4'; g.beginPath(); g.roundRect(x - 26, y, 52, h, 6); g.fill();
       g.fillStyle = 'rgba(16,45,56,.16)'; g.fillRect(x + 12, y, 14, h); g.strokeStyle = 'rgba(16,45,56,.4)'; g.lineWidth = 2; for (let s = y + 26; s < deck; s += 22) { g.beginPath(); g.moveTo(x - 26, s); g.lineTo(x - 14, s); g.stroke(); }
-      g.fillStyle = 'rgba(12,80,96,.82)'; g.fillRect(0, deck, w, h - deck); g.fillStyle = '#f3f1ea'; g.fillRect(0, deck - 7, w, 8); g.fillStyle = '#14191b'; g.fillRect(x - 32, deck - 7, 64, 8);
+      g.fillStyle = 'rgba(12,80,96,.82)'; g.fillRect(-w, deck, w * 3, h - deck); g.fillStyle = '#f3f1ea'; g.fillRect(-w, deck - 7, w * 3, 8); g.fillStyle = '#14191b'; g.fillRect(x - 32, deck - 7, 64, 8);
       g.fillStyle = held ? '#fff' : '#f3f1ea'; g.beginPath(); g.roundRect(x - 38, y - 12, 76, 23, 11); g.fill(); g.fillStyle = '#5d6b70'; g.beginPath(); g.roundRect(x - 13, y - 5, 26, 9, 4); g.fill();
     }
     setCtl(id, v) { const c = this.me.ctl; c[id] = clamp(v, 0, 1); if (id === 'hike' && c.autoHike) { c.autoHike = false; $('a-hike').checked = false; } if (id === 'sheet' && this.turn) this.turn.sheet = undefined; if (id === 'sheet' && c.autoSheet) { c.autoSheet = false; $('a-sheet').checked = false; } }
-    setWind(kn) { this.wind.set(kn); $('wind').value = kn; $('windv').textContent = kn + ' kn'; clearTimeout(this.wt); this.wt = setTimeout(() => { this.sea.build(this.wind); this.world.u.uOvercast.value = smooth(13, 24, kn) * .75; this.world.light.intensity = 3.3 - 1.5 * smooth(13, 24, kn); this.world.bakeEnv(); this.save(); }, 120); }
+    setWind(kn) { this.wind.set(kn); $('wind').value = kn; $('windv').textContent = kn + ' kn'; for (const b of $('winds').children) b.setAttribute('aria-checked', +b.dataset.kn === kn); clearTimeout(this.wt); this.wt = setTimeout(() => { this.sea.build(this.wind); this.world.u.uOvercast.value = smooth(13, 24, kn) * .75; this.world.light.intensity = 3.3 - 1.5 * smooth(13, 24, kn); this.world.bakeEnv(); this.save(); }, 120); }
     setPause(p) { this.paused = p; $('pause').textContent = p ? 'Resume' : 'Pause'; }
     nextCam() { const c = this.cams; c.mode = (c.mode + 1) % 4; c.az = c.el = 0; c.zoom = 1; c.jump = 1; $('cam').textContent = ['Chase view', 'Helm view', 'Sail view', 'Overhead'][c.mode]; }
     say(t, s = 4) { this.msg = t; this.msgT = s; }
-    state() { const m = this.me; return { ctl: { ...m.ctl, tiller: 0 }, kn: Math.round(this.wind.mean * KN), coach: this.assist.coach, push: this.assist.push, best: this.best || 0, pos: [m.x, m.z, m.heading, m.u] }; }
+    state() { const m = this.me; return { ctl: { ...m.ctl, tiller: 0, sheet: this.home ? this.home.sheet : m.ctl.sheet }, kn: Math.round(this.wind.mean * KN), coach: this.assist.coach, push: this.assist.push, ui: this.ui, best: this.best || 0, pos: [m.x, m.z, m.heading, m.u] }; }
     save() { try { const { pos, ...s } = this.state(); localStorage.setItem('catspaw', JSON.stringify(s)); } catch (e) { /* storage is optional */ } }
     restore() {
       let s = {}; try { s = JSON.parse(localStorage.getItem('catspaw')) || {}; } catch (e) { /* storage is optional */ }
       const h = window.claude && window.claude.hot; if (h && h.data && h.data.ctl) s = h.data;
       if (s.ctl) for (const k in this.me.ctl) if (typeof s.ctl[k] === typeof this.me.ctl[k]) this.me.ctl[k] = s.ctl[k];
       if (s.pos) { [this.me.x, this.me.z, this.me.heading, this.me.u] = s.pos; const sh = this.me.ctl.sheet; this.me.settle(this.wind.from); this.me.ctl.sheet = sh; }
+      if (s.ui) for (const k in UI) if (k in s.ui) this.ui[k] = s.ui[k]; if (!Array.isArray(this.ui.hide)) this.ui.hide = [];
       this.assist.coach = s.coach ?? true; this.assist.push = s.push ?? false; this.best = s.best || 0;
       $('a-hike').checked = this.me.ctl.autoHike; $('a-sheet').checked = this.me.ctl.autoSheet; $('a-coach').checked = this.assist.coach; $('a-push').checked = this.assist.push;
       this.setWind(clamp(s.kn || 11, 4, 24)); if (h && h.snapshot) h.snapshot(() => this.state());
@@ -344,7 +396,7 @@
       const dt = Math.min(.1, (now - this.last) / 1000); this.last = now; if (dt <= 0) return;
       const run = this.paused ? 0 : dt; this.time += run;
       if (run) {
-        this.input(run); this.acc += run; const h = 1 / 120;
+        this.home ? this.demo(run) : this.input(run); this.acc += run; const h = 1 / 120;
         while (this.acc >= h) {
           this.acc -= h; this.wind.step(h); this.sea.step(h); this.me.step(h, this.wind, this.sea);
           for (const r of this.rivals) { r.act(h, this.wind, this.race.t, this.race); r.b.step(h, this.wind, this.sea); }
@@ -381,7 +433,12 @@
         const tx = b.x + Math.sin(c.h) * fwd, tz = b.z - Math.cos(c.h) * fwd;
         this.eye.set(tx + Math.sin(a) * Math.cos(e) * d, y * .4 + ty + Math.sin(e) * d, tz - Math.cos(a) * Math.cos(e) * d); this.look.set(tx, y * .4 + ty, tz); this.cam.up.set(0, 1, 0);
       };
-      const narrow = this.w < this.h ? 1.25 : 1;
+      const narrow = this.w < this.h ? 1.25 : 1, H = this.home;
+      if (H) {                                                      // main menu: a slow turn around the boat, which sits clear of the text
+        H.a += (RM ? 0 : dt) * .05; const wide = this.w > this.h, a = b.heading + Math.PI - w * (.95 + .55 * Math.sin(H.a)), d = wide ? 8.6 : 15, ox = this.h <= 500 ? 0 : wide ? -this.w * .19 : 0; this.eye.set(b.x + Math.sin(a) * d, y * .4 + 1.25 + .35 * Math.sin(H.a * 1.7), b.z - Math.cos(a) * d); this.look.set(b.x, y * .4 + 2.5, b.z);
+        this.eye.y = Math.max(this.eye.y, this.sea.height(this.eye.x, this.eye.z) + .4); this.cam.up.set(0, 1, 0); this.cam.position.copy(this.eye); this.cam.lookAt(this.look);
+        this.cam.setViewOffset(this.w, this.h, ox, wide ? 0 : this.h * .10, this.w, this.h); this.cam.updateMatrixWorld(); this.cam.matrixWorldInverse.copy(this.cam.matrixWorld).invert(); this.homeCam = [this.eye.clone(), this.look.clone(), ox]; return;
+      }
       if (c.mode === 0) set(-w * .52, .15, 9.4 * narrow, 2.05, .2);
       else if (c.mode === 2) set(w * .34, -.02, 6.6 * narrow, 2.9, -.1);
       else if (c.mode === 3) set(0, 1.28, 34, 0, 6);
@@ -390,15 +447,17 @@
         const a = b.heading + c.az - .42 * w, el = c.el * -1 + .10; this.look.set(e.x + Math.sin(a) * Math.cos(el), e.y + Math.sin(el), e.z - Math.cos(a) * Math.cos(el)); this.cam.up.set(Math.cos(b.heading) * Math.sin(b.heel) * .5, 1, Math.sin(b.heading) * Math.sin(b.heel) * .5).normalize();
       }
       const head = this.view.g.getObjectByName('Head'); if (head) head.scale.setScalar(c.mode === 1 ? .001 : 1);
-      this.eye.y = Math.max(this.eye.y, this.sea.height(this.eye.x, this.eye.z) + .28); this.cam.position.copy(this.eye); this.cam.lookAt(this.look);
-      const lift = c.mode === 1 ? 0 : this.w < this.h ? .05 : .03; this.cam.setViewOffset(this.w, this.h, 0, this.h * lift, this.w, this.h); this.cam.updateMatrixWorld(); this.cam.matrixWorldInverse.copy(this.cam.matrixWorld).invert();
+      this.eye.y = Math.max(this.eye.y, this.sea.height(this.eye.x, this.eye.z) + .28); let slide = 0;
+      if (c.blend > 0 && this.homeCam) { c.blend = Math.max(0, c.blend - dt / 1.8); const q = smooth(0, 1, c.blend), [e, l, o] = this.homeCam; if (c.first) { const s = c.first; e.x += b.x - s[0]; l.x += b.x - s[0]; e.z += b.z - s[1]; l.z += b.z - s[1]; } c.first = [b.x, b.z]; this.eye.lerp(e, q); this.look.lerp(l, q); slide = o * q; } else c.first = null;
+      this.cam.position.copy(this.eye); this.cam.lookAt(this.look);
+      const lift = c.mode === 1 ? 0 : this.w < this.h ? .05 : .03; this.cam.setViewOffset(this.w, this.h, slide, this.h * lift, this.w, this.h); this.cam.updateMatrixWorld(); this.cam.matrixWorldInverse.copy(this.cam.matrixWorld).invert();
     }
 
     hud(dt) {
       const b = this.me, c = b.ctl, kn = b.sog * KN, tg = targetSpeed(b.tws * KN, b.twa), pct = clamp(kn / Math.max(tg, .5) * 100, 0, 130), lee = -b.windward * b.heel / D;
       $('kn').textContent = kn.toFixed(1); $('pct').style.width = Math.min(100, pct) + '%'; $('pctv').textContent = Math.abs(b.twa) < 28 * D ? 'No-go zone' : `${Math.round(pct)}% of target`;
       $('heel').textContent = Math.abs(Math.round(b.heel / D)) + '°' + (Math.abs(b.heel) < 1.5 * D ? '' : lee > 0 ? ' leeward' : ' windward'); $('vmg').textContent = b.vmg.toFixed(1) === '-0.0' ? '0.0' : (b.vmg * KN).toFixed(1); $('twa').textContent = Math.abs(Math.round(b.twa / D)) + '°'; $('tws').textContent = (b.tws * KN).toFixed(0);
-      const g = P.rigGuide(b.tws * KN, b.twa); g.sheet = b.idealSheet(); if (c.autoHike) c.hike = clamp((b.crewY * b.windward / 1.16 + .216) / 1.216, 0, 1);
+      const g = P.rigGuide(b.tws * KN, b.twa); g.sheet = b.idealSheet(); if (c.autoHike) c.hike = clamp((b.crewY * b.face + .25) / 1.41, 0, 1);
       for (const q of CONTROLS) { $('c-' + q.id).style.setProperty('--v', Math.round(c[q.id] * 100) + '%'); const gg = $('g-' + q.id); gg.hidden = !this.assist.coach || g[q.id] === undefined; if (!gg.hidden) gg.style.left = (g[q.id] * 100).toFixed(1) + '%'; }
       $('stick').style.transform = `rotate(${c.tiller * 34}deg)`;
       this.msgT = (this.msgT || 0) - dt; const adv = this.advice(); if (adv !== this.advN) { this.advN = adv; this.advT = 0; } this.advT += dt; if (this.advT > .6) this.advShow = adv;

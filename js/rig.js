@@ -122,14 +122,15 @@
       this.head.copy(this.b.Head.P); this.handA.set(-1.0, .42, -d * .05); this.handF.set(-.1, .30, 0);
     }
     pose(boat, tillerEnd, ratchet, dt) {
-      const k = 1 - Math.exp(-dt * 9); if (Math.abs(boat.boom) > 1.5 * D) this.face = boat.boom > 0 ? -1 : 1;    // always on the side away from the boom, so the sail is in front
-      const f = this.face || boat.side, seat = f * Math.max(boat.crewY * f, .30); this.y += (seat - this.y) * (seat * this.y < 0 ? 1 - Math.exp(-dt * 4) : k); this.s += (f - this.s) * (1 - Math.exp(-dt * 4));
+      const k = 1 - Math.exp(-dt * 9);
+      /* seat runs from .06, crouched in the middle, to 1.06, flat out over the side; always on the side away from the boom so the sail is in front */
+      const f = boat.face, seat = f * (.06 + clamp((boat.crewY * f + .25) / 1.41, 0, 1)); this.y += (seat - this.y) * (seat * this.y < 0 ? 1 - Math.exp(-dt * 4) : k); this.s += (f - this.s) * (1 - Math.exp(-dt * 4));
       if (boat.capsized && Math.abs(boat.heel) > .85) return this.standOnBoard(boat);
-      const y = this.y, s = this.s < 0 ? -1 : 1, ay = Math.abs(y), hike = smooth(.40, 1.14, ay), cross = 1 - Math.min(1, Math.abs(this.s) * 1.05);
+      const y = this.y, s = this.s < 0 ? -1 : 1, ay = Math.abs(y), hike = smooth(.40, 1.04, ay), tuck = 1 - smooth(.06, .46, ay), cross = 1 - Math.min(1, Math.abs(this.s) * 1.05);
       const F = V(.30, 0, -this.s - .001 * s).normalize(), out = V(0, 0, s), up = V(0, 1, 0);
-      const hz = ay < .36 ? lerp(y, s * .40, smooth(.0, .3, ay) * (1 - cross)) : s * lerp(.40, .70, hike);
+      const hz = s * (lerp(.12, .42, 1 - tuck) + .28 * hike) * smooth(0, .12, ay);
       const root = V(-.56, lerp(.475, .425, hike) - .03 * cross + (boat.capsized ? .1 : 0), hz);
-      const lean = lerp(-.10, 1.02, hike) - cross * .75, tilt = a => up.clone().multiplyScalar(Math.cos(a)).addScaledVector(out, Math.sin(a) * (cross > .5 ? 0 : 1)).addScaledVector(F, cross > .1 ? cross * .7 : 0).normalize();
+      const lean = lerp(-.05, 1.02, hike) - tuck * .42 * (1 - cross) - cross * .75, tilt = a => up.clone().multiplyScalar(Math.cos(a)).addScaledVector(out, Math.sin(a) * (cross > .5 ? 0 : 1)).addScaledVector(F, cross > .1 ? cross * .7 : 0).normalize();
       /* chest and head turn to the middle of the sail wherever the boom is */
       const sail = V(1.10 - Math.cos(boat.boom) * 1.1, 1.95, Math.sin(boat.boom) * 1.1).sub(root).setY(0).normalize(), T = F.clone().lerp(sail, .6 * (1 - cross)).normalize();
       this.aim('Hips', tilt(lean * .82 - .05), F, root); this.aim('Spine', tilt(lean * .95), F.clone().lerp(T, .5).normalize()); this.aim('Chest', tilt(lean * .98 + .02), T);
