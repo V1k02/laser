@@ -1,0 +1,347 @@
+/* Game loop, input, instruments, trim coach, racing and sound. */
+(function () {
+  'use strict';
+  const P = window.Phys, { clamp, lerp, smooth, wrap, D, KN } = P, $ = id => document.getElementById(id);
+  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const CONTROLS = [
+    { id: 'sheet', name: 'Mainsheet', keys: ['KeyW', 'KeyS'], hint: 'W in, S out', tip: 'Boom angle. The last bit pulls the boom down and closes the leech.' },
+    { id: 'vang', name: 'Vang', keys: ['KeyR', 'KeyF'], hint: 'R on, F off', tip: 'Holds the boom down: less twist, more mast bend, flatter sail.' },
+    { id: 'cunningham', name: 'Cunningham', keys: ['KeyT', 'KeyG'], hint: 'T on, G off', tip: 'Luff tension: pulls the draft forward and opens the head.' },
+    { id: 'outhaul', name: 'Outhaul', keys: ['KeyY', 'KeyH'], hint: 'Y on, H off', tip: 'Foot tension: depth of the bottom third.' },
+    { id: 'hike', name: 'Hiking', keys: ['KeyE', 'KeyQ'], hint: 'E out, Q in', tip: 'Body weight to windward. Moving it turns automatic hiking off.' },
+    { id: 'board', name: 'Daggerboard', keys: ['KeyB', 'KeyN'], hint: 'B down, N up', tip: 'Down to go upwind, part up when running.' }
+  ];
+  const COURSE = {
+    pin: [-38, 0], boat: [40, 0],
+    marks: [{ p: [0, -260], o: [0, -1], n: 'windward mark' }, { p: [-140, -120], o: [-1, 0], n: 'wing mark' }, { p: [0, 48], o: [0, 1], n: 'leeward mark' }]
+  };
+  COURSE.marks.forEach(m => m.l = [m.o[1], -m.o[0]]);
+
+  function targetSpeed(kn, twa) {
+    const T = window.TARGETS, f = (a, v) => { v = clamp(v, a[0], a[a.length - 1]); let i = 0; while (i < a.length - 2 && v > a[i + 1]) i++; return [i, (v - a[i]) / (a[i + 1] - a[i])]; };
+    const [i, u] = f(T.winds, kn), [j, v] = f(T.angles, Math.abs(twa) / D);
+    return lerp(lerp(T.kn[i][j], T.kn[i][j + 1], v), lerp(T.kn[i + 1][j], T.kn[i + 1][j + 1], v), u);
+  }
+
+  /* ---------- a rival: same physics, simple tactics ---------- */
+  class Rival {
+    constructor(i, wind) {
+      this.name = ['Tern', 'Dunlin', 'Plover'][i]; this.i = i;
+      this.b = new P.Boat({ x: -26 + i * 21, z: 40 + (i % 2) * 11, heading: wind.from - 48 * D, skill: [1, .97, .92][i] });
+      this.b.settle(wind.from); this.side = -1; this.leg = 0; this.stage = 0; this.since = 0; this.done = 0; this.missed = 0; this.wear = false; this.trim = [1, .94, .88][i];
+    }
+    act(dt, wind, t, race) {
+      const b = this.b, c = b.ctl, up = wind.from + wind.shift(); this.since += dt;
+      const g = P.rigGuide(wind.mean * KN, b.twa); for (const k in g) c[k] += clamp(g[k] * (k === 'board' ? 1 : this.trim) - c[k], -.3 * dt, .3 * dt);
+      if (b.capsized) { if (b.capsized > 3) b.rightUp(); return; }
+      if (t < 0) {                                                  // hold below the line, then sheet in to hit it at the gun
+        const run = b.z / Math.max(.7, Math.min(1.5, wind.mean * .28)) + 3 + this.i * 1.3, go = -t < run;
+        c.autoSheet = go; if (!go) c.sheet = Math.max(.15, c.sheet - dt); P.helm(b, up - (go ? 45 : 62) * D); return;
+      }
+      c.autoSheet = true;
+      let aim;
+      if (this.leg < 3) { const m = COURSE.marks[this.leg], [mx, mz] = m.p; aim = this.stage ? [mx + m.o[0] * 6 + m.l[0] * 7, mz + m.o[1] * 6 + m.l[1] * 7] : [mx + m.o[0] * (2 + this.i) - m.l[0] * 7, mz + m.o[1] * (2 + this.i) - m.l[1] * 7]; }
+      else aim = [clamp(b.x, -26, 26), this.done ? -120 : -8];
+      const dx = aim[0] - b.x, dz = aim[1] - b.z, dist = Math.hypot(dx, dz), brg = Math.atan2(dx, -dz), rel = wrap(brg - up), close = 42 * D;
+      if (this.leg < 3 && !this.stage && dist < 6) this.stage = 1;
+      let hd = brg;
+      if (Math.abs(rel) < close) {
+        const out = Math.abs(b.x) > 95 && Math.sign(b.x) === this.side;
+        if (!this.wear && this.since > 7 && (rel * this.side < -close + 3 * D || out || (this.since > 34 + this.i * 9 && dist > 60))) { this.side *= -1; this.since = 0; }
+        hd = up + this.side * (43 + this.i * .8) * D;
+      } else this.side = Math.sign(rel) || 1;
+      /* a tack that will not go through: bear away and gybe round instead */
+      const want = Math.sign(wrap(up - hd)), on = Math.sign(b.twa);
+      if (this.wear) { if (on === want) this.wear = false; else hd = b.heading - on * .9; }
+      else if (on !== want && Math.abs(b.twa) < 85 * D) { this.missed += dt; if (this.missed > (wind.mean < 4.5 ? 11 : 6.5)) { this.wear = true; this.missed = 0; } }
+      else this.missed = Math.max(0, this.missed - dt * 2);
+      P.helm(b, hd - b.leeway * .7);
+    }
+  }
+
+  /* ---------- sound: filtered noise only ---------- */
+  class Sound {
+    constructor() { this.on = false; }
+    start() {
+      if (!this.ac) {
+        const ac = this.ac = new (window.AudioContext || window.webkitAudioContext)(), n = ac.sampleRate * 3, buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+        const ch = (type, f, q) => { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = buf; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(ac.destination); s.start(0, Math.random() * 2); return { b, g }; };
+        this.wind = ch('bandpass', 420, .7); this.water = ch('lowpass', 700, .3); this.flap = ch('bandpass', 190, .8);
+      }
+      this.ac.resume(); this.on = true;
+    }
+    stop() { this.on = false; if (this.ac) this.ac.suspend(); }
+    update(b, t) {
+      if (!this.on) return; const s = (p, v) => p.setTargetAtTime(v, this.ac.currentTime, .08);
+      s(this.wind.g.gain, clamp(b.aws * b.aws * .0011, 0, .16)); s(this.wind.b.frequency, 260 + b.aws * 42);
+      s(this.water.g.gain, clamp(Math.abs(b.u) * .035, 0, .22)); s(this.water.b.frequency, 380 + Math.abs(b.u) * 260);
+      this.flap.g.gain.setTargetAtTime(clamp(b.flap * b.aws * .06, 0, .5) * Math.max(0, Math.sin(t * 34) * .7 + Math.sin(t * 21)), this.ac.currentTime, .012);
+    }
+  }
+
+  class Game {
+    constructor(models) {
+      this.models = models;
+      const r = this.renderer = new THREE.WebGLRenderer({ canvas: $('sea'), antialias: true, powerPreference: 'high-performance' });
+      r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .92; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.autoClear = true;
+      this.scale = Math.min(devicePixelRatio || 1, 1.75);
+      this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(46, 1, .12, 6000);
+      this.world = new World(r, this.scene); this.world.cam = this.cam; this.world.addCoast(models);
+      this.wind = new P.Wind(11, 0); this.wind.t = 20; this.sea = new P.Sea(this.wind);
+      this.me = new P.Boat({ x: 30, z: 60, heading: -46 * D }); this.me.settle(0); this.me.u = 2;
+      this.view = new BoatView(this.world, models, { number: '218604', accent: 0xc93a16, accentCss: '#c93a16' });
+      this.rivals = []; this.pool = [['207311', 0x1b5fa8, '#1b5fa8', 0xd9a514], ['199428', 0x2c7a46, '#2c7a46', 0xd8dcda], ['212087', 0x6b2f7a, '#6b2f7a', 0x2f7f8e]];
+      this.placeCourse(); this.sound = new Sound(); this.keys = {}; this.steer = 0; this.time = 0; this.cams = { mode: 0, az: 0, el: 0, zoom: 1, h: this.me.heading }; this.eye = new THREE.Vector3(); this.look = new THREE.Vector3();
+      this.assist = { coach: true, push: false }; this.acc = 0; this.fps = 60; this.trail = [];
+      Object.assign(this.me.ctl, P.rigGuide(11, 46 * D), { sheet: .84, autoHike: true });
+      this.buildUI(); this.restore(); this.resize(); addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe($('sea'));
+      this.last = performance.now(); requestAnimationFrame(t => this.frame(t));
+    }
+    placeCourse() {
+      const m = this.models, put = (o, [x, z]) => { const c = o.clone(true); c.traverse(q => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); this.scene.add(c); return { o: c, x, z }; };
+      this.floats = [put(m.Mark, COURSE.pin), ...COURSE.marks.map(k => put(m.Mark, k.p))]; this.floats[0].o.scale.setScalar(.7);
+      this.launch = put(m.Launch, COURSE.boat); this.launch.o.rotation.order = 'YZX';
+    }
+
+    /* ---------- interface ---------- */
+    buildUI() {
+      const col = window.LINE_COLORS, css = c => '#' + (c ?? 0x5d6b70).toString(16).padStart(6, '0');
+      $('lines').innerHTML = CONTROLS.map(c => `<div class="line" style="--c:${css(col[c.id])}" title="${c.tip}"><label for="c-${c.id}">${c.name}</label><small>${c.hint}</small><div class="rope"><i id="g-${c.id}"></i><input type="range" id="c-${c.id}" min="0" max="100" aria-label="${c.name}. ${c.tip}"></div></div>`).join('');
+      for (const c of CONTROLS) $('c-' + c.id).addEventListener('input', e => this.setCtl(c.id, e.target.value / 100));
+      const flags = { 'a-hike': v => this.me.ctl.autoHike = v, 'a-sheet': v => this.me.ctl.autoSheet = v, 'a-coach': v => this.assist.coach = v, 'a-push': v => this.assist.push = v };
+      for (const k in flags) $(k).addEventListener('change', e => { flags[k](e.target.checked); this.save(); });
+      $('wind').addEventListener('input', e => this.setWind(+e.target.value));
+      $('race').onclick = () => this.race ? this.endRace() : this.startRace(); $('cam').onclick = () => this.nextCam(); $('help').onclick = $('close').onclick = () => { $('card').hidden = !$('card').hidden; };
+      $('snd').onclick = () => { this.sound.on ? this.sound.stop() : this.sound.start(); $('snd').setAttribute('aria-pressed', this.sound.on); $('snd').textContent = this.sound.on ? 'Sound on' : 'Sound off'; };
+      $('pause').onclick = () => this.setPause(!this.paused); $('righting').onclick = () => this.me.rightUp(); $('fold').onclick = () => { const f = document.body.classList.toggle('folded'); $('fold').textContent = f ? 'Show trim' : 'Hide'; $('fold').setAttribute('aria-expanded', !f); };
+      $('guide').onclick = () => { const g = P.rigGuide(this.me.tws * KN, this.me.twa); for (const k in g) this.me.ctl[k] = g[k]; this.me.ctl.sheet = this.me.idealSheet(); };
+      const code = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'Space', ...CONTROLS.flatMap(c => c.keys)]);
+      addEventListener('keydown', e => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.code === 'Space' && e.target.closest?.('button,input')) return;
+        if (code.has(e.code)) { e.preventDefault(); this.keys[e.code] = 1; }
+        if (e.repeat) return;
+        if (e.code === 'KeyC') this.nextCam(); if (e.code === 'KeyP') this.setPause(!this.paused); if (e.code === 'Space') this.me.rightUp(); if (e.code === 'Escape') $('card').hidden = true;
+      });
+      addEventListener('keyup', e => { this.keys[e.code] = 0; }); addEventListener('blur', () => { this.keys = {}; });
+      document.addEventListener('visibilitychange', () => { this.last = performance.now(); this.keys = {}; if (document.hidden) this.save(); });
+      /* tiller pad */
+      const pad = $('tiller'), mv = e => { const r = pad.getBoundingClientRect(); this.pad = clamp(((e.clientX - r.left) / r.width - .5) * 2.3, -1, 1); };
+      pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); mv(e); e.preventDefault(); }); pad.addEventListener('pointermove', e => { if (this.pad !== undefined) mv(e); });
+      for (const k of ['pointerup', 'pointercancel']) pad.addEventListener(k, () => { this.pad = undefined; });
+      /* look around */
+      const s = $('sea'), pts = new Map(); let pinch = 0;
+      s.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); s.setPointerCapture(e.pointerId); });
+      s.addEventListener('pointermove', e => {
+        const q = pts.get(e.pointerId); if (!q) return; const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY;
+        if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.cams.zoom = clamp(this.cams.zoom * pinch / d, .35, 4); pinch = d; return; }
+        this.cams.az -= dx * .0055; this.cams.el = clamp(this.cams.el + dy * .004, -.9, 1.1);
+      });
+      for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, e => { pts.delete(e.pointerId); pinch = 0; });
+      s.addEventListener('dblclick', () => { this.cams.az = this.cams.el = 0; this.cams.zoom = 1; });
+      s.addEventListener('wheel', e => { e.preventDefault(); this.cams.zoom = clamp(this.cams.zoom * Math.exp(e.deltaY * .001), .35, 4); }, { passive: false });
+    }
+    setCtl(id, v) { const c = this.me.ctl; c[id] = clamp(v, 0, 1); if (id === 'hike' && c.autoHike) { c.autoHike = false; $('a-hike').checked = false; } if (id === 'sheet' && c.autoSheet) { c.autoSheet = false; $('a-sheet').checked = false; } }
+    setWind(kn) { this.wind.set(kn); $('wind').value = kn; $('windv').textContent = kn + ' kn'; clearTimeout(this.wt); this.wt = setTimeout(() => { this.sea.build(this.wind); this.world.u.uOvercast.value = smooth(13, 24, kn) * .75; this.world.light.intensity = 3.3 - 1.5 * smooth(13, 24, kn); this.world.bakeEnv(); this.save(); }, 120); }
+    setPause(p) { this.paused = p; $('pause').textContent = p ? 'Resume' : 'Pause'; }
+    nextCam() { const c = this.cams; c.mode = (c.mode + 1) % 4; c.az = c.el = 0; c.zoom = 1; c.jump = 1; $('cam').textContent = ['Chase view', 'Helm view', 'Sail view', 'Overhead'][c.mode]; }
+    say(t, s = 4) { this.msg = t; this.msgT = s; }
+    state() { const m = this.me; return { ctl: { ...m.ctl, tiller: 0 }, kn: Math.round(this.wind.mean * KN), coach: this.assist.coach, push: this.assist.push, best: this.best || 0, pos: [m.x, m.z, m.heading, m.u] }; }
+    save() { try { const { pos, ...s } = this.state(); localStorage.setItem('catspaw', JSON.stringify(s)); } catch (e) { /* storage is optional */ } }
+    restore() {
+      let s = {}; try { s = JSON.parse(localStorage.getItem('catspaw')) || {}; } catch (e) { /* storage is optional */ }
+      const h = window.claude && window.claude.hot; if (h && h.data && h.data.ctl) s = h.data;
+      if (s.ctl) for (const k in this.me.ctl) if (typeof s.ctl[k] === typeof this.me.ctl[k]) this.me.ctl[k] = s.ctl[k];
+      if (s.pos) { [this.me.x, this.me.z, this.me.heading, this.me.u] = s.pos; const sh = this.me.ctl.sheet; this.me.settle(this.wind.from); this.me.ctl.sheet = sh; }
+      this.assist.coach = s.coach ?? true; this.assist.push = s.push ?? false; this.best = s.best || 0;
+      $('a-hike').checked = this.me.ctl.autoHike; $('a-sheet').checked = this.me.ctl.autoSheet; $('a-coach').checked = this.assist.coach; $('a-push').checked = this.assist.push;
+      this.setWind(clamp(s.kn || 11, 4, 24)); if (h && h.snapshot) h.snapshot(() => this.state());
+    }
+    resize() {
+      const w = innerWidth, h = innerHeight; if (w === this.w && h === this.h && this.scale === this.ps) return; this.w = w; this.h = h; this.ps = this.scale;
+      this.renderer.setPixelRatio(this.scale); this.renderer.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 60 : 46;
+      this.cam.updateProjectionMatrix(); this.world.spray.material.uniforms.uS.value = h * this.scale;
+    }
+
+    /* ---------- racing ---------- */
+    startRace() {
+      while (this.rivals.length < 3) { const i = this.rivals.length, [n, a, c, v] = this.pool[i], r = new Rival(i, this.wind); r.view = this['rv' + i] || (this['rv' + i] = new BoatView(this.world, this.models, { number: n, accent: a, accentCss: c, vest: v, panel: a })); r.view.g.visible = r.view.wake.mesh.visible = true; r.view.wake.clear(); this.rivals.push(r); }
+      const m = this.me; m.reset(20, 52, this.wind.from - 60 * D); const c = { ...m.ctl }; m.settle(this.wind.from); m.ctl.sheet = c.autoSheet ? m.ctl.sheet : .5; this.view.wake.clear();
+      this.race = { t: -40, leg: 0, ok: false, done: 0, order: [] }; this.cams.h = m.heading; this.cams.jump = 1; $('race').textContent = 'Leave race'; this.say('Stay below the line until the gun', 6);
+    }
+    endRace() { this.rivals.forEach(r => { r.view.g.visible = r.view.wake.mesh.visible = false; }); this.rivals = []; this.race = null; $('race').textContent = 'Start race'; }
+    raceStep(dt) {
+      const R = this.race, before = R.t; R.t += dt;
+      if (before < 0 && R.t >= 0) { this.say(this.me.z < 0 ? 'Over early. Go back below the line' : 'Start!', 4); }
+      const track = (b, o, me) => {
+        const px = o.px ?? b.x, pz = o.pz ?? b.z; o.px = b.x; o.pz = b.z; if (R.t < 0 || o.done) return;
+        const lineX = b.x > COURSE.pin[0] && b.x < COURSE.boat[0], cross = pz >= 0 && b.z < 0 && lineX;
+        if (!o.ok) { if (cross || (!me && b.z < 0)) { o.ok = true; if (me) this.say('Clean start. Beat up to the windward mark'); } return; }
+        if (o.leg < 3) {
+          const m = COURSE.marks[o.leg], a = (b.x - m.p[0]) * m.o[0] + (b.z - m.p[1]) * m.o[1], l0 = (px - m.p[0]) * m.l[0] + (pz - m.p[1]) * m.l[1], l1 = (b.x - m.p[0]) * m.l[0] + (b.z - m.p[1]) * m.l[1];
+          if (a > 0 && a < 70 && l0 < 0 && l1 >= 0) { o.leg++; o.stage = 0; if (me) this.say(['', 'Round. Reach to the wing mark, ease the outhaul', 'Gybe round, then on to the leeward mark', 'Harden up. Finish between the pin and the launch'][o.leg], 5); }
+        } else if (cross) { o.done = R.t; R.order.push(me ? 'You' : o.name); if (me) this.finish(); }
+      };
+      track(this.me, R, true); for (const r of this.rivals) track(r.b, r, false);
+    }
+    finish() {
+      const R = this.race, n = R.order.length, t = R.done, better = !this.best || t < this.best; if (better) this.best = t; this.save();
+      this.say(`Finished ${['first', 'second', 'third', 'fourth'][n - 1]} in ${mmss(t)}${better ? ', your best time' : `. Best ${mmss(this.best)}`}`, 14);
+    }
+    collide(dt) {
+      const all = [this.me, ...this.rivals.map(r => r.b)];
+      for (let i = 0; i < all.length; i++) {
+        const a = all[i];
+        for (let j = i + 1; j < all.length; j++) { const b = all[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || .01; if (d < 2.7) { const k = (2.7 - d) * .5, ux = dx / d, uz = dz / d; a.x -= ux * k; a.z -= uz * k; b.x += ux * k; b.z += uz * k; a.u *= 1 - dt * 1.5; b.u *= 1 - dt * 1.5; if (!i) this.say('Contact. Starboard tack has right of way', 2); } }
+        for (const f of [...this.floats, this.launch]) { const big = f === this.launch, R = big ? 3.9 : 1.45, dx = a.x - f.x, dz = a.z - f.z, d = Math.hypot(dx, dz) || .01; if (d < R) { a.x += dx / d * (R - d); a.z += dz / d * (R - d); a.u *= 1 - dt * 3; if (!i) this.say(big ? 'You hit the launch' : 'You touched the mark', 2); } }
+        const rr = Math.hypot(a.x, a.z); if (rr > 820) { a.x *= 820 / rr; a.z *= 820 / rr; if (!i) this.say('Shoal water. Turn back toward the course', 2); }
+      }
+    }
+
+    /* ---------- input to controls ---------- */
+    /** Hands steady on the tiller: keep the heading you let go on, with only a gentle correction. */
+    hold() {
+      const b = this.me; if (Math.abs(b.r) > .22 || this.course === undefined) { this.course = b.heading; return clamp(-b.r * .9, -.35, .35); }
+      return clamp((2.0 * wrap(this.course - b.heading) - 1.0 * b.r) / (.5 + .4 * Math.max(.5, b.u)), -.3, .3);
+    }
+    input(dt) {
+      const k = this.keys, c = this.me.ctl; let s = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0); if (this.assist.push) s = -s;
+      const t = this.pad !== undefined ? this.pad * (this.assist.push ? -1 : 1) : s ? s * lerp(.95, .72, smooth(1.5, 4, this.me.u)) : this.hold(), rate = t ? 2.6 : 3.4;
+      if (s || this.pad !== undefined) this.course = undefined;
+      c.tiller += clamp(t - c.tiller, -rate * dt, rate * dt);
+      for (const q of CONTROLS) {
+        const up = k[q.keys[0]] || (q.id === 'sheet' && k.ArrowUp), dn = k[q.keys[1]] || (q.id === 'sheet' && k.ArrowDown);
+        if (up || dn) this.setCtl(q.id, c[q.id] + (up ? 1 : -1) * dt * (q.id === 'sheet' ? (dn ? .75 : .45) : .5));
+      }
+    }
+
+    /* ---------- the coach reads the same strip data the forces come from ---------- */
+    advice() {
+      const b = this.me, c = b.ctl, A = Math.abs(b.awa) / D, T = Math.abs(b.twa) / D, st = b.st, sh = b.shape, g = P.rigGuide(b.tws * KN, b.twa), lee = -b.windward * b.heel / D;
+      if (b.capsized) return b.righting ? 'Coming up. Keep the sheet loose' : 'Capsized. Climb on the daggerboard and press Space';
+      if (T < 26 && b.u < .9) return 'In irons. Hold the helm over and ease the sheet to fall off';
+      if (b.flap > .5) return T < 38 ? 'Pinching. Bear away until the sail fills' : 'Sail is luffing. Sheet in';
+      if (lee > 13) return c.cunningham < .7 || c.vang < .6 ? 'Overpowered. Cunningham and vang on, dump some sheet' : 'Overpowered. Ease the sheet and feather up';
+      if (A < 112 && st[2].sep > .55 && st[3].sep > .5) return 'Stalled low down. Ease the mainsheet';
+      if (T > 125 && c.sheet > .32) return 'Running. Ease the sheet right out';
+      if (T > 125 && c.board > .75) return 'Running. Lift the daggerboard part way';
+      if (T < 80 && c.board < .8) return 'Sliding sideways. Daggerboard fully down';
+      if (lee > 7) return 'Hike harder to flatten the boat';
+      if (A < 100 && st[5].fill < .55 && st[2].fill > .85) return 'Head is falling open. More vang';
+      if (A < 100 && st[5].sep > .5 && st[2].sep < .3) return 'Top of the leech is hooked. Ease the vang';
+      if (T < 95 && sh.draft > .462) return 'Draft has blown aft. Pull on the cunningham';
+      if (T < 95 && sh.draft < .345) return 'Draft too far forward. Ease the cunningham';
+      if (T < 80 && c.outhaul - g.outhaul < -.33) return 'Foot is too full for upwind. Outhaul on';
+      if (c.outhaul - g.outhaul > .36) return 'Foot is flat. Ease the outhaul for power';
+      return b.puff > .45 ? 'Gust. Hike, ease, then trim back in' : 'In the groove';
+    }
+
+    /* ---------- frame ---------- */
+    frame(now) {
+      requestAnimationFrame(t => this.frame(t));
+      const dt = Math.min(.1, (now - this.last) / 1000); this.last = now; if (dt <= 0) return;
+      const run = this.paused ? 0 : dt; this.time += run;
+      if (run) {
+        this.input(run); this.acc += run; const h = 1 / 120;
+        while (this.acc >= h) {
+          this.acc -= h; this.wind.step(h); this.sea.step(h); this.me.step(h, this.wind, this.sea);
+          for (const r of this.rivals) { r.act(h, this.wind, this.race.t, this.race); r.b.step(h, this.wind, this.sea); }
+          if (this.race) this.raceStep(h);
+        }
+        this.collide(run); this.effects(run);
+      }
+      this.draw(run, dt);
+      this.fps += (1 / dt - this.fps) * .04; this.fc = (this.fc || 0) + 1;                 // keep it smooth on slower machines
+      if (this.fc % 90 === 0 && !document.hidden) { const top = Math.min(devicePixelRatio || 1, 1.75); if (this.fps < 38 && this.scale > .7) { this.scale = Math.max(.7, this.scale * .85); this.resize(); } else if (this.fps > 57 && this.scale < top && !this.dropped) { this.scale = Math.min(top, this.scale * 1.08); this.resize(); } if (this.fps < 38) this.dropped = 1; }
+    }
+    effects(dt) {
+      for (const b of [this.me, ...this.rivals.map(r => r.b)]) {
+        if (b.capsized || b.spray < .06) continue; const n = b.spray * 90 * dt; let k = Math.floor(n + Math.random()); const sh = Math.sin(b.heading), ch = Math.cos(b.heading);
+        while (k-- > 0) { const s = Math.random() < .5 ? 1 : -1, f = 1.0 + Math.random() * .8, w = .30 + (1.8 - f) * .35, v = .7 + Math.random() * 1.6 * (.5 + b.spray); this.world.emit(b.x + sh * f + ch * s * w, b.y + .10, b.z - ch * f + sh * s * w, sh * b.u * .7 + ch * s * v, .7 + Math.random() * 2.0 * (.4 + b.spray), -ch * b.u * .7 + sh * s * v); }
+      }
+    }
+    draw(run, dt) {
+      const m = this.me, boats = [m, ...this.rivals.map(r => r.b)];
+      this.view.update(m, run || 1e-4, true); this.rivals.forEach((r, i) => r.view.update(r.b, run || 1e-4, Math.hypot(r.b.x - m.x, r.b.z - m.z) < 70 || (this.fc + i) % 3 === 0));
+      for (const f of this.floats) { f.o.position.set(f.x, this.sea.height(f.x, f.z) - .05, f.z); f.o.rotation.set((this.sea.height(f.x, f.z + .6) - this.sea.height(f.x, f.z - .6)) * -.5, 0, .05 * Math.sin(this.time * 1.1 + f.x)); }
+      const L = this.launch, hy = (d, e) => this.sea.height(L.x + d, L.z + e); L.o.position.set(L.x, (hy(0, -2.6) + hy(0, 2.6) + hy(0, 0)) / 3, L.z); L.o.rotation.set(Math.atan2(hy(-1, 0) - hy(1, 0), 3), Math.PI / 2 - this.wind.from, Math.atan2(hy(0, -2.6) - hy(0, 2.6), 5.2) * .7);
+      this.camera(dt); this.world.sync(run, this.wind, this.sea, m, boats);
+      this.renderer.shadowMap.needsUpdate = true;
+      const buf = this.renderer.getDrawingBufferSize(this._sz || (this._sz = new THREE.Vector2())); this.world.renderReflection(this.cam, buf.x, buf.y, [this.view.wake.mesh, ...this.rivals.map(r => r.view.wake.mesh)]);
+      this.renderer.render(this.scene, this.cam); this.sound.update(m, this.time);
+      if ((this.uiN = (this.uiN || 0) + 1) % 3 === 0) this.hud(dt * 3);
+    }
+    camera(dt) {
+      const c = this.cams, b = this.me, k = c.jump ? 1 : 1 - Math.exp(-dt * (RM ? 9 : 3.2)); c.jump = 0; c.h += wrap(b.heading - c.h) * k;
+      const w = this.wv = lerp(this.wv ?? b.windward, b.windward, 1 - Math.exp(-dt * 1.4)), g = this.view.g, y = b.y; this.world.sky.visible = true;
+      const set = (az, el, d, ty, fwd = 0) => {
+        const a = c.h + Math.PI + az + c.az, e = clamp(el + c.el, .03, 1.5); d *= c.zoom;
+        const tx = b.x + Math.sin(c.h) * fwd, tz = b.z - Math.cos(c.h) * fwd;
+        this.eye.set(tx + Math.sin(a) * Math.cos(e) * d, y * .4 + ty + Math.sin(e) * d, tz - Math.cos(a) * Math.cos(e) * d); this.look.set(tx, y * .4 + ty, tz); this.cam.up.set(0, 1, 0);
+      };
+      const narrow = this.w < this.h ? 1.25 : 1;
+      if (c.mode === 0) set(-w * .52, .15, 9.4 * narrow, 2.05, .2);
+      else if (c.mode === 2) set(w * .34, -.02, 6.6 * narrow, 2.9, -.1);
+      else if (c.mode === 3) set(0, 1.28, 34, 0, 6);
+      else {
+        const s = this.view.sailor, e = s.head.clone(); e.y += .06; e.x -= .02; g.localToWorld(e); this.eye.copy(e);
+        const a = b.heading + c.az - .42 * w, el = c.el * -1 + .10; this.look.set(e.x + Math.sin(a) * Math.cos(el), e.y + Math.sin(el), e.z - Math.cos(a) * Math.cos(el)); this.cam.up.set(Math.cos(b.heading) * Math.sin(b.heel) * .5, 1, Math.sin(b.heading) * Math.sin(b.heel) * .5).normalize();
+      }
+      const head = this.view.g.getObjectByName('Head'); if (head) head.scale.setScalar(c.mode === 1 ? .001 : 1);
+      this.eye.y = Math.max(this.eye.y, this.sea.height(this.eye.x, this.eye.z) + .28); this.cam.position.copy(this.eye); this.cam.lookAt(this.look);
+      const lift = c.mode === 1 ? 0 : this.h > 520 && !document.body.classList.contains('folded') ? .085 : .02; this.cam.setViewOffset(this.w, this.h, 0, this.h * lift, this.w, this.h); this.cam.updateMatrixWorld(); this.cam.matrixWorldInverse.copy(this.cam.matrixWorld).invert();
+    }
+
+    hud(dt) {
+      const b = this.me, c = b.ctl, kn = b.sog * KN, tg = targetSpeed(b.tws * KN, b.twa), pct = clamp(kn / Math.max(tg, .5) * 100, 0, 130), lee = -b.windward * b.heel / D;
+      $('kn').textContent = kn.toFixed(1); $('pct').style.width = Math.min(100, pct) + '%'; $('pctv').textContent = Math.abs(b.twa) < 28 * D ? 'No-go zone' : `${Math.round(pct)}% of target`;
+      $('heel').textContent = Math.abs(Math.round(b.heel / D)) + '°' + (Math.abs(b.heel) < 1.5 * D ? '' : lee > 0 ? ' leeward' : ' windward'); $('vmg').textContent = b.vmg.toFixed(1) === '-0.0' ? '0.0' : (b.vmg * KN).toFixed(1); $('twa').textContent = Math.abs(Math.round(b.twa / D)) + '°'; $('tws').textContent = (b.tws * KN).toFixed(0);
+      const g = P.rigGuide(b.tws * KN, b.twa); g.sheet = b.idealSheet(); if (c.autoHike) c.hike = clamp((b.crewY * b.windward / 1.16 + .216) / 1.216, 0, 1);
+      for (const q of CONTROLS) { const el = $('c-' + q.id), v = Math.round(c[q.id] * 100); if (document.activeElement !== el || !el.matches(':active')) el.value = v; el.style.setProperty('--v', v + '%'); const gg = $('g-' + q.id); gg.hidden = !this.assist.coach || g[q.id] === undefined; if (!gg.hidden) gg.style.left = `calc(11px + (100% - 22px) * ${g[q.id].toFixed(3)})`; }
+      $('stick').style.transform = `rotate(${c.tiller * 34}deg)`;
+      this.msgT = (this.msgT || 0) - dt; const adv = this.advice(); if (adv !== this.advN) { this.advN = adv; this.advT = 0; } this.advT += dt; if (this.advT > .6) this.advShow = adv;
+      const urgent = b.capsized, line = urgent ? adv : this.msgT > 0 ? this.msg : this.assist.coach ? this.advShow || '' : ''; if ($('tell').textContent !== line) $('tell').textContent = line; $('tell').hidden = !line; $('righting').hidden = !b.capsized || !!b.righting;
+      const R = this.race; $('clock').hidden = !R;
+      if (R) { const t = R.done || R.t, all = [[this.prog(b, R), 'You'], ...this.rivals.map(r => [this.prog(r.b, r), r.name])].sort((a, z) => z[0] - a[0]), pos = R.done ? R.order.indexOf('You') + 1 : all.findIndex(a => a[1] === 'You') + 1; $('clock').textContent = `${t < 0 ? 'Start in ' : ''}${mmss(Math.abs(t))}${t >= 0 ? `, ${['1st', '2nd', '3rd', '4th'][pos - 1]} of 4` : ''}${t >= 0 && !R.done ? ', next: ' + (!R.ok ? 'start line' : R.leg < 3 ? COURSE.marks[R.leg].n : 'finish') : ''}`; }
+      if (!b.capsized && $('a-hike').checked !== c.autoHike) $('a-hike').checked = c.autoHike;
+      this.dial(); this.sections(); this.chart();
+    }
+    prog(b, o) { if (o.done) return 1e6 - o.done; const t = o.leg < 3 ? COURSE.marks[o.leg].p : [clamp(b.x, -38, 40), 0]; return (o.ok ? 1000 : 0) + o.leg * 1000 - Math.hypot(b.x - t[0], b.z - t[1]); }
+    ctx(id) { const c = $(id), r = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight; if (!w) return null; if (c.width !== (w * r | 0) || c.height !== (h * r | 0)) { c.width = w * r | 0; c.height = h * r | 0; } const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); return [g, w, h]; }
+    dial() {                                                        // bow up: true wind, apparent wind, boom
+      const q = this.ctx('dial'); if (!q) return; const [g, w, h] = q, b = this.me, r = Math.min(w, h) / 2 - 13; g.translate(w / 2, h / 2);
+      const at = (a, d) => [Math.sin(a) * d, -Math.cos(a) * d];
+      g.fillStyle = 'rgba(201,58,22,.16)'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, b.twa - Math.PI / 2 - 40 * D, b.twa - Math.PI / 2 + 40 * D); g.fill();
+      g.strokeStyle = 'rgba(16,45,56,.35)'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); for (let i = 0; i < 24; i++) { const a = i * 15 * D, [x, y] = at(a, r), [u, v] = at(a, r - (i % 6 ? 4 : 9)); g.beginPath(); g.moveTo(x, y); g.lineTo(u, v); g.stroke(); }
+      const k = r * .62; g.fillStyle = '#fbfaf6'; g.strokeStyle = '#102d38'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(0, -k); g.bezierCurveTo(k * .30, -k * .55, k * .36, k * .1, k * .25, k * .72); g.lineTo(-k * .25, k * .72); g.bezierCurveTo(-k * .36, k * .1, -k * .30, -k * .55, 0, -k); g.fill(); g.stroke();
+      const mx = -k * .5, L = k * 1.12, sh = b.shape; g.lineWidth = 3; g.strokeStyle = '#c93a16'; g.beginPath(); g.moveTo(0, mx);
+      const a = b.boom, dir = (b.st[2].dir || 1); for (let t = 0; t <= 1.001; t += .1) { const f = P.camberAt(sh, .3) * 4 * t * (1 - t) * L * dir * b.st[2].fill; g.lineTo(Math.sin(a) * L * t + Math.cos(a) * f, mx + Math.cos(a) * L * t - Math.sin(a) * f); } g.stroke();
+      g.strokeStyle = '#102d38'; g.lineWidth = 3.4; const [rx, ry] = [Math.sin(b.rudder) * k * .3, Math.cos(b.rudder) * k * .3]; g.beginPath(); g.moveTo(0, k * .72); g.lineTo(rx, k * .72 + ry); g.stroke();
+      const arrow = (ang, col, s) => { g.save(); g.rotate(ang); g.fillStyle = col; g.beginPath(); g.moveTo(0, -r + 15 * s); g.lineTo(-7 * s, -r - 6 * s); g.lineTo(7 * s, -r - 6 * s); g.fill(); g.restore(); }; arrow(b.twa, '#102d38', 1.15); arrow(b.awa, '#1f62b0', .95);
+    }
+    sections() {                                                    // the sail cut at three heights, seen from above
+      const q = this.ctx('cuts'); if (!q) return; const [g, w, h] = q, b = this.me, sh = b.shape, rows = [[5, 'Head'], [3, 'Middle'], [1, 'Foot']], rh = h / 3, dir = b.windward > 0 ? 1 : -1; g.font = '500 13px Barlow, sans-serif'; g.textBaseline = 'middle';
+      rows.forEach(([i, name], n) => {
+        const s = P.strips[i], o = b.st[i], x0 = 58, L = (w - x0 - 12) * lerp(.62, 1, s.c / 2.5), y = rh * (n + .5) + 9, f = P.camberAt(sh, s.h), p = sh.draft, tw = P.twistAt(sh, s.h) * .9;
+        const bad = o.fill < .55 ? 'luffing' : o.sep > .5 && Math.abs(b.awa) < 115 * D ? 'stalled' : '';
+        g.fillStyle = '#102d38'; g.fillText(name, 0, y - 6); g.fillStyle = bad ? '#b8301c' : 'rgba(16,45,56,.72)'; g.fillText(bad || `${(f * 100).toFixed(0)}%`, 0, y + 9);
+        g.save(); g.translate(x0, y); g.rotate(-tw * .55); g.strokeStyle = 'rgba(16,45,56,.3)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, 0); g.lineTo(L, 0); g.stroke();
+        g.strokeStyle = bad ? '#b8301c' : '#1c6f80'; g.lineWidth = 3; g.beginPath(); for (let u = 0; u <= 1.001; u += .04) { const z = u < p ? (2 * p * u - u * u) / (p * p) : (1 - 2 * p + 2 * p * u - u * u) / ((1 - p) * (1 - p)), fl = (1 - o.fill) * Math.sin(u * 9 - this.time * 16 + i) * .05 * u; const Y = -(f * z * Math.max(o.fill, .15) + fl) * L * 1.25; u ? g.lineTo(u * L, Y) : g.moveTo(0, Y); } g.stroke();
+        g.fillStyle = '#c93a16'; g.beginPath(); g.arc(p * L, -f * L * 1.25 * Math.max(o.fill, .15), 4, 0, 7); g.fill(); g.restore();
+      });
+    }
+    chart() {
+      const q = this.ctx('chart'); if (!q) return; const [g, w, h] = q, race = this.race, m = this.me; let s, cx, cz;
+      if (race) { s = Math.min(w / 270, h / 360); cx = -25; cz = -105; } else { s = Math.min(w, h) / 340; cx = m.x; cz = m.z; }
+      const X = x => w / 2 + (x - cx) * s, Z = z => h / 2 + (z - cz) * s, st = 9;
+      for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) { const f = this.wind.puff((x + st / 2 - w / 2) / s + cx, (y + st / 2 - h / 2) / s + cz); g.fillStyle = f > 0 ? `rgba(8,48,66,${f * .55})` : `rgba(255,255,255,${-f * .3})`; g.fillRect(x, y, st, st); }
+      g.strokeStyle = 'rgba(16,45,56,.75)'; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(X(-38), Z(0)); g.lineTo(X(40), Z(0)); g.stroke(); g.setLineDash([]);
+      COURSE.marks.forEach((k, i) => { g.fillStyle = race && race.ok && race.leg === i ? '#ff5a24' : '#a8431f'; g.beginPath(); g.arc(X(k.p[0]), Z(k.p[1]), race && race.leg === i ? 5.5 : 4, 0, 7); g.fill(); });
+      const tri = (b, c, z) => { g.save(); g.translate(X(b.x), Z(b.z)); g.rotate(b.heading); g.fillStyle = c; g.strokeStyle = '#fff'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, -z); g.lineTo(z * .55, z * .7); g.lineTo(-z * .55, z * .7); g.closePath(); g.fill(); g.stroke(); g.restore(); };
+      this.rivals.forEach((r, i) => tri(r.b, this.pool[i][2], 6)); tri(m, '#c93a16', 8);
+    }
+  }
+  const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  window.Game = Game; window.Rival = Rival; window.COURSE = COURSE;
+})();

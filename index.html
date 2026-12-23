@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Catspaw dinghy sailing</title>
+<meta name="claude:search" content="A 3D single-handed dinghy sailing simulator. You steer an ILCA-size boat and trim mainsheet, vang, cunningham, outhaul and daggerboard, and the sail changes shape and speed to match. Shows a white-sailed dinghy on blue-green sea with a trim panel of coloured ropes, a wind dial, a trim coach and a triangle race against three rivals. Also called a sailing game, Laser-style sailing simulator or sail trim trainer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light;--cloth:#f3f1ea;--ink:#102d38;--dim:#49616a;--sea:#0f5a68;--red:#c93a16;--head:"Barlow Semi Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#0d4754;color:var(--ink);font:500 14px/1.3 Barlow,"Segoe UI",sans-serif}
+#sea{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:0}
+#sea:active{cursor:grabbing}
+.pan{position:fixed;background:var(--cloth);border-radius:6px;box-shadow:0 6px 22px rgba(4,30,38,.34)}
+button,select,input{font:inherit;color:inherit}
+button{min-height:36px;padding:0 12px;border:0;border-radius:4px;background:var(--cloth);font-weight:600;cursor:pointer;white-space:nowrap}
+button:hover{background:#fff}
+:focus-visible{outline:3px solid #ffb38f;outline-offset:2px}
+#race,#righting{background:var(--red);color:#fff}#race:hover,#righting:hover{background:#ad2f10}
+
+#top{position:fixed;left:14px;top:12px;right:200px;display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+h1{font:700 27px/1 var(--head);margin:0 8px 0 0;color:#fff;text-shadow:0 1px 8px rgba(3,40,52,.7)}
+#speed{left:14px;top:60px;width:192px;padding:10px 14px 12px}
+#speed b{font:700 52px/.9 var(--head);font-variant-numeric:tabular-nums}#speed b+span{font-weight:600;margin-left:5px}
+#bar{height:8px;border-radius:4px;background:#d3d6d0;margin:9px 0 4px;overflow:hidden}#pct{height:100%;background:var(--sea);width:0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:8px 0 0}dt{color:var(--dim)}dd{margin:0;text-align:right;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+
+#air{right:14px;top:12px;width:176px;padding:8px 12px 10px}
+#dial{width:100%;height:146px;display:block}
+#air label{display:flex;justify-content:space-between;font-weight:600}
+#air input{width:100%;height:26px;margin:0;accent-color:var(--sea)}
+#chart{width:100%;height:150px;display:block;border-radius:4px;background:#8fc0c6;margin-top:6px}
+
+#say{position:fixed;left:50%;top:62px;transform:translateX(-50%);width:max-content;max-width:min(430px,calc(100vw - 430px));display:grid;gap:7px;justify-items:center;text-align:center;pointer-events:none}
+#say>*{background:rgba(9,49,60,.88);color:#fff;padding:7px 14px;border-radius:4px;font-weight:600;font-size:16px}
+#say button{pointer-events:auto;min-height:44px;background:var(--red)}
+#clock{font:700 21px/1.15 var(--head);font-variant-numeric:tabular-nums}
+
+#trim{left:14px;bottom:14px;width:min(560px,calc(100vw - 270px));padding:10px 14px 12px}
+#trim header{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-bottom:4px}
+h2{font:700 19px/1 var(--head);margin:0}
+#trim header label{display:flex;gap:5px;align-items:center;min-height:30px;cursor:pointer}
+input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:var(--sea)}
+#trim header button{min-height:30px;background:#dfe3dd;padding:0 10px}#fold{margin-left:auto}
+#lines{display:grid;grid-template-columns:1fr 1fr;gap:3px 22px}
+.line{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:0 8px}
+.line label{font-weight:600;font-size:15px}.line small{font-size:13px;color:var(--dim);text-align:right}
+.rope{grid-column:1/-1;position:relative;height:27px}
+.rope input{-webkit-appearance:none;appearance:none;position:absolute;inset:0;width:100%;height:27px;margin:0;background:none;cursor:pointer}
+.rope input::-webkit-slider-runnable-track{height:9px;border-radius:5px;background:linear-gradient(90deg,transparent var(--v,50%),rgba(243,241,234,.74) var(--v,50%)),repeating-linear-gradient(115deg,rgba(255,255,255,.34) 0 2px,transparent 2px 7px),var(--c)}
+.rope input::-moz-range-track{height:9px;border-radius:5px;background:linear-gradient(90deg,transparent var(--v,50%),rgba(243,241,234,.74) var(--v,50%)),repeating-linear-gradient(115deg,rgba(255,255,255,.34) 0 2px,transparent 2px 7px),var(--c)}
+.rope input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-6.5px;border-radius:50%;border:5px solid var(--ink);background:var(--cloth)}
+.rope input::-moz-range-thumb{width:12px;height:12px;border-radius:50%;border:5px solid var(--ink);background:var(--cloth)}
+.rope i{position:absolute;top:0;width:3px;height:27px;margin-left:-1.5px;background:var(--ink);opacity:.55;border-radius:2px;pointer-events:none}
+
+#right{right:14px;bottom:14px;width:226px;padding:10px 12px}
+#cuts{width:100%;height:138px;display:block;margin-top:4px}
+#tiller{position:relative;height:62px;margin-top:8px;border-radius:4px;background:#d5ded9;touch-action:none;cursor:ew-resize;overflow:hidden;user-select:none}
+#tiller span{position:absolute;left:0;right:0;bottom:3px;text-align:center;font-size:13px;color:var(--dim)}
+#stick{position:absolute;left:50%;top:-34px;width:9px;height:76px;margin-left:-4.5px;border-radius:4px;background:var(--ink);transform-origin:50% 0}
+#stick::after{content:"";position:absolute;bottom:-4px;left:-5px;width:19px;height:19px;border-radius:50%;background:var(--red)}
+
+#card{left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,calc(100vw - 32px));max-height:calc(100% - 32px);overflow:auto;padding:20px 24px;font-size:16px;line-height:1.45;z-index:5}
+#card h2{font-size:30px;margin-bottom:8px}#card p{margin:0 0 10px}#card dl{grid-template-columns:auto 1fr;gap:6px 16px;margin:0 0 14px}#card dt{font-weight:600;color:var(--ink)}#card dd{text-align:left;white-space:normal;font-weight:500}
+#card label{display:flex;gap:8px;align-items:center;margin-bottom:14px}#card button{background:var(--sea);color:#fff;min-height:44px}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#0d4754;color:#fff;z-index:9;padding:20px}
+#load h1{font-size:58px;margin:0 0 6px}#load p{margin:0;font-size:17px}
+body.folded #lines,body.folded #trim header label,body.folded #guide{display:none}body.folded #trim{width:auto}
+
+@media(max-width:860px){
+  #top{right:172px}#air{width:150px}#dial{height:118px}#chart{height:104px}#speed{width:160px;top:102px}#speed b{font-size:42px}
+  #say{top:auto;bottom:212px;max-width:calc(100vw - 32px)}
+  #right{width:180px;padding:8px 10px}#trim{width:calc(100vw - 218px);padding:8px 11px}.line small{display:none}#lines{gap:0 14px}#cuts{height:120px}
+}
+@media(max-width:600px){
+  #top{right:14px}#top h1{display:none}#top button{padding:0 9px}#air{top:98px;width:122px;padding:6px 8px}#dial{height:96px}#chart{display:none}#speed{top:98px;width:134px;padding:8px 10px}#speed dl{display:none}
+  #right{left:10px;right:10px;bottom:10px;width:auto;padding:6px 8px}#right h2,#cuts{display:none}#tiller{margin:0;height:64px}
+  #trim{left:10px;right:10px;width:auto!important;bottom:96px}#a-coach,#trim header label:nth-of-type(3){display:none}#say{bottom:326px}
+}
+@media(max-height:640px){#chart{display:none}#speed dl{display:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="sea" aria-label="3D view of your dinghy at sea. Drag to look around, scroll to zoom."></canvas>
+
+<nav id="top"><h1>Catspaw</h1><button id="race">Start race</button><button id="cam">Chase view</button><button id="snd" aria-pressed="false">Sound off</button><button id="pause">Pause</button><button id="help">How to sail</button></nav>
+
+<section id="speed" class="pan" aria-label="Boat speed"><b id="kn">0.0</b><span>knots</span><div id="bar"><div id="pct"></div></div><span id="pctv"></span>
+  <dl><dt>Heel</dt><dd id="heel"></dd><dt>Upwind VMG</dt><dd id="vmg"></dd><dt>True wind angle</dt><dd id="twa"></dd></dl></section>
+
+<section id="air" class="pan" aria-label="Wind"><canvas id="dial" aria-label="Boat from above with true wind (dark arrow), apparent wind (blue arrow) and sail"></canvas>
+  <label for="wind"><span>Wind <span id="tws"></span> kn now</span></label><input id="wind" type="range" min="4" max="24" step="1" aria-label="Average wind strength"><label for="wind"><span>Average</span><span id="windv"></span></label>
+  <canvas id="chart" aria-label="Chart of the course. Darker water is a gust."></canvas></section>
+
+<div id="say"><div id="clock" hidden></div><div id="tell" role="status" hidden></div><button id="righting" hidden>Right the boat (Space)</button></div>
+
+<section id="trim" class="pan" aria-label="Sail trim"><header><h2>Trim</h2><label><input type="checkbox" id="a-hike">Auto hike</label><label><input type="checkbox" id="a-sheet">Auto sheet</label><label><input type="checkbox" id="a-coach">Coach</label><button id="guide">Set for me</button><button id="fold" aria-expanded="true">Hide</button></header><div id="lines"></div></section>
+
+<section id="right" class="pan" aria-label="Sail sections and tiller"><h2>Sail from above</h2><canvas id="cuts" aria-label="Sail cross-sections at head, middle and foot, showing depth, draft position and twist"></canvas>
+  <div id="tiller" role="group" aria-label="Steering. Drag left or right, or use the arrow keys."><div id="stick"></div><span>Steer: arrow keys or drag</span></div></section>
+
+<section id="card" class="pan" hidden aria-label="How to sail"><h2>How to sail</h2>
+  <p>The wind blows from the top of the chart. You can't sail within about 40° of it, so zigzag upwind and trim the sail until it just stops luffing. Dark ruffled patches on the water are gusts.</p>
+  <dl><dt>Left, Right</dt><dd>Steer</dd><dt>Up, Down</dt><dd>Mainsheet in and out. Too far in stalls the sail, too far out makes it luff.</dd><dt>Vang R, F</dt><dd>More when it's windy: less twist, more mast bend, a flatter sail.</dd><dt>Cunningham T, G</dt><dd>More when it's windy: stops the draft blowing aft and opens the head. Off in light air and downwind.</dd><dt>Outhaul Y, H</dt><dd>Eased for power on reaches and runs, tighter upwind and in strong wind.</dd><dt>Hiking E, Q</dt><dd>Lean out to keep the boat flat. Automatic unless you move it.</dd><dt>Daggerboard B, N</dt><dd>Down upwind, part up on a run.</dd><dt>C, P, Space</dt><dd>Change view, pause, right a capsized boat</dd></dl>
+  <p>The dark tick on each rope is the coach's suggested setting. On the sail, red and green telltales stream straight back when the flow is attached.</p>
+  <label><input type="checkbox" id="a-push">Arrow keys push the tiller, so the boat turns the other way</label><button id="close">Go sailing</button></section>
+
+<div id="load"><h1>Catspaw</h1><p id="stage">Rigging the boat…</p></div>
+
+<script src="js/physics.js"></script>
+<script src="js/targets.js"></script>
+<script src="js/models.js"></script>
+<script src="js/world.js"></script>
+<script src="js/rig.js"></script>
+<script src="js/game.js"></script>
+<script type="module">
+const stage = document.getElementById('stage');
+try {
+  const [THREE, { GLTFLoader }, { clone }] = await Promise.all([import('three'), import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js')]);
+  window.THREE = THREE;
+  stage.textContent = 'Launching…';
+  const bytes = Uint8Array.from(atob(window.MODELS_GLB), c => c.charCodeAt(0)); window.MODELS_GLB = null;
+  const gltf = await new GLTFLoader().parseAsync(bytes.buffer, ''), models = { cloneSkinned: clone };
+  for (const o of [...gltf.scene.children]) models[o.name] = o;
+  try { await Promise.race([document.fonts.load('700 40px "Barlow Semi Condensed"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) { /* fallback font is fine */ }
+  window.game = new Game(models);
+  document.getElementById('load').remove();
+} catch (e) {
+  console.error(e);
+  stage.textContent = 'The 3D view could not start. It needs WebGL 2 and a connection to load Three.js. ' + e.message;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+# Catspaw
+
+A single-handed dinghy sailing simulator in the browser, built with Three.js and Blender. An original game; the boat follows the proportions and rigging of an ILCA 7.
+
+**Play:** https://v1k02.github.io/laser/
+
+## Controls
+
+| Control | Keys |
+|---|---|
+| Steer | Left / Right |
+| Mainsheet | Up / Down |
+| Vang | R / F |
+| Cunningham | T / G |
+| Outhaul | Y / H |
+| Hiking | E / Q |
+| Daggerboard | B / N |
+| View, pause, right a capsize | C, P, Space |
+
+Everything also works by dragging the on-screen ropes and tiller.
+
+## Code
+
+- `js/physics.js`: wind, waves, sail shape and boat dynamics. The sail is split into seven strips, each with its own depth, draft position, twist and angle of attack.
+- `js/rig.js`: bending mast, cloth sail, ropes, telltales and the sailor.
+- `js/world.js`: sky, sea, coast, wakes and spray.
+- `js/game.js`: input, instruments, trim coach, race and rivals.
+- `blender/build_models.py`: builds every model and exports `models.glb`.
+
+## Run and test
+
+Open `index.html`, or serve the folder with any static server. Three.js loads from a CDN, so you need to be online.
+
+```
+node tests/polar.js polar        # speed at each wind strength and angle
+node tests/polar.js controls     # effect of each control
+node tests/polar.js manoeuvres   # tacks and gybes
+node tests/race.js 13            # a full race in 13 knots
+```
+
+To rebuild the models:
+
+```
+blender --background --factory-startup --python blender/build_models.py -- blender
+node tests/pack.js
+node tests/make_targets.js > js/targets.js
+```

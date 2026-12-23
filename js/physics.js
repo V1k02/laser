@@ -1,0 +1,348 @@
+/* Dinghy physics: wind field, waves, sail shape and a four-degree-of-freedom boat.
+ *
+ * World axes: +X east, +Z south, +Y up. A bearing b points along (sin b, -cos b).
+ * Boat axes:  forward and starboard. Heel is positive when the mast leans to starboard,
+ *             yaw rate is positive when turning to starboard, boom angle is positive to starboard.
+ * SI units and radians everywhere unless a name ends in Deg or Kn.
+ */
+(function (root) {
+  'use strict';
+  const { sin, cos, tanh, abs, sign, sqrt, min, max, atan2, hypot, PI, exp } = Math;
+  const D = PI / 180, KN = 1.94384, G = 9.81, RHO_A = 1.225, RHO_W = 1025;
+  const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const wrap = a => { a = (a + PI) % (2 * PI); return (a < 0 ? a + 2 * PI : a) - PI; };
+
+  /* ---------- tiling noise, sampled identically here and in the water shader ---------- */
+  const NOISE_N = 128;
+  const noiseData = (() => {
+    let s = 9137;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const out = new Float32Array(NOISE_N * NOISE_N);
+    let total = 0;
+    for (const [cells, w] of [[4, 1], [8, .6], [16, .32], [32, .16]]) {
+      total += w;
+      const g = Float32Array.from({ length: cells * cells }, rnd);
+      for (let j = 0; j < NOISE_N; j++) for (let i = 0; i < NOISE_N; i++) {
+        const x = i / NOISE_N * cells, y = j / NOISE_N * cells, x0 = x | 0, y0 = y | 0;
+        const u = smooth(0, 1, x - x0), v = smooth(0, 1, y - y0), x1 = (x0 + 1) % cells, y1 = (y0 + 1) % cells;
+        out[j * NOISE_N + i] += w * lerp(lerp(g[y0 * cells + x0], g[y0 * cells + x1], u), lerp(g[y1 * cells + x0], g[y1 * cells + x1], u), v);
+      }
+    }
+    let lo = 1e9, hi = -1e9;
+    for (const v of out) { lo = min(lo, v); hi = max(hi, v); }
+    return out.map(v => (v - lo) / (hi - lo));
+  })();
+  function noise(u, v) {                      // u, v in tiles; bilinear like a GPU sampler
+    let x = (u - Math.floor(u)) * NOISE_N - .5, y = (v - Math.floor(v)) * NOISE_N - .5;
+    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, m = NOISE_N - 1;
+    const a = noiseData[(y0 & m) * NOISE_N + (x0 & m)], b = noiseData[(y0 & m) * NOISE_N + ((x0 + 1) & m)];
+    const c = noiseData[((y0 + 1) & m) * NOISE_N + (x0 & m)], d = noiseData[((y0 + 1) & m) * NOISE_N + ((x0 + 1) & m)];
+    return lerp(lerp(a, b, fx), lerp(c, d, fx), fy);
+  }
+
+  /* ---------- wind ---------- */
+  class Wind {
+    constructor(kn = 12, fromDeg = 0) { this.set(kn); this.from = fromDeg * D; this.t = 0; this.gust = 1; this.drift = [0, 0]; }
+    set(kn) { this.mean = kn / KN; }
+    step(dt) {
+      this.t += dt;                          // gust pattern is carried downwind
+      const b = this.from + PI, s = this.mean * .8 * dt;
+      this.drift[0] += sin(b) * s; this.drift[1] -= cos(b) * s;
+    }
+    puff(x, z) {                             // -1 .. 1, what you see as dark patches on the water
+      const px = x - this.drift[0], pz = z - this.drift[1];
+      return clamp((.68 * noise(px / 420, pz / 420) + .32 * noise(px / 150 + .37, pz / 150 + .11) - .5) * 2.6, -1, 1);
+    }
+    shift() { return this.gust * (5 * sin(this.t / 47) + 3 * sin(this.t / 19 + 1.3)) * D; }
+    at(x, z, out = {}) {
+      const p = this.puff(x, z);
+      out.speed = this.mean * (1 + .32 * this.gust * p);
+      out.from = this.from + this.shift() + 4 * D * this.gust * p;
+      out.vx = -sin(out.from) * out.speed; out.vz = cos(out.from) * out.speed;
+      out.puff = p;
+      return out;
+    }
+  }
+
+  /* ---------- Gerstner sea: same eight components go to the shader ---------- */
+  class Sea {
+    constructor(wind) { this.build(wind); }
+    build(wind) {
+      const U = wind.mean, lp = 2.4 + .72 * U, hs = .036 * U + .0012 * U * U;
+      const L = [1.9, 1.42, 1.13, .92, .71, .52, .37, .26], W = [.45, .8, 1, .85, .6, .42, .28, .2];
+      const spread = [8, -16, 5, 27, -32, 40, -12, -48];
+      const norm = sqrt(W.reduce((a, w) => a + w * w / 2, 0)), to = wind.from + PI;
+      this.hs = hs;
+      this.c = L.map((l, i) => {
+        const lam = l * lp, k = 2 * PI / lam, a = W[i] / norm * hs / 4, d = to + spread[i] * D;
+        return { k, a, dx: sin(d), dz: -cos(d), w: sqrt(G * k), ph: this.c ? this.c[i].ph : i * 2.1, q: min(.75, .16 / (k * a + 1e-6)) };
+      });
+    }
+    step(dt) { for (const c of this.c) c.ph = (c.ph + c.w * dt) % (2 * PI); }
+    height(x, z) {
+      let px = x, pz = z, y = 0;
+      for (let n = 0; n < 3; n++) {
+        let ox = 0, oz = 0; y = 0;
+        for (const c of this.c) {
+          const th = c.k * (c.dx * px + c.dz * pz) - c.ph, h = c.q * c.a * cos(th);
+          ox += c.dx * h; oz += c.dz * h; y += c.a * sin(th);
+        }
+        px = x - ox; pz = z - oz;
+      }
+      return y;
+    }
+  }
+
+  /* ---------- sail geometry and trim ---------- */
+  const SAIL = { luff: 5.13, foot: 2.74, area: 7.06, tackZ: .97, mastX: 1.10, n: 7 };
+  const chordAt = h => SAIL.foot * (1 - h) + .42 * h * (1 - h) + .07 * h;
+  const strips = (() => {
+    const a = []; let A = 0;
+    for (let i = 0; i < SAIL.n; i++) { const h = (i + .5) / SAIL.n, c = chordAt(h), s = c * SAIL.luff / SAIL.n; a.push({ h, c, s, z: SAIL.tackZ + h * SAIL.luff }); A += s; }
+    for (const s of a) s.s *= SAIL.area / A;
+    return a;
+  })();
+
+  /** How the control lines and the wind load set the shape of the sail. */
+  function sailShape(ctl, load, out = {}) {
+    const down = smooth(.70, 1, ctl.sheet);                        // sheet past the corner pulls down, not in
+    const leech = clamp(.85 * ctl.vang + .75 * down, 0, 1.15);
+    out.leech = leech;
+    out.bend = clamp(.06 + .55 * ctl.vang + .38 * down + .14 * ctl.cunningham, 0, 1);
+    out.twist = (3.5 + (9 + 17 * sqrt(load)) * max(.06, 1 - .86 * leech) + 6 * ctl.cunningham * min(load, 1.4)) * D;
+    out.draft = clamp(.395 + .068 * load + .05 * out.bend - .165 * ctl.cunningham * (.45 + .55 * min(load, 1.3)), .27, .56);
+    out.outhaul = ctl.outhaul; out.cunningham = ctl.cunningham; out.load = load;
+    return out;
+  }
+  function camberAt(sh, h) {
+    const bump = sin(PI * clamp(.14 + .78 * h, 0, 1));
+    let f = (.132 - .022 * h) * (1 - .56 * sh.bend * bump) * (1 - .12 * sh.cunningham) * (1 + .10 * min(sh.load, 1.6));
+    const w = .92 * (1 - h) * (1 - h);                              // the outhaul owns the bottom third
+    return lerp(f, lerp(.155, .028, sh.outhaul), w);
+  }
+  const twistAt = (sh, h) => sh.twist * Math.pow(h, 1.25);
+  const sheetLimit = s => (3.5 + 84.5 * Math.pow(1 - min(1, s / .97), 1.12)) * D;
+
+  /** Stall angle: draft blown aft closes the groove, draft a little forward opens it. */
+  const stallAt = (f, p) => (14 - 38 * max(0, p - .41) + 9 * max(0, .41 - p) + 9 * f) * D;
+
+  /** Section coefficients of a thin cambered membrane. alpha 0..PI is the angle to the pressure side. */
+  function section(alpha, f, p, o, back = 0) {
+    let a = alpha, rev = 1;
+    if (a > PI / 2) { a = PI - a; rev = .82; }
+    const luffA = (.6 + 15 * (f / p - .08)) * D;                   // rounder or fuller entry luffs sooner
+    const fill = smooth(.15 * luffA, luffA + 3 * D, a) * (1 - back);  // back = 1: cloth is on the wrong side and just flogs
+    const aS = stallAt(f, p), sep = smooth(aS, aS + 13 * D, a) * (1 - back);
+    const fe = f < .085 ? f : .085 + .3 * (f - .085);              // a very deep section separates at the back
+    const clA = 3.65 * (a + 1.1 * fe) * fill;
+    const cdA = .016 + 2.3 * f * f + clA * clA / (PI * 3.7) + 3.4 * (p - .40) * (p - .40) * clA + .05 * (1 - fill);
+    const sa = sin(a), full = 1 + 1.1 * f;
+    const clS = 1.12 * sin(2 * a) * full + 1.4 * f * cos(a), cdS = .07 + 1.28 * sa * sa * full;
+    o.cl = lerp(clA, clS, sep) * rev; o.cd = lerp(cdA, cdS, sep); o.fill = fill; o.sep = sep;
+    return o;
+  }
+
+  function foilCL(a, slope, stall) {
+    const s = smooth(stall, stall + 10 * D, abs(a));
+    return lerp(slope * a, 1.05 * sin(2 * a), s);
+  }
+  const FN = [0, .2, .3, .35, .4, .45, .5, .6, .8, 1, 1.4, 2], CW = [0, .0008, .0045, .0105, .0225, .037, .050, .064, .074, .084, .110, .16];
+  function waveDrag(u) {
+    const f = abs(u) / 6.1;
+    for (let i = 1; i < FN.length; i++) if (f <= FN[i]) return lerp(CW[i - 1], CW[i], (f - FN[i - 1]) / (FN[i] - FN[i - 1]));
+    return CW[CW.length - 1];
+  }
+
+  /* ---------- the boat ---------- */
+  const HULL = 59, RIG = 14, CREW = 80, MASS = HULL + RIG + CREW + 6, REACH = 1.16;
+  const BOARD = { x: .22, s: .245, z: -.47 }, RUD = { x: -2.19, s: .125, z: -.40 };
+
+  class Boat {
+    constructor(o = {}) {
+      this.ctl = Object.assign({ sheet: .75, vang: .45, cunningham: .2, outhaul: .5, tiller: 0, hike: .5, board: 1, autoHike: true, autoSheet: false }, o.ctl);
+      this.crewSkill = o.skill || 1;
+      this.reset(o.x || 0, o.z || 0, o.heading || 0);
+    }
+    reset(x, z, heading) {
+      Object.assign(this, { x, z, heading, u: .8, v: 0, r: 0, heel: 0, p: 0, y: 0, pitch: 0, windward: 1, sog: 0, puff: 0, flap: 0, righting: 0, boom: 0, boomV: 0, rudder: 0, crewY: 0,
+        capsized: 0, side: 1, slam: 0, aws: 0, awa: 0, tws: 0, twa: 0, vmg: 0, drive: 0, sideForce: 0, leeway: 0, load: .3, crewM: 0, waveSlope: 0, spray: 0 });
+      this.shape = sailShape(this.ctl, .3);
+      this.st = strips.map(() => ({ cl: 0, cd: 0, fill: 1, sep: 0, alpha: 0 }));
+      this._w = {};
+    }
+
+    /** Set the boom and sheet as they would already be on this heading. */
+    settle(windFrom) {
+      const twa = wrap(windFrom - this.heading), want = clamp(abs(twa) * .62 - 14 * D, 5 * D, 80 * D);
+      this.boom = (twa >= 0 ? -1 : 1) * want; this.boomV = 0; this.awa = twa; this.crewY = (twa >= 0 ? 1 : -1) * .3; this.side = this.windward = sign(this.crewY);
+      this.ctl.sheet = clamp(.97 * (1 - Math.pow((want / D - 3.5) / 84.5, 1 / 1.12)), 0, 1);
+      return this;
+    }
+
+    /** Where the sheet has to be for the middle of the sail to sit just under its stall angle. */
+    idealSheet() {
+      const f = camberAt(this.shape, .4), p = this.shape.draft;
+      const lee = -sign(this.awa) * this.heel, aS = stallAt(f, p), over = clamp((lee - 5 * D) * 1.5 + this.p * -sign(this.awa) * .25, 0, 26 * D);
+      const want = clamp(abs(this.awa) - twistAt(this.shape, .4) - aS + over, 0, 80 * D) / D;
+      // pinned head to wind with the helm up: ease, or the boat will never bear away
+      const pinned = abs(this.u) < 1.1 && this.ctl.tiller * -sign(this.awa) > .5 && abs(this.awa) > 18 * D;
+      const q = clamp(((pinned ? 60 : want) - 3.5) / 84.5, 0, 1);
+      return clamp(.97 * (1 - Math.pow(q, 1 / 1.12)) + (want < 6 ? .03 : 0), 0, 1);
+    }
+
+    step(dt, wind, sea) {
+      const c = this.ctl, w = wind.at(this.x, this.z, this._w), sh = sin(this.heading), ch = cos(this.heading);
+      const cphi = cos(this.heel), sphi = sin(this.heel);
+      /* true wind in boat axes */
+      const wf = w.vx * sh - w.vz * ch, ws = w.vx * ch + w.vz * sh;
+      this.tws = w.speed; this.twa = wrap(w.from - this.heading); this.windFrom = w.from; this.puff = w.puff;
+      const af = wf - this.u, as = ws - this.v;
+      this.aws = hypot(af, as); this.awa = atan2(-as, -af);
+      if (c.autoSheet && !this.capsized) c.sheet += clamp(this.idealSheet() - c.sheet, -.9 * dt, .55 * dt);
+
+      const load = pow2(this.aws / 7.6); this.load += (min(load, 2.4) - this.load) * min(1, dt * 3);
+      const shape = sailShape(c, this.load, this.shape);
+
+      /* boom swings like a wind vane until the sheet stops it */
+      const lim = sheetLimit(c.sheet), eb = sign(this.boom) * min(abs(this.boom), 32 * D);
+      const vane = sin(-this.awa - eb);
+      this.boomV += (vane * 1.9 * this.aws * this.aws * .11 - this.boomV * (.9 + .22 * this.aws)) * dt;
+      this.boom += this.boomV * dt;
+      this.slam *= exp(-dt * 4);
+      if (abs(this.boom) > lim) {
+        const s = sign(this.boom), hit = s * this.boomV;
+        if (hit > 1.6) this.slam = min(1, hit * .3);
+        this.boom = max(lim, abs(this.boom) - 1.9 * dt) * s; if (hit > 0) this.boomV = 0;
+      }
+
+      /* aerodynamic strips */
+      let Fx = 0, Fy = 0, Mh = 0, N = 0, flap = 0;
+      const bs = this.boom >= 0 ? 1 : -1;
+      for (let i = 0; i < strips.length; i++) {
+        const s = strips[i], o = this.st[i], arm = s.z - .25, g = Math.pow(s.z / 3, .12);
+        const vf = wf * g - this.u, vs = (ws * g - this.v) * cphi - this.p * arm;
+        const V = hypot(vf, vs) + 1e-6, ef = vf / V, es = vs / V;
+        const th = this.boom + bs * twistAt(shape, s.h), ct = cos(th), st = sin(th);
+        let nf = st, ns = ct;                                       // normal to the chord (-ct, st)
+        let sn = ef * nf + es * ns;
+        const wrong = sn * bs < 0 ? 1 - smooth(35 * D, 60 * D, atan2(abs(sn), -ef * ct + es * st)) : 0;
+        if (sn < 0) { sn = -sn; nf = -nf; ns = -ns; }
+        const al = atan2(sn, -ef * ct + es * st);
+        section(al, camberAt(shape, s.h), shape.draft, o, wrong);
+        o.alpha = al; o.dir = ns >= 0 ? 1 : -1;
+        let lf = nf - sn * ef, ls = ns - sn * es; const ln = hypot(lf, ls) + 1e-6;
+        const q = .5 * RHO_A * V * V * s.s * (this.capsized ? .05 : 1);
+        const X = q * (o.cl * lf / ln + o.cd * ef), Y = q * (o.cl * ls / ln + o.cd * es);
+        const cp = lerp(.36 + .2 * (shape.draft - .4), .5, o.sep) * s.c;
+        Fx += X; Fy += Y * cphi; Mh += Y * arm;
+        N += (SAIL.mastX - .055 * s.z - cp * ct) * Y * cphi - (cp * st * cphi + s.z * sphi) * X;
+        flap += (1 - o.fill) * s.s / SAIL.area;
+      }
+      this.flap = flap;
+      const wd = .5 * RHO_A * .48 * this.aws;                       // hull, spars and sailor windage
+      Fx += wd * af; Fy += wd * as * 1.4;
+      this.drive = Fx; this.sideForce = Fy; const sailM = Mh;
+
+      /* foils */
+      const spd = hypot(this.u, this.v);
+      const rt = clamp(c.tiller, -1, 1) * 38 * D; this.rudder += clamp(rt - this.rudder, -2.4 * dt, 2.4 * dt);
+      let hydroM = 0;
+      const foil = (x, z, S, slope, stall, defl, e) => {
+        const vl = this.v + this.r * x, fw = this.u, q = .5 * RHO_W * S * (fw * fw + vl * vl);
+        const a = atan2(vl, abs(fw) + .05) + defl * (fw >= 0 ? 1 : -1), cl = foilCL(a, slope, stall);
+        const vent = 1 - .55 * smooth(28 * D, 60 * D, abs(this.heel));
+        const cd = .009 + cl * cl / (PI * e) + .9 * smooth(stall, stall + 12 * D, abs(a)) * sin(a) * sin(a);
+        const Y = -q * cl * cphi * vent; Fx -= q * cd * sign(fw); Fy += Y; N += x * Y; hydroM += Y * (z - .25);
+      };
+      foil(BOARD.x, BOARD.z * (.45 + .55 * c.board), BOARD.s * (.22 + .78 * c.board), 4.3 * (.5 + .5 * c.board), 14 * D, 0, .9 + 4.1 * c.board);
+      foil(RUD.x, RUD.z, RUD.s, 4.0, 20 * D, this.rudder, 4.2);
+
+      /* hull */
+      const plane = smooth(2.9, 4.6, this.u);
+      const wet = 6.6 * (1 - .38 * plane), hf = 1 + 1.9 * sphi * sphi + (abs(this.heel) > 12 * D ? 1.6 * (abs(this.heel) - 12 * D) : 0);
+      const R = (wet * this.u * this.u + MASS * G * waveDrag(this.u)) * hf;
+      const enc = max(0, cos(this.twa));                            // punching into chop
+      Fx -= sign(this.u) * (R + 210 * sea.hs * sea.hs * enc * min(1, abs(this.u) / 2));
+      Fy -= .5 * RHO_W * .5 * this.v * abs(this.v) + 25 * this.v;
+      N -= 62 * this.u * abs(this.u) * sphi * .55;                  // a heeled hull carves away from its low side
+      N -= this.r * (60 + 85 * spd) + 60 * this.r * abs(this.r);
+      if (spd < .9) N += c.tiller * 34 * (1 - spd / .9);            // sculling to escape from irons
+
+      /* waves: ride height, trim and a push down their faces */
+      const e = 1.65, hb = sea.height(this.x + sh * e, this.z - ch * e), hs = sea.height(this.x - sh * e, this.z + ch * e);
+      const hm = sea.height(this.x, this.z), hl = sea.height(this.x + ch * .55, this.z + sh * .55), hp = sea.height(this.x - ch * .55, this.z - sh * .55);
+      const slope = (hb - hs) / (2 * e), roll = atan2(hp - hl, 1.1);
+      Fx -= MASS * G * slope * .8; this.waveSlope = slope;
+      const yT = (hb + hs + 2 * hm) / 4 + .03 * plane, kP = 1 - exp(-dt * 9);
+      this.y += (yT - this.y) * kP;
+      const trimBow = .035 * smooth(1.8, 3, this.u) - .008 * plane - .02 * smooth(2.0, 3, -this.u);
+      const oldPitch = this.pitch; this.pitch += (slope * .85 + trimBow - this.pitch) * (1 - exp(-dt * 6));
+      this.spray = max(this.spray * exp(-dt * 3), clamp((this.pitch - oldPitch) / dt * this.u * .35 + (this.u - 3.2) * .2, 0, 1));
+
+      /* roll and the sailor */
+      const wMg = CREW * G;
+      const want = -(sailM + hydroM);
+      this.crewM += (want - this.crewM) * min(1, dt * 5);
+      let yT2;
+      const windward = this.awa >= 0 ? 1 : -1;
+      if (c.autoHike) yT2 = clamp(this.crewM / wMg - 2.0 * (this.heel + windward * -0 * D) - 1.5 * this.p, -REACH, REACH) * this.crewSkill;
+      else yT2 = windward * lerp(-.25, REACH, c.hike);
+      const vMax = 1.7 * dt; this.crewY += clamp(yT2 - this.crewY, -vMax, vMax);
+      if (abs(this.crewY) > .14) this.side = sign(this.crewY);
+      const relHeel = this.heel - roll * .6;
+      let M = sailM + hydroM - (MASS - CREW) * 0 - MASS * G * .33 * tanh(4.6 * relHeel) * max(.12, cphi) + wMg * (this.crewY * cphi + .42 * sphi) + RIG * G * 2.3 * sphi;
+      M -= this.p * (95 + 45 * spd);
+      M += this.slam * bs * 240;
+
+      if (this.capsized) {
+        this.capsized += dt; Fx = -120 * this.u; Fy = -300 * this.v; N = -140 * this.r;
+        const d = sign(this.heel) || 1;
+        if (this.righting) {
+          this.righting += dt; const k = smooth(0, 4.2, this.righting);
+          this.heel = d * lerp(94, 6, k) * D; this.p = 0; this.crewY = -d * lerp(.9, .45, k);
+          if (this.righting > 4.3) { this.capsized = 0; this.righting = 0; this.p = 0; this.boom *= .5; c.sheet = min(c.sheet, .2); c.autoHike = true; }
+        } else { this.heel += (d * 94 * D - this.heel) * min(1, dt * 2); this.p = 0; }
+      } else {
+        this.p += M / 165 * dt; this.heel += this.p * dt;
+        if (abs(this.heel) > 76 * D) { this.capsized = .01; this.righting = 0; }
+      }
+
+      /* integrate */
+      this.u += (Fx / (MASS * 1.06) + this.v * this.r) * dt;
+      this.v += (Fy / (MASS * 1.75) - this.u * this.r * .55) * dt;
+      this.r += N / 235 * dt;
+      this.heading = wrap(this.heading + this.r * cphi * dt);
+      this.x += (sh * this.u + ch * this.v) * dt; this.z += (-ch * this.u + sh * this.v) * dt;
+      this.leeway = atan2(this.v, max(.3, this.u));
+      const cog = this.heading + this.leeway; this.sog = spd; this.cog = cog;
+      this.vmg = spd * cos(wrap(cog - w.from));
+      this.windward = windward;
+      if (!isFinite(this.u + this.v + this.r + this.heel)) this.reset(this.x || 0, this.z || 0, this.heading || 0);
+    }
+    rightUp() { if (this.capsized && !this.righting) this.righting = .001; }
+  }
+  const pow2 = x => x * x;
+
+  /** Sensible rig settings for a wind strength (knots) and true wind angle (radians). */
+  function rigGuide(kn, twa) {
+    const a = abs(twa) / D, up = 1 - smooth(55, 95, a), run = smooth(110, 155, a), b = smooth(9, 19, kn);
+    return {
+      vang: clamp(lerp(lerp(.28, .85, b), lerp(.30, .60, b), 1 - up) - .06 * run, 0, 1),
+      cunningham: lerp(.12, .95, smooth(6, 18, kn)) * up,
+      outhaul: clamp(lerp(.12, lerp(.42, .92, smooth(7, 18, kn)), up) + (kn < 5 ? .12 : 0), 0, 1),
+      board: lerp(1, .35, run)
+    };
+  }
+
+  /** Steers to a heading; used by the rivals and by the tests. */
+  function helm(boat, target, gain = 1) {
+    const e = wrap(target - boat.heading), sp = clamp(boat.u, .8, 5);
+    boat.ctl.tiller = clamp(gain * (2.6 * e - 1.1 * boat.r) * 2 / (sp + .6), -.85, .85);
+  }
+
+  const api = { Wind, Sea, Boat, SAIL, strips, sailShape, camberAt, twistAt, chordAt, sheetLimit, section, rigGuide, helm, noise, noiseData, NOISE_N, D, KN, clamp, lerp, smooth, wrap };
+  root.Phys = api;
+  if (typeof module !== 'undefined') module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
