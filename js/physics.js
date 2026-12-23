@@ -109,7 +109,7 @@
   function sailShape(ctl, load, out = {}) {
     const down = smooth(.70, 1, ctl.sheet);                        // sheet past the corner pulls down, not in
     const leech = clamp(.85 * ctl.vang + .75 * down, 0, 1.15);
-    out.leech = leech;
+    out.leech = leech; out.down = down;
     out.bend = clamp(.06 + .55 * ctl.vang + .38 * down + .14 * ctl.cunningham, 0, 1);
     out.twist = (3.5 + (9 + 17 * sqrt(load)) * max(.06, 1 - .86 * leech) + 6 * ctl.cunningham * min(load, 1.4)) * D;
     out.draft = clamp(.395 + .068 * load + .05 * out.bend - .165 * ctl.cunningham * (.45 + .55 * min(load, 1.3)), .27, .56);
@@ -167,7 +167,7 @@
     }
     reset(x, z, heading) {
       Object.assign(this, { x, z, heading, u: .8, v: 0, r: 0, heel: 0, p: 0, y: 0, pitch: 0, windward: 1, sog: 0, puff: 0, flap: 0, righting: 0, boom: 0, boomV: 0, rudder: 0, crewY: 0,
-        capsized: 0, side: 1, slam: 0, aws: 0, awa: 0, tws: 0, twa: 0, vmg: 0, drive: 0, sideForce: 0, leeway: 0, load: .3, crewM: 0, waveSlope: 0, spray: 0 });
+        capsized: 0, side: 1, slam: 0, assist: 0, aws: 0, awa: 0, tws: 0, twa: 0, vmg: 0, drive: 0, sideForce: 0, leeway: 0, load: .3, crewM: 0, waveSlope: 0, spray: 0 });
       this.shape = sailShape(this.ctl, .3);
       this.st = strips.map(() => ({ cl: 0, cd: 0, fill: 1, sep: 0, alpha: 0 }));
       this._w = {};
@@ -246,7 +246,7 @@
       this.drive = Fx; this.sideForce = Fy; const sailM = Mh;
 
       /* foils */
-      const spd = hypot(this.u, this.v);
+      const spd = hypot(this.u, this.v), help = this.capsized ? 0 : this.assist;   // help: 1 while the player is mid tack or gybe
       const rt = clamp(c.tiller, -1, 1) * 38 * D; this.rudder += clamp(rt - this.rudder, -2.4 * dt, 2.4 * dt);
       let hydroM = 0;
       const foil = (x, z, S, slope, stall, defl, e) => {
@@ -269,6 +269,10 @@
       N -= 62 * this.u * abs(this.u) * sphi * .55;                  // a heeled hull carves away from its low side
       N -= this.r * (60 + 85 * spd) + 60 * this.r * abs(this.r);
       if (spd < .9) N += c.tiller * 34 * (1 - spd / .9);            // sculling to escape from irons
+      if (help) {                                                   // a well-timed roll: the boat carries its way and keeps turning
+        const near = 1 - smooth(35 * D, 60 * D, abs(this.twa));
+        N += help * near * (c.tiller * 150 - this.r * 60); Fx += help * near * max(0, 1.9 - this.u) * 170;
+      }
 
       /* waves: ride height, trim and a push down their faces */
       const e = 1.65, hb = sea.height(this.x + sh * e, this.z - ch * e), hs = sea.height(this.x - sh * e, this.z + ch * e);
@@ -289,12 +293,13 @@
       const windward = this.awa >= 0 ? 1 : -1;
       if (c.autoHike) yT2 = clamp(this.crewM / wMg - 2.0 * (this.heel + windward * -0 * D) - 1.5 * this.p, -REACH, REACH) * this.crewSkill;
       else yT2 = windward * lerp(-.25, REACH, c.hike);
-      const vMax = 1.7 * dt; this.crewY += clamp(yT2 - this.crewY, -vMax, vMax);
+      const vMax = (1.7 + .9 * help) * dt; this.crewY += clamp(yT2 - this.crewY, -vMax, vMax);
       if (abs(this.crewY) > .14) this.side = sign(this.crewY);
       const relHeel = this.heel - roll * .6;
       let M = sailM + hydroM - (MASS - CREW) * 0 - MASS * G * .33 * tanh(4.6 * relHeel) * max(.12, cphi) + wMg * (this.crewY * cphi + .42 * sphi) + RIG * G * 2.3 * sphi;
       M -= this.p * (95 + 45 * spd);
-      M += this.slam * bs * 240;
+      M += this.slam * bs * 240 * (1 - .7 * help);
+      M -= help * (this.p * 420 + 2200 * this.heel);
 
       if (this.capsized) {
         this.capsized += dt; Fx = -120 * this.u; Fy = -300 * this.v; N = -140 * this.r;

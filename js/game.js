@@ -11,6 +11,8 @@
     { id: 'hike', name: 'Hiking', keys: ['KeyE', 'KeyQ'], hint: 'E out, Q in', tip: 'Body weight to windward. Moving it turns automatic hiking off.' },
     { id: 'board', name: 'Daggerboard', keys: ['KeyB', 'KeyN'], hint: 'B down, N up', tip: 'Down to go upwind, part up when running.' }
   ];
+  const press = new Set(['vang', 'cunningham', 'outhaul']);          // worked only by their rope; the mainsheet keeps its slider too
+  const ROPES = ['sheet', 'vang', 'cunningham', 'outhaul'], lineOf = id => CONTROLS.find(c => c.id === id);
   const COURSE = {
     pin: [-38, 0], boat: [40, 0],
     marks: [{ p: [0, -260], o: [0, -1], n: 'windward mark' }, { p: [-140, -120], o: [-1, 0], n: 'wing mark' }, { p: [0, 48], o: [0, 1], n: 'leeward mark' }]
@@ -107,8 +109,15 @@
     /* ---------- interface ---------- */
     buildUI() {
       const col = window.LINE_COLORS, css = c => '#' + (c ?? 0x5d6b70).toString(16).padStart(6, '0');
-      $('lines').innerHTML = CONTROLS.map(c => `<div class="line" style="--c:${css(col[c.id])}" title="${c.tip}"><label for="c-${c.id}">${c.name}</label><small>${c.hint}</small><div class="rope"><i id="g-${c.id}"></i><input type="range" id="c-${c.id}" min="0" max="100" aria-label="${c.name}. ${c.tip}"></div></div>`).join('');
-      for (const c of CONTROLS) $('c-' + c.id).addEventListener('input', e => this.setCtl(c.id, e.target.value / 100));
+      $('lines').innerHTML = CONTROLS.map(c => press.has(c.id) ? `<button class="line" id="c-${c.id}" style="--c:${css(col[c.id])}" title="${c.tip}" aria-pressed="false"><span class="name">${c.name}</span><small>${c.hint}</small><span class="rope"><i id="g-${c.id}"></i><span class="cord"></span></span></button>`
+        : `<div class="line" style="--c:${css(col[c.id])}" title="${c.tip}">${c.id === 'sheet' ? `<button class="name" id="b-sheet" aria-pressed="false">${c.name}</button>` : `<label for="c-${c.id}">${c.name}</label>`}<small>${c.hint}</small><div class="rope"><i id="g-${c.id}"></i><input type="range" id="c-${c.id}" min="0" max="100" aria-label="${c.name}. ${c.tip}"></div></div>`).join('');
+      for (const c of CONTROLS) if (press.has(c.id)) $('c-' + c.id).onclick = () => this.toggleRope(c.id); else $('c-' + c.id).addEventListener('input', e => this.setCtl(c.id, e.target.value / 100));
+      $('b-sheet').onclick = () => this.toggleRope('sheet'); $('stow').onclick = () => this.stowRope();
+      const cord = $('cord'), haul = e => { const y = e.clientY - cord.getBoundingClientRect().top; this.setCtl(this.line.id, (y - this.line.grab - 74) / (cord.clientHeight - 74 - 40)); };
+      cord.addEventListener('pointerdown', e => { const L = this.line; if (!L) return; e.preventDefault(); cord.setPointerCapture(e.pointerId); L.pin = true; const y = e.clientY - cord.getBoundingClientRect().top - this.gripY(); L.grab = Math.abs(y) < 44 ? y : 0; L.held = true; haul(e); });
+      cord.addEventListener('pointermove', e => { if (this.line && this.line.held) haul(e); });
+      for (const k of ['pointerup', 'pointercancel']) cord.addEventListener(k, () => { if (this.line) this.line.held = false; });
+      cord.addEventListener('wheel', e => { e.preventDefault(); if (this.line) this.setCtl(this.line.id, this.me.ctl[this.line.id] + e.deltaY * .0006); }, { passive: false });
       const flags = { 'a-hike': v => this.me.ctl.autoHike = v, 'a-sheet': v => this.me.ctl.autoSheet = v, 'a-coach': v => this.assist.coach = v, 'a-push': v => this.assist.push = v };
       for (const k in flags) $(k).addEventListener('change', e => { flags[k](e.target.checked); this.save(); });
       $('wind').addEventListener('input', e => this.setWind(+e.target.value));
@@ -122,7 +131,7 @@
         if (e.code === 'Space' && e.target.closest?.('button,input')) return;
         if (code.has(e.code)) { e.preventDefault(); this.keys[e.code] = 1; }
         if (e.repeat) return;
-        if (e.code === 'KeyC') this.nextCam(); if (e.code === 'KeyP') this.setPause(!this.paused); if (e.code === 'Space') this.me.rightUp(); if (e.code === 'Escape') $('card').hidden = true;
+        if (e.code === 'KeyC') this.nextCam(); if (e.code === 'KeyP') this.setPause(!this.paused); if (e.code === 'Space') this.me.rightUp(); if (e.code === 'Escape') { $('card').hidden = true; this.stowRope(); }
       });
       addEventListener('keyup', e => { this.keys[e.code] = 0; }); addEventListener('blur', () => { this.keys = {}; });
       document.addEventListener('visibilitychange', () => { this.last = performance.now(); this.keys = {}; if (document.hidden) this.save(); });
@@ -131,18 +140,66 @@
       pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); mv(e); e.preventDefault(); }); pad.addEventListener('pointermove', e => { if (this.pad !== undefined) mv(e); });
       for (const k of ['pointerup', 'pointercancel']) pad.addEventListener(k, () => { this.pad = undefined; });
       /* look around */
-      const s = $('sea'), pts = new Map(); let pinch = 0;
-      s.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); s.setPointerCapture(e.pointerId); });
+      const s = $('sea'), pts = new Map(); let pinch = 0, tap = null;
+      s.addEventListener('pointerdown', e => { tap = pts.size ? null : [e.clientX, e.clientY]; pts.set(e.pointerId, [e.clientX, e.clientY]); s.setPointerCapture(e.pointerId); });
       s.addEventListener('pointermove', e => {
-        const q = pts.get(e.pointerId); if (!q) return; const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY;
+        const q = pts.get(e.pointerId); if (!q) { if (e.pointerType === 'mouse') s.style.cursor = this.pickLine(e.clientX, e.clientY, 9) ? 'pointer' : ''; return; } if (tap && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) > 6) tap = null; const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY;
         if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.cams.zoom = clamp(this.cams.zoom * pinch / d, .35, 4); pinch = d; return; }
         this.cams.az -= dx * .0055; this.cams.el = clamp(this.cams.el + dy * .004, -.9, 1.1);
       });
-      for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, e => { pts.delete(e.pointerId); pinch = 0; });
+      for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, e => { pts.delete(e.pointerId); pinch = 0; if (tap && k === 'pointerup') { const id = this.pickLine(e.clientX, e.clientY, e.pointerType === 'mouse' ? 9 : 20); id ? this.openRope(id, true) : this.stowRope(); } tap = null; });
       s.addEventListener('dblclick', () => { this.cams.az = this.cams.el = 0; this.cams.zoom = 1; });
       s.addEventListener('wheel', e => { e.preventDefault(); this.cams.zoom = clamp(this.cams.zoom * Math.exp(e.deltaY * .001), .35, 4); }, { passive: false });
     }
-    setCtl(id, v) { const c = this.me.ctl; c[id] = clamp(v, 0, 1); if (id === 'hike' && c.autoHike) { c.autoHike = false; $('a-hike').checked = false; } if (id === 'sheet' && c.autoSheet) { c.autoSheet = false; $('a-sheet').checked = false; } }
+    /* ---------- the rope in your hands: press a control line and pull its tail down to tighten, let it up to loosen ---------- */
+    openRope(id, pin) {
+      const L = this.line; if (L && L.id === id) { L.pin = L.pin || pin; L.idle = 0; return; }
+      if (L && L.held) return;
+      const q = lineOf(id); this.line = { id, pin, idle: 0, grab: 0, held: false, col: '#' + window.LINE_COLORS[id].toString(16).padStart(6, '0') };
+      $('pull').hidden = false; $('pullname').textContent = q.name; $('pullkeys').textContent = id === 'sheet' ? 'Up in, Down out' : q.hint; $('cord').setAttribute('aria-label', `${q.name} rope. Drag down to tighten, up to loosen, or press ${q.hint}.`); this.view.glow(id); this.pressed();
+    }
+    stowRope() { if (!this.line) return; this.line = undefined; $('pull').hidden = true; this.view.glow(); this.pressed(); }
+    toggleRope(id) { this.line && this.line.id === id && this.line.pin ? this.stowRope() : this.openRope(id, true); }
+    pressed() { for (const id of ROPES) $(id === 'sheet' ? 'b-sheet' : 'c-' + id).setAttribute('aria-pressed', !!this.line && this.line.id === id); }
+    gripY() { return 74 + this.me.ctl[this.line.id] * ($('cord').clientHeight - 74 - 40); }
+    /** Which control line on the boat is under the pointer, if any. */
+    pickLine(px, py, reach) {
+      let best = reach, id = null; const v = this._pv || (this._pv = new THREE.Vector3()), to = p => { v.copy(p); this.view.g.localToWorld(v); v.project(this.cam); return v.z < 1 ? [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h] : null; };
+      for (const k of ROPES) {
+        const pts = (this.view.lines[k] || []).map(to);
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1], b = pts[i]; if (!a || !b) continue; const dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(a[0] + dx * t - px, a[1] + dy * t - py);
+          if (d < best) { best = d; id = k; }
+        }
+      }
+      return id;
+    }
+    drawRope(dt) {
+      const L = this.line; if (!L) return; L.idle += dt; if (!L.pin && L.idle > 2.2) return this.stowRope();
+      const q = this.ctx('cord'); if (!q) return; const [g, w, h] = q, v = this.me.ctl[L.id], x = w / 2, y = this.gripY(), pct = Math.round(v * 100);
+      if (L.pct !== pct) { L.pct = pct; $('pullv').textContent = pct + '%'; $('cord').setAttribute('aria-valuenow', pct); }
+      const ideal = L.id === 'sheet' ? this.me.idealSheet() : P.rigGuide(this.me.tws * KN, this.me.twa)[L.id];
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      if (this.assist.coach) {                                      // where the coach would cleat it
+        const ty = 74 + ideal * (h - 74 - 40); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 46, ty); g.lineTo(x - 26, ty); g.moveTo(x + 26, ty); g.lineTo(x + 46, ty); g.stroke();
+      }
+      /* slack rope hangs in a lazy curve, a loaded one is straight */
+      const sway = 9 * (1 - v) * (1 - v), px = s => x + sway * Math.sin((s - 40) / Math.max(30, y - 40) * Math.PI * 2 + (RM ? 0 : Math.sin(this.time * 1.6) * .3)) * (s > 40 && s < y ? 1 : 0);
+      const path = (a, b) => { g.beginPath(); for (let s = a; s <= b; s += 3) s === a ? g.moveTo(px(s), s) : g.lineTo(px(s), s); g.lineTo(px(b), b); };
+      const cord = (a, b) => {
+        path(a, b); g.strokeStyle = 'rgba(6,30,38,.55)'; g.lineWidth = 15; g.stroke(); path(a, b); g.strokeStyle = L.col; g.lineWidth = 12; g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.42)'; g.lineWidth = 2; g.beginPath(); for (let s = b - ((b - y) % 9 + 9) % 9; s > a + 3; s -= 9) { const c = px(s); g.moveTo(c - 4.5, s + 2.5); g.lineTo(c + 4.5, s - 3.5); } g.stroke();
+      };
+      cord(-8, y);
+      /* cam cleat */
+      g.fillStyle = '#c3cacb'; g.beginPath(); g.roundRect(x - 34, 16, 68, 9, 4); g.fill(); g.beginPath(); g.roundRect(x - 34, 47, 68, 9, 4); g.fill();
+      for (const s of [-1, 1]) { g.save(); g.translate(x + s * 20, 36); g.rotate(s * (L.held ? .5 : .12)); g.fillStyle = '#14191b'; g.beginPath(); g.ellipse(0, 0, 12, 15, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5; for (let i = -2; i < 3; i++) { g.beginPath(); g.moveTo(-s * 11, i * 5); g.lineTo(-s * 5, i * 5 + 2); g.stroke(); } g.restore(); }
+      /* handle and tail */
+      g.strokeStyle = L.col; g.lineWidth = 8; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 3, y + 22, x - 5, y + 33); g.stroke();
+      g.fillStyle = 'rgba(6,30,38,.45)'; g.beginPath(); g.roundRect(x - 36, y - 9, 72, 23, 11); g.fill(); g.fillStyle = L.held ? '#fff' : '#f3f1ea'; g.beginPath(); g.roundRect(x - 36, y - 12, 72, 23, 11); g.fill();
+      g.fillStyle = L.col; g.beginPath(); g.roundRect(x - 9, y - 14, 18, 27, 6); g.fill();
+    }
+    setCtl(id, v) { const c = this.me.ctl; c[id] = clamp(v, 0, 1); if (id === 'hike' && c.autoHike) { c.autoHike = false; $('a-hike').checked = false; } if (id === 'sheet' && this.turn) this.turn.sheet = undefined; if (id === 'sheet' && c.autoSheet) { c.autoSheet = false; $('a-sheet').checked = false; } }
     setWind(kn) { this.wind.set(kn); $('wind').value = kn; $('windv').textContent = kn + ' kn'; clearTimeout(this.wt); this.wt = setTimeout(() => { this.sea.build(this.wind); this.world.u.uOvercast.value = smooth(13, 24, kn) * .75; this.world.light.intensity = 3.3 - 1.5 * smooth(13, 24, kn); this.world.bakeEnv(); this.save(); }, 120); }
     setPause(p) { this.paused = p; $('pause').textContent = p ? 'Resume' : 'Pause'; }
     nextCam() { const c = this.cams; c.mode = (c.mode + 1) % 4; c.az = c.el = 0; c.zoom = 1; c.jump = 1; $('cam').textContent = ['Chase view', 'Helm view', 'Sail view', 'Overhead'][c.mode]; }
@@ -167,7 +224,7 @@
     /* ---------- racing ---------- */
     startRace() {
       while (this.rivals.length < 3) { const i = this.rivals.length, [n, a, c, v] = this.pool[i], r = new Rival(i, this.wind); r.view = this['rv' + i] || (this['rv' + i] = new BoatView(this.world, this.models, { number: n, accent: a, accentCss: c, vest: v, panel: a })); r.view.g.visible = r.view.wake.mesh.visible = true; r.view.wake.clear(); this.rivals.push(r); }
-      const m = this.me; m.reset(20, 52, this.wind.from - 60 * D); const c = { ...m.ctl }; m.settle(this.wind.from); m.ctl.sheet = c.autoSheet ? m.ctl.sheet : .5; this.view.wake.clear();
+      const m = this.me; this.turn = undefined; m.reset(20, 52, this.wind.from - 60 * D); const c = { ...m.ctl }; m.settle(this.wind.from); m.ctl.sheet = c.autoSheet ? m.ctl.sheet : .5; this.view.wake.clear();
       this.race = { t: -40, leg: 0, ok: false, done: 0, order: [] }; this.cams.h = m.heading; this.cams.jump = 1; $('race').textContent = 'Leave race'; this.say('Stay below the line until the gun', 6);
     }
     endRace() { this.rivals.forEach(r => { r.view.g.visible = r.view.wake.mesh.visible = false; }); this.rivals = []; this.race = null; $('race').textContent = 'Start race'; }
@@ -205,13 +262,42 @@
       const b = this.me; if (Math.abs(b.r) > .22 || this.course === undefined) { this.course = b.heading; return clamp(-b.r * .9, -.35, .35); }
       return clamp((2.0 * wrap(this.course - b.heading) - 1.0 * b.r) / (.5 + .4 * Math.max(.5, b.u)), -.3, .3);
     }
+    /** Tacks and gybes. Once the turn is committed, letting go of the helm finishes it on the new side, with the sheet eased as needed. */
+    turning(dt, s) {
+      const b = this.me, c = b.ctl, side = Math.sign(b.twa) || 1, A = Math.abs(b.twa) / D; let T = this.turn;
+      if (!T && s && !b.capsized) {
+        const kind = s === side && A < 32 ? 'tack' : s === -side && A > 155 ? 'gybe' : '';
+        if (kind) { T = this.turn = { kind, s, side, sheet: c.sheet, from: this.lastA ?? A, t: 0 }; }
+        else this.lastA = A;                                        // the angle the trim was set for
+      } else if (!T) this.lastA = A;
+      if (!T) { b.assist = 0; return; }
+      T.t += dt; const over = side !== T.side, up = T.kind === 'tack', end = () => { this.turn = undefined; b.assist = 0; };
+      if (b.capsized || s === -T.s || T.t > 14) return end();
+      if (over && !T.over) { T.over = true; if (s) this.say(up ? 'Through the wind. Let go and the boat settles on the new tack' : 'Gybed. Let go and the boat settles on the new side', 2.5); }
+      if (!s && !T.go) {
+        if (!T.over && !(up && A < 14 && b.r * T.s > .1)) return end();
+        T.go = true; const want = up ? Math.max(A, 46) : Math.min(A, 165); T.course = b.windFrom + T.side * (T.over ? want : up ? 46 : 165) * D;
+      }
+      if (s) T.go = false;
+      b.assist = 1;
+      if (T.sheet !== undefined && !c.autoSheet) c.sheet += clamp(Math.min(T.sheet, b.idealSheet()) - c.sheet, -.9 * dt, .4 * dt);
+      if (!T.go) return;
+      const e = wrap(T.course - b.heading); T.ok = Math.abs(e) < 5 * D && Math.abs(b.heel) < 12 * D ? (T.ok || 0) + dt : 0;
+      if (T.ok > 1.2 && (T.sheet === undefined || c.autoSheet || Math.abs(c.sheet - Math.min(T.sheet, b.idealSheet())) < .06)) {
+        this.course = T.course; end(); return;
+      }
+      const hard = lerp(.9, .5, smooth(2.5, 5, b.u));                // at speed a hard counter-steer trips the boat
+      return clamp((2.6 * e - 1.3 * b.r) * 2 / (Math.max(.8, b.u) + .6), -hard, hard);
+    }
     input(dt) {
       const k = this.keys, c = this.me.ctl; let s = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0); if (this.assist.push) s = -s;
-      const t = this.pad !== undefined ? this.pad * (this.assist.push ? -1 : 1) : s ? s * lerp(.95, .72, smooth(1.5, 4, this.me.u)) : this.hold(), rate = t ? 2.6 : 3.4;
+      const helm = this.pad !== undefined ? this.pad * (this.assist.push ? -1 : 1) : s, auto = this.turning(dt, Math.abs(helm) > .3 ? Math.sign(helm) : 0);
+      const t = this.pad !== undefined ? this.pad * (this.assist.push ? -1 : 1) : s ? s * lerp(.95, .72, smooth(1.5, 4, this.me.u)) : auto ?? this.hold(), rate = t ? 2.6 : 3.4;
       if (s || this.pad !== undefined) this.course = undefined;
       c.tiller += clamp(t - c.tiller, -rate * dt, rate * dt);
       for (const q of CONTROLS) {
         const up = k[q.keys[0]] || (q.id === 'sheet' && k.ArrowUp), dn = k[q.keys[1]] || (q.id === 'sheet' && k.ArrowDown);
+        if ((up || dn) && (press.has(q.id) || this.line && this.line.id === q.id)) this.openRope(q.id, false);
         if (up || dn) this.setCtl(q.id, c[q.id] + (up ? 1 : -1) * dt * (q.id === 'sheet' ? (dn ? .75 : .45) : .5));
       }
     }
@@ -270,7 +356,7 @@
       this.renderer.shadowMap.needsUpdate = true;
       const buf = this.renderer.getDrawingBufferSize(this._sz || (this._sz = new THREE.Vector2())); this.world.renderReflection(this.cam, buf.x, buf.y, [this.view.wake.mesh, ...this.rivals.map(r => r.view.wake.mesh)]);
       this.renderer.render(this.scene, this.cam); this.sound.update(m, this.time);
-      if ((this.uiN = (this.uiN || 0) + 1) % 3 === 0) this.hud(dt * 3);
+      this.drawRope(dt); if ((this.uiN = (this.uiN || 0) + 1) % 3 === 0) this.hud(dt * 3);
     }
     camera(dt) {
       const c = this.cams, b = this.me, k = c.jump ? 1 : 1 - Math.exp(-dt * (RM ? 9 : 3.2)); c.jump = 0; c.h += wrap(b.heading - c.h) * k;
