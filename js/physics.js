@@ -123,7 +123,9 @@
     return lerp(f, lerp(.155, .028, sh.outhaul), w);
   }
   const twistAt = (sh, h) => sh.twist * Math.pow(h, 1.25);
-  const sheetLimit = s => (3.5 + 84.5 * Math.pow(1 - min(1, s / .97), 1.12)) * D;
+  /* the traveller is tight, so sheeted right in the boom stops over the leeward corner, not on the centreline */
+  const BOOM_IN = 8.5, BOOM_RUN = 88 - BOOM_IN;
+  const sheetLimit = s => (BOOM_IN + BOOM_RUN * Math.pow(1 - min(1, s / .97), 1.12)) * D;
 
   /** Stall angle: draft blown aft closes the groove, draft a little forward opens it. */
   const stallAt = (f, p) => (14 - 38 * max(0, p - .41) + 9 * max(0, .41 - p) + 9 * f) * D;
@@ -175,9 +177,9 @@
 
     /** Set the boom and sheet as they would already be on this heading. */
     settle(windFrom) {
-      const twa = wrap(windFrom - this.heading), want = clamp(abs(twa) * .62 - 14 * D, 5 * D, 80 * D);
+      const twa = wrap(windFrom - this.heading), want = clamp(abs(twa) * .62 - 14 * D, BOOM_IN * D, 80 * D);
       this.boom = (twa >= 0 ? -1 : 1) * want; this.boomV = 0; this.awa = twa; this.crewY = (twa >= 0 ? 1 : -1) * .3; this.face = this.side = this.windward = sign(this.crewY);
-      this.ctl.sheet = clamp(.97 * (1 - Math.pow((want / D - 3.5) / 84.5, 1 / 1.12)), 0, 1);
+      this.ctl.sheet = clamp(.97 * (1 - Math.pow(max(0, want / D - BOOM_IN) / BOOM_RUN, 1 / 1.12)), 0, 1);
       return this;
     }
 
@@ -188,8 +190,8 @@
       const want = clamp(abs(this.awa) - twistAt(this.shape, .4) - aS + over, 0, 80 * D) / D;
       // pinned head to wind with the helm up: ease, or the boat will never bear away
       const pinned = abs(this.u) < 1.1 && this.ctl.tiller * -sign(this.awa) > .5 && abs(this.awa) > 18 * D;
-      const q = clamp(((pinned ? 60 : want) - 3.5) / 84.5, 0, 1);
-      return clamp(.97 * (1 - Math.pow(q, 1 / 1.12)) + (want < 6 ? .03 : 0), 0, 1);
+      const q = clamp(((pinned ? 60 : want) - BOOM_IN) / BOOM_RUN, 0, 1);
+      return clamp(.97 * (1 - Math.pow(q, 1 / 1.12)) + (want < BOOM_IN + 1 ? .03 : 0), 0, 1);
     }
 
     step(dt, wind, sea) {

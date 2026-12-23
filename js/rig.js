@@ -214,10 +214,10 @@
       const p = V();
       for (const { g, p0 } of this.mastParts) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) { this.mastAt(p0[i + 1], b, p); a[i] = p0[i] + p.x - 1.12; a[i + 2] = p0[i + 2] + p.z; } g.attributes.position.needsUpdate = true; }
       /* sheet hard in: the boom is hauled down and bends until its block meets the traveller block */
-      this.down += (sh.down * (1 - smooth(8 * D, 16 * D, Math.abs(b.boom))) - this.down) * (1 - Math.exp(-dt * 10));
-      const dn = this.down, bow = this.bow = .23 * dn;
+      this.down += (sh.down * (1 - smooth(11 * D, 20 * D, Math.abs(b.boom))) - this.down) * (1 - Math.exp(-dt * 10));
+      const dn = this.down, bow = this.bow = .27 * dn;
       for (const { g, p0 } of this.boomParts) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) a[i + 1] = p0[i + 1] - bow * (p0[i] / 2.6) ** 2; g.attributes.position.needsUpdate = true; }
-      const bs = b.boom >= 0 ? 1 : -1, rise = -.037 * dn + (1 - dn) * (1 - Math.min(1, sh.leech)) * (.05 + .07 * Math.min(1.2, b.load)) + .015 * (1 - dn), sb = Math.sin(b.boom), cb = Math.cos(b.boom);
+      const bs = b.boom >= 0 ? 1 : -1, rise = -.044 * dn + (1 - dn) * (1 - Math.min(1, sh.leech)) * (.05 + .07 * Math.min(1.2, b.load)) + .015 * (1 - dn), sb = Math.sin(b.boom), cb = Math.cos(b.boom);
       this.boom.rotation.set(0, b.boom, -rise);
       const onBoom = (d, y = 0) => V(1.10 - cb * d * Math.cos(rise) - .03, .97 + d * Math.sin(rise) - bow * (d / 2.6) ** 2 + y, sb * d * Math.cos(rise));
       this.rudder.rotation.y = b.rudder; this.board.position.y = .30 + .62 * (1 - b.ctl.board);
@@ -226,14 +226,16 @@
       this.ext.position.copy(te); this.ext.quaternion.setFromUnitVectors(V(1, 0, 0), this.sailor.handA.clone().sub(te).normalize());
       this.shapeSail(b, dt, t, bs, rise);
       /* running rigging, in the colours used on the trim panel */
-      const aft = onBoom(2.60, -.066), root = V(-1.93, .29, 0), pull = aft.clone().sub(root), far = pull.length(); pull.divideScalar(far);
-      /* the traveller line has a fixed length, so its apex rides on an ellipse and points at the boom block */
-      const apex = root.clone().addScaledVector(pull, Math.min(far - .101, 1 / Math.hypot(pull.z / .60, Math.hypot(pull.x, pull.y) / .447))); apex.z = clamp(apex.z, -.30, .30); apex.y = Math.max(apex.y, .50);
+      const aft = onBoom(2.60, -.066);
+      /* tight traveller: the block slides along the line to the corner under the boom, and is only lifted a little by the sheet */
+      const FX = -1.55, FZ = .48, A = .505, tz = clamp(aft.z, -.40, .40), lift = Math.sqrt(A * A - FZ * FZ) * Math.sqrt(1 - (tz / A) ** 2), up = Math.atan2(aft.y - .29, aft.x - FX);
+      const apex = V(FX + clamp(Math.cos(up) * lift, -.05, .05), Math.max(.42, .29 + Math.sin(up) * lift), tz);
       const lead = aft.clone().sub(apex).normalize(); this.trav.position.copy(apex); this.trav.quaternion.setFromUnitVectors(V(0, 1, 0), lead);
       const top = apex.clone().addScaledVector(lead, .046), mid = onBoom(1.16, -.09);
       const slack = b.flap * .10 + .01;
-      this.rope.trav.set([V(-1.93, .29, -.40), apex, V(-1.93, .29, .40)]);
-      this.rope.sheet.set([...sag(top, aft, slack * .5 * Math.min(1, far - .5), 4), ...sag(onBoom(2.55, -.07), onBoom(1.21, -.07), .02, 4), mid, ...sag(mid, rat, slack, 5), ...sag(rat, this.sailor.handF, .05, 4), this.sailor.handF.clone().add(V(-.03, -.12, 0)), V(-.35, .16, -.06), V(-.62, .10, .05)]);
+      const over = V(FX, .408, -Math.sin(b.rudder) * .595), c0 = over.z < tz ? -FZ : FZ, q = clamp((over.z - c0) / (tz - c0 || 1), 0, 1); over.y = Math.max(over.y, lerp(.29, apex.y, q)); over.x = lerp(FX, apex.x, q);   // and it rides over the tiller
+      this.rope.trav.set([V(FX, .29, -FZ), ...[apex, over].sort((m, n) => m.z - n.z), V(FX, .29, FZ)]);
+      this.rope.sheet.set([...sag(top, aft, slack * .5 * Math.min(1, top.distanceTo(aft)), 4), ...sag(onBoom(2.55, -.07), onBoom(1.21, -.07), .02, 4), mid, ...sag(mid, rat, slack, 5), ...sag(rat, this.sailor.handF, .05, 4), this.sailor.handF.clone().add(V(-.03, -.12, 0)), V(-.35, .16, -.06), V(-.62, .10, .05)]);
       const vk = onBoom(.60, -.045), vb = V(1.07, .44, 0), mv = vk.clone().lerp(vb, .45);
       this.rope.vang1.set([vk, mv]); this.rope.vang2.set([mv.clone().add(V(0, 0, .018)), vb.clone().add(V(0, 0, .018))]); this.rope.vang3.set([mv.clone().add(V(0, 0, -.018)), vb.clone().add(V(0, 0, -.018))]);
       const drop = .10 * b.ctl.cunningham, cg = this.at(1, 1); this.rope.cun.set([V(cg.x, 1.13 - drop, cg.z), V(1.05, 1.02, .035), V(1.03, .46, .05), V(.86, .335, .065)]);

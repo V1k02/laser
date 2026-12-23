@@ -359,8 +359,8 @@ def build_boat():
     parts.append(cyl("RatchetPost", (-.02, 0, .27), (-.02, 0, .37), .016, .012, "steel", 14))
     parts += block("Ratchet", (-.02, 0, .40), .036, .026)
     # traveller: fairleads, cleat, and the rope triangle over the tiller
-    for y in (-.40, .40):
-        parts.append(tube("Fairlead", [(-1.93, y - .022, .262), (-1.93, y - .016, .300), (-1.93, y + .016, .300), (-1.93, y + .022, .262)], .006, "steel", 6))
+    for y in (-.48, .48):
+        parts.append(tube("Fairlead", [(-1.55, y - .022, .262), (-1.55, y - .016, .300), (-1.55, y + .016, .300), (-1.55, y + .022, .262)], .006, "steel", 6))
     parts.append(box("Clam", (-1.62, 0, deck_z(.114, 0) + .012), (.06, .03, .022), "black", .006))
     # grab handles and bow eye, gudgeons
     for y in (-.56, .56):
