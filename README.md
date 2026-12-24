@@ -22,7 +22,9 @@ The buttons under the speed bring up each line: drag its handle down for more, u
 
 Race opens a list of regattas modelled on real events, grouped by water: Slnečné jazerá in Senec, Sĺňava in Piešťany, and abroad. Each has its own wind, water, shore and course. The names and clubs are real; the wind strengths are estimates, and the courses are standard shapes at a much shorter length, not the ones the clubs set. Picking one shows the course map before the start. While racing, a map, an arrow with the next mark and its distance, arrows on the water and a beacon show where to go; the arrows can be turned off in Settings, under Screen.
 
-Profile is a page in the manner of a sailing association website from about 2003: a sailor's card with a photo of your boat, every finished race, a ranking against the rivals, best times and training stars. The boat class is chosen there: all three share the hull, and only the sail (4.70, 5.76 or 7.06 m²) and the lower mast change. The ILCA 6 is the default. Its sail has blue corners and the ILCA 4 orange ones, as on the real sails; the ILCA 7 is all white. Rivals sail the same class as you, and best times are kept per class. Country letters and sail number entered there appear on the sail. All of it is stored in the browser only.
+Profile is a page in the manner of a sailing association website from about 2003: a sailor's card with a photo of your boat, every finished race, a ranking against the rivals, best times and training stars. The boat class is chosen there: all three share the hull, and only the sail (4.70, 5.76 or 7.06 m²) and the lower mast change. The ILCA 6 is the default. Its sail has blue corners and the ILCA 4 orange ones, as on the real sails; the ILCA 7 is all white. Rivals sail the same class as you, and best times are kept per class. Country letters and sail number entered there appear on the sail. It is stored in the browser, and in the player's account if they have one.
+
+With an account (email and password, on Firebase) progress follows the player to other devices, and Profile shows the other players and a ranking of clubs. A player's best place at each regatta gives 10, 7, 5 or 3 points; a club has the points of its best five sailors, among the 300 best players. Races are sailed and scored in the player's own browser, so the server can only refuse impossible results, not prove that a race was really sailed.
 
 Settings can hand the sheet, vang, cunningham, outhaul and hiking to the boat; moving one yourself takes it back. It has four sections: Sailing (automatic trim, coach tips, steering), Graphics (quality, sharpness, shadows, reflections), Controls (size, style, side and solidity) and Screen (what is shown). Reset applies to the open section only.
 
@@ -43,7 +45,17 @@ Eighteen levels, from finding the wind to roll tacks. Each one explains a skill,
 - `js/races.js`: the regattas, their courses, mark rounding, the route shown to the player, and the course map.
 - `js/school.js`: the training levels, their demonstrations and scoring.
 - `js/club.js`: the profile pages.
+- `js/online.js`: accounts, saving to the account, players and clubs. `js/firebase-config.js` names the Firebase project; `firestore.rules` decides who may read and write what.
 - `blender/build_models.py`: builds every model and exports `models.glb`.
+
+## Connect Firebase
+
+Until this is done the game works as before, and the online pages say that they are not connected.
+
+1. At https://console.firebase.google.com create a project. Google Analytics is not needed, and the free Spark plan is enough.
+2. Authentication, Get started, Email/Password: enable it.
+3. Firestore Database, Create database: pick a European location and production mode. In its Rules tab, replace everything with the contents of `firestore.rules` and publish.
+4. Project settings, Your apps, the web icon `</>`: register an app without hosting and copy the `firebaseConfig` object into `js/firebase-config.js` in place of `null`. These values are meant to be public.
 
 ## Run and test
 
@@ -58,6 +70,8 @@ node tests/helm.js               # tacks and gybes as a player does them
 node tests/school.js              # sails every training level
 node tests/race.js garda         # one regatta: three rivals, and a boat that only follows the arrows (no name runs all)
 RIG=7 node tests/helm.js         # the same with another sail: 4, 6 (default) or 7; works for every test above
+node tests/register.js           # accounts: merging two devices, points, clubs
+npx firebase-tools emulators:exec --project demo-catspaw "node tests/register.js"   # the same, and attacks on firestore.rules (needs Java)
 node tests/make_targets.js > js/targets.js   # after changing the physics: target speeds for each sail
 ```
 
