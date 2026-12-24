@@ -101,7 +101,7 @@
   { let g = ''; for (const p of PARTS) p.group ? g = p.group : p.in = g; }
 
   let G, S, on = false, pick = null, over = null, want = {}, ctl = {}, seen = null, wander = true;
-  const cam = { az: -128, el: 12, size: 1, to: null, T: null, off: [0, 0], free: [1, 1], zoom: 1 };
+  const cam = { az: -128, el: 12, size: 1, to: null, T: null, off: [0, 0], free: [1, 1], zoom: 1, pan: [0, 0, 0], home: true };
 
   /* ---------- the room and the boat in it ---------- */
   function build(game) {
@@ -165,6 +165,12 @@
 
   /* ---------- camera: turns around the chosen part, clear of the panel ---------- */
   const HOME = { size: [7.6, 5.4], at: () => V(-.35, 2.62, 0) };
+  const REACH = [[-2.5, 2.3], [-.7, 5.6], [-1.6, 1.6]]; // how far the view can be moved from the middle of the boat, in metres
+  /** Moves the view by pixels, so the boat follows the fingers, and zooms around the point (x, y) between them. */
+  function slide(dx, dy, x, y, s = 1) {
+    if (!cam.T) return; const z = clamp(cam.zoom * s, .3, 1.8), m = S.eye.matrixWorld.elements, px = 2 * Math.tan(15 * D) * cam.d / G.h, by = px * (cam.zoom - z), u = (x - G.w / 2 + cam.off[0]) * by - dx * px * z, v = (y - G.h / 2 + cam.off[1]) * by - dy * px * z;
+    cam.zoom = z; cam.home = wander = false; for (const i of [0, 1, 2]) { const c = cam.T.getComponent(i); cam.pan[i] = clamp(c + cam.pan[i] + m[i] * u - m[4 + i] * v, ...REACH[i]) - c; }
+  }
   function look(dt) {
     const e = S.eye, w = G.w, h = G.h, box = $('ppanel').getBoundingClientRect(), side = box.width < w * .7, k = RM || cam.jump ? 1 : 1 - Math.exp(-dt * 5), top = side ? 0 : $('phead').offsetHeight * .7; cam.jump = false;
     const free = side ? [box.left / w, 1] : [1, (box.top - top) / h], off = side ? [(w - box.left) / 2, 0] : [0, (h - box.top - top) / 2];
@@ -173,7 +179,8 @@
     if (pick && pick.big && pick.id === 'sail') cam.T.lerp(HOME.at(), k);
     const d = Math.max(z[0] / (t * cam.free[1]), z[1] / (t * (w / h) * cam.free[0])); cam.d = cam.d === undefined ? d : cam.d + (d - cam.d) * k;
     if (cam.to) { cam.az += (cam.to[0] - cam.az) * k; cam.el += (cam.to[1] - cam.el) * k; } else if (wander && !RM && !pick) cam.az += dt * 5;
-    const a = cam.az * D, l = cam.el * D, r = cam.d * cam.zoom; e.position.set(cam.T.x + Math.cos(a) * Math.cos(l) * r, Math.max(-.85, cam.T.y + Math.sin(l) * r), cam.T.z + Math.sin(a) * Math.cos(l) * r); e.lookAt(cam.T);
+    if (cam.home) for (const i of [0, 1, 2]) cam.pan[i] -= cam.pan[i] * k;
+    const a = cam.az * D, l = cam.el * D, r = cam.d * cam.zoom, C = cam.T.clone().add(V(...cam.pan)); e.position.set(C.x + Math.cos(a) * Math.cos(l) * r, Math.max(-.85, C.y + Math.sin(l) * r), C.z + Math.sin(a) * Math.cos(l) * r); e.lookAt(C);
     e.aspect = w / h; e.setViewOffset(w, h, cam.off[0], cam.off[1], w, h); e.updateMatrixWorld();
   }
   /** Dots mark what can be tapped: only parts in sight, and never two on top of each other. */
@@ -190,7 +197,7 @@
   /* ---------- the panel ---------- */
   function light() { for (const p of LIST) { const v = p === pick || p === over; if (p.lit !== v) { p.lit = v; p.shells.forEach(o => o.visible = v); } } }
   function choose(p, still) {
-    if (p === pick && p) return; pick = p; over = null; want = {}; wander = false; cam.zoom = 1; light(); const B = $('pbody');
+    if (p === pick && p) return; pick = p; over = null; want = {}; wander = false; cam.zoom = 1; cam.home = true; light(); const B = $('pbody');
     if (!p) { cam.to = still ? null : [near(-128), 12]; list(); return; }
     seen.add(p.id); if (!still) cam.to = [near(p.view[1]), p.view[2]]; else cam.to = null;
     const c = p.ctl && Math.round(REST[p.ctl] * 100), hue = p.ctl && window.LINE_COLORS[p.ctl]; $('ppanel').className = 'pan one';
@@ -200,23 +207,25 @@
   }
   function list() {
     $('ppanel').className = 'pan all'; $('pfoot').hidden = $('pwork').hidden = true;
-    $('pbody').innerHTML = `<h3 tabindex="-1">${TOUCH ? tr`Tap any part of the boat` : tr`Click any part of the boat`}</h3><p>${TOUCH ? tr`Drag to turn it and pinch to zoom.` : tr`Drag to turn it and scroll to zoom.`} ${tr`You can also pick a part here.`}</p>${GROUPS.map(g => `<h4>${g}</h4><div class="chips">${LIST.filter(p => p.in === g).map(p => `<button data-part="${p.id}"${seen.has(p.id) ? ' class="seen"' : ''}>${p.name}</button>`).join('')}</div>`).join('')}`; $('pbody').scrollTop = 0;
+    $('pbody').innerHTML = `<h3 tabindex="-1">${TOUCH ? tr`Tap any part of the boat` : tr`Click any part of the boat`}</h3><p>${TOUCH ? tr`Drag to turn it. Use two fingers to move it and pinch to zoom.` : tr`Drag to turn it, drag with the right button to move it and scroll to zoom.`} ${tr`You can also pick a part here.`}</p>${GROUPS.map(g => `<h4>${g}</h4><div class="chips">${LIST.filter(p => p.in === g).map(p => `<button data-part="${p.id}"${seen.has(p.id) ? ' class="seen"' : ''}>${p.name}</button>`).join('')}</div>`).join('')}`; $('pbody').scrollTop = 0;
   }
   /** The bearing nearest to where the camera is, so it never swings the long way round. */
   const near = az => az + Math.round((cam.az - az) / 360) * 360;
   const step = n => choose(LIST[(LIST.indexOf(pick) + n + LIST.length) % LIST.length]);
 
   function hands() {
-    const v = $('pview'), F = new Map(); let moved = 0, wide = 0;
-    v.onpointerdown = e => { v.setPointerCapture(e.pointerId); F.set(e.pointerId, [e.clientX, e.clientY]); if (F.size === 1) moved = 0; else { moved = 99; wide = 0; } };
+    const v = $('pview'), F = new Map(); let moved = 0, wide = 0, shift = false; const gap = () => { const [a, b] = [...F.values()]; return Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])); };
+    v.onpointerdown = e => { v.setPointerCapture(e.pointerId); F.set(e.pointerId, [e.clientX, e.clientY]); shift = e.pointerType === 'mouse' && (e.button > 0 || e.shiftKey); if (F.size === 1) moved = 0; else { moved = 99; wide = F.size === 2 ? gap() : 0; } };
     v.onpointermove = e => {
       const f = F.get(e.pointerId); if (!f) { if (e.pointerType === 'mouse') S.mouse = [e.clientX, e.clientY]; return; }
       const dx = e.clientX - f[0], dy = e.clientY - f[1]; moved += Math.abs(dx) + Math.abs(dy); F.set(e.pointerId, [e.clientX, e.clientY]);
-      if (F.size === 2) { const [a, b] = [...F.values()], n = Math.hypot(a[0] - b[0], a[1] - b[1]); if (wide) cam.zoom = clamp(cam.zoom * wide / n, .3, 1.8); wide = n; }
+      if (F.size === 2) { const [a, b] = [...F.values()], n = gap(); if (wide) slide(dx / 2, dy / 2, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, wide / n); wide = n; }
+      else if (shift) slide(dx, dy, 0, 0);
       else if (moved > 6) { cam.to = null; wander = false; cam.az += dx * .35; cam.el = clamp(cam.el + dy * .3, -14, 82); }
     };
-    v.onpointerup = e => { if (F.has(e.pointerId) && F.size === 1 && moved <= (e.pointerType === 'mouse' ? 6 : 12)) { const p = find(e.clientX, e.clientY, e.pointerType !== 'mouse'); if (p) choose(p); else if (pick) choose(null); } F.delete(e.pointerId); wide = 0; };
+    v.onpointerup = e => { if (F.has(e.pointerId) && F.size === 1 && !shift && moved <= (e.pointerType === 'mouse' ? 6 : 12)) { const p = find(e.clientX, e.clientY, e.pointerType !== 'mouse'); if (p) choose(p); else if (pick) choose(null); } F.delete(e.pointerId); wide = 0; };
     v.onpointercancel = e => { F.delete(e.pointerId); wide = 0; }; v.onpointerleave = () => { S.mouse = null; if (over) { over = null; light(); } };
+    v.oncontextmenu = e => e.preventDefault();
     v.addEventListener('wheel', e => { e.preventDefault(); wander = false; cam.zoom = clamp(cam.zoom * Math.exp(e.deltaY * .0012), .3, 1.8); }, { passive: false });
     $('pbody').onclick = e => { const b = e.target.closest('[data-part]'); if (b) { choose(LIST.find(p => p.id === b.dataset.part)); $('pbody').querySelector('h3').focus({ preventScroll: true }); } };
     $('pprev').onclick = () => step(-1); $('pnext').onclick = () => step(1); $('pall').onclick = () => choose(null); $('pback').onclick = () => window.Parts.close();
@@ -228,7 +237,7 @@
     open(game) {
       G = game; if (!S) { build(game); hands(); seen = new Set(); }
       const v = S.view, o = game.view.opt; v.b = new P.Boat({ rig: game.me.rig.id, heading: Math.PI / 2 }); Object.assign(v.b, { u: 0, aws: 5, load: .45, boom: .2, st: v.b.st.map(q => ({ ...q, fill: 1, sep: 0, dir: 1 })) }); v.setNumber(o.number, o.nat);
-      ctl = { ...REST }; pick = over = null; wander = true; Object.assign(cam, { az: -128, el: 12, to: null, zoom: 1, T: null, d: undefined, jump: true }); S.light.castShadow = game.world.light.castShadow; S.scene.environment = game.world.env;
+      ctl = { ...REST }; pick = over = null; wander = true; Object.assign(cam, { az: -128, el: 12, to: null, zoom: 1, pan: [0, 0, 0], home: true, T: null, d: undefined, jump: true }); S.light.castShadow = game.world.light.castShadow; S.scene.environment = game.world.env;
       $('levels').hidden = true; $('parts').hidden = false; on = true; list(); light(); game.sound.update({ aws: 0, u: 0, flap: 0 }, 0); $('pbody').querySelector('h3').focus({ preventScroll: true });
     },
     close() { on = false; $('parts').hidden = true; G.openSchool(); },

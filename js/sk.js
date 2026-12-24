@@ -675,8 +675,8 @@
     'Try it: {}, {} to {}': 'Vyskúšaj: {}, {} až {}',
     'Tap any part of the boat': 'Ťukni na ktorúkoľvek časť lode',
     'Click any part of the boat': 'Klikni na ktorúkoľvek časť lode',
-    'Drag to turn it and pinch to zoom.': 'Ťahaním ju otočíš, dvoma prstami priblížiš.',
-    'Drag to turn it and scroll to zoom.': 'Ťahaním ju otočíš, kolieskom priblížiš.',
+    'Drag to turn it. Use two fingers to move it and pinch to zoom.': 'Jedným prstom ju otočíš, dvoma prstami posunieš a priblížiš.',
+    'Drag to turn it, drag with the right button to move it and scroll to zoom.': 'Ťahaním ju otočíš, ťahaním s pravým tlačidlom posunieš a kolieskom priblížiš.',
     'You can also pick a part here.': 'Časť si vyberieš aj tu.',
     /* profile */
     'Sailor\'s card': 'Karta jachtára',
