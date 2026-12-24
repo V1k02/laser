@@ -6,7 +6,7 @@ const ids = !process.argv[2] || process.argv[2] === 'all' ? RACES.map(r => r.id)
 for (const id of ids) {
   const V = RACES.find(r => r.id === id), C = window.COURSE = COURSES[id], kn = +process.argv[3] || V.kn || 12, wind = new P.Wind(kn, 0); wind.gust = V.gust; wind.chop = V.chop; wind.t = +process.argv[4] || 20; const sea = new P.Sea(wind);
   const rivals = [0, 1, 2].map(i => new Rival(i, wind)), me = new P.Boat({ x: 20, z: 52, heading: -60 * P.D }); me.settle(0); const said = [];
-  const g = Object.assign(Object.create(Game.prototype), { me, rivals, wind, sea, bests: {}, save() {}, race: { C, t: -40, leg: 0, ok: false, done: 0, order: [] }, say(t) { said.push(t); }, floats: C.floats.map(f => ({ x: f.p[0], z: f.p[1] })), launch: { x: 40, z: 0 } });
+  const g = Object.assign(Object.create(Game.prototype), { me, rivals, wind, sea, bests: {}, log: [], save() {}, race: { C, t: -40, leg: 0, ok: false, done: 0, order: [] }, say(t) { said.push(t); }, floats: C.floats.map(f => ({ x: f.p[0], z: f.p[1] })), launch: { x: 40, z: 0 } });
   const log = [[], [], [], []], caps = [0, 0, 0, 0], legs = [0, 0, 0, 0], h = 1 / 120, all = [[me, g.race, 'You'], ...rivals.map(r => [r.b, r, r.name])];
   for (let i = 0; i < 120 * 1300 && !all.every(a => a[1].done); i++) {
     wind.step(h); sea.step(h);

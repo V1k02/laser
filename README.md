@@ -20,7 +20,9 @@ A single-handed dinghy sailing simulator in the browser, built with Three.js and
 
 The buttons under the speed bring up each line: drag its handle down for more, up for less. You can also press the ropes and the daggerboard on the boat itself.
 
-Race opens a list of regattas modelled on real events, among them Pohár Slovana in Senec and the EurILCA Europa Cup at Attersee and Garda. Each has its own wind, water, shore and course, using the real course order at a much shorter length. Picking one shows the course map before the start. While racing, a map, an arrow with the next mark and its distance, arrows on the water and a beacon show where to go; the arrows can be turned off in Settings, under Screen.
+Race opens a list of regattas modelled on real events, grouped by water: Slnečné jazerá in Senec, Sĺňava in Piešťany, and abroad. Each has its own wind, water, shore and course. The names and clubs are real; the wind strengths are estimates, and the courses are standard shapes at a much shorter length, not the ones the clubs set. Picking one shows the course map before the start. While racing, a map, an arrow with the next mark and its distance, arrows on the water and a beacon show where to go; the arrows can be turned off in Settings, under Screen.
+
+Profile is a page in the manner of a sailing association website from about 2003: a sailor's card with a photo of your boat, every finished race, a ranking against the rivals, best times and training stars. Country letters and sail number entered there appear on the sail. All of it is stored in the browser only.
 
 Settings can hand the sheet, vang, cunningham, outhaul and hiking to the boat; moving one yourself takes it back. It has four sections: Sailing (automatic trim, coach tips, steering), Graphics (quality, sharpness, shadows, reflections), Controls (size, style, side and solidity) and Screen (what is shown). Reset applies to the open section only.
 
@@ -40,6 +42,7 @@ Eighteen levels, from finding the wind to roll tacks. Each one explains a skill,
 - `js/game.js`: input, instruments, trim coach, race flow and rivals.
 - `js/races.js`: the regattas, their courses, mark rounding, the route shown to the player, and the course map.
 - `js/school.js`: the training levels, their demonstrations and scoring.
+- `js/club.js`: the profile pages.
 - `blender/build_models.py`: builds every model and exports `models.glb`.
 
 ## Run and test

@@ -7,7 +7,7 @@
   const LINES = { sheet: 0x2f5d73, vang: 0xb8301c, cunningham: 0x2f8a4e, outhaul: 0x1f62b0 };
 
   /* ---------- sailcloth ---------- */
-  function sailTexture(number, accent, mirror) {
+  function sailTexture(number, accent, mirror, nat) {
     const W = 1024, H = 2048, c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
     if (mirror) { g.translate(W, 0); g.scale(-1, 1); }              // drawn as seen from this side, so numbers always read
@@ -35,7 +35,7 @@
     g.beginPath(); g.ellipse(cx + 48, cy - 70, 30, 24, 0, 0, 7); g.fill();
     for (let k = 0; k < 3; k++) { g.lineWidth = 19 - k * 3; g.beginPath(); for (let t = 0; t <= 1; t += .04) { const x = cx + (t - .5) * (250 - k * 62), y = cy + k * 38 + Math.sin(t * 9.4 + k) * 11; t ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
     g.fillStyle = '#12303b'; g.font = '700 190px "Barlow Semi Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.save(); g.translate(X(.47), Y(mirror ? .575 : .635)); g.scale(1.02, .72); g.fillText(number, 0, 0); g.restore();
+    g.save(); g.translate(X(.47), Y(mirror ? .575 : .635)); g.scale(1.02, .72); g.fillText(number, 0, 0); if (nat) { g.font = g.font.replace('190', '150'); g.fillText(nat, 0, -176); } g.restore();
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     return t;
   }
@@ -160,7 +160,10 @@
 
   /* ---------- one complete boat ---------- */
   class BoatView {
+    /** New letters and number on the sail. */
+    setNumber(number, nat) { const o = this.opt; if (o.number === number && o.nat === nat) return; o.number = number; o.nat = nat; for (const [m, mirror] of this.cloth) { m.map.dispose(); m.map = sailTexture(number, o.sailMark || o.accentCss, mirror, nat); } }
     constructor(world, models, opt) {
+      this.opt = opt;
       this.world = world; this.g = new THREE.Group(); this.g.rotation.order = 'YZX'; world.scene.add(this.g);
       const hull = models.Boat.clone(true), man = models.cloneSkinned(models.Sailor); this.g.add(hull, man);
       const recolor = new Map(), tint = { Stripe: opt.accent, Lifejacket: opt.vest || opt.accent, WetsuitPanel: opt.panel || 0x1d5a6b };
@@ -177,7 +180,7 @@
       this.geo = sailGeometry(); this.sail = new THREE.Group(); this.g.add(this.sail);
       this.uni = { uSunV: { value: V() }, uWrinkle: { value: 0 } };
       for (const mirror of [false, true]) {
-        const m = new THREE.MeshStandardMaterial({ map: sailTexture(opt.number, opt.sailMark || opt.accentCss, mirror), roughness: .62, transparent: true, side: mirror ? THREE.BackSide : THREE.FrontSide, shadowSide: THREE.DoubleSide });
+        const m = new THREE.MeshStandardMaterial({ map: sailTexture(opt.number, opt.sailMark || opt.accentCss, mirror, opt.nat), roughness: .62, transparent: true, side: mirror ? THREE.BackSide : THREE.FrontSide, shadowSide: THREE.DoubleSide });
         m.onBeforeCompile = sh => {
           Object.assign(sh.uniforms, this.uni);
           sh.fragmentShader = 'uniform vec3 uSunV; uniform float uWrinkle;\n' + sh.fragmentShader
@@ -187,7 +190,7 @@
             .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
               totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, .93, .80) * max(0.0, -dot(normalize(normal), uSunV)) * .62;`);
         };
-        const mesh = new THREE.Mesh(this.geo, m); mesh.castShadow = !mirror; mesh.receiveShadow = true; mesh.frustumCulled = false; this.sail.add(mesh);
+        (this.cloth || (this.cloth = [])).push([m, mirror]); const mesh = new THREE.Mesh(this.geo, m); mesh.castShadow = !mirror; mesh.receiveShadow = true; mesh.frustumCulled = false; this.sail.add(mesh);
       }
       this.sleeve = new Rope(this.g, .040, 0xe6e4db, 24); this.sleeve.mesh.material.roughness = .6;
       const R = (k, n, r = .0062) => new Rope(this.g, r, LINES[k], n);
