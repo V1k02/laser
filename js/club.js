@@ -43,7 +43,7 @@
       <div id="smain"><h2>${PAGES.find(q => q[0] === p)[1]}</h2>${VIEW[p]()}</div></div><div id="sfoot"><p>Best viewed at 800 × 600 with a fair wind</p><p>Last updated ${day(d)}</p></div></div>`;
     $('site').scrollTop = 0;
   }
-  const LOOK = 2;                                                   // raise when the boat looks different, so saved photos are taken again
+  const LOOK = 3;                                                   // raise when the boat looks different, so saved photos are taken again
   function snap() { game.profile.photo = game.photo(); game.profile.look = LOOK; game.save(); }
   function save() {
     const v = k => $('f-' + k).value.trim(), p = game.profile; for (const [k, , m] of FIELDS) p[k] = v(k).slice(0, m); p.nat = p.nat.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3); p.num = p.num.replace(/\D/g, '').slice(0, 6);

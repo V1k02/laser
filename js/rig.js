@@ -7,7 +7,7 @@
   const LINES = { sheet: 0x2f5d73, vang: 0xb8301c, cunningham: 0x2f8a4e, outhaul: 0x1f62b0 };
 
   /* ---------- sailcloth ---------- */
-  const TRIM = { 6: '#1c5fc4', 4: '#f5780f' };                       // edges and head of the sail by class; the ILCA 7 stays white
+  const TRIM = { 6: '#1c5fc4', 4: '#f5780f' };                       // corners of the sail by class, as on the real ones; the ILCA 7 is all white
   function sailTexture(number, accent, mirror, nat, trim) {
     const W = 1024, H = 2048, c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
@@ -22,8 +22,12 @@
       g.strokeStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(0, y + 5); g.lineTo(W, y + 5 - 26 * (mirror ? -1 : 1)); g.stroke();
     }
     const tri = (pts, f) => { g.fillStyle = f; g.beginPath(); pts.forEach(([u, h], i) => i ? g.lineTo(X(u), Y(h)) : g.moveTo(X(u), Y(h))); g.fill(); };
-    tri([[0, 0], [.17, 0], [0, .075]], 'rgba(170,176,178,.6)'); tri([[1, 0], [.82, 0], [1, .085]], 'rgba(170,176,178,.6)'); tri([[0, .9], [1, .93], [1, 1], [0, 1]], trim || 'rgba(170,176,178,.5)');
-    if (trim) { tri([[0, 0], [.045, 0], [.045, 1], [0, 1]], trim); tri([[.975, 0], [1, 0], [1, 1], [.95, 1]], trim); }   // along the mast, and a tape down the back edge
+    if (!trim) { tri([[0, 0], [.17, 0], [0, .075]], 'rgba(170,176,178,.6)'); tri([[1, 0], [.82, 0], [1, .085]], 'rgba(170,176,178,.6)'); tri([[0, .9], [1, .93], [1, 1], [0, 1]], 'rgba(170,176,178,.5)'); }
+    else for (const [u, h, p, q] of [[0, 0, [.21, 0], [0, .115]], [1, 0, [.77, 0], [1, .135]], [.5, 1, [0, .895], [1, .915]]]) {   // coloured corners: tack, clew and head, with seams fanning out of each
+      tri(h ? [p, q, [1, 1], [0, 1]] : [[u, h], p, q], trim); g.strokeStyle = 'rgba(255,255,255,.42)'; g.lineWidth = 3;
+      for (const t of [.25, .5, .75]) { g.beginPath(); g.moveTo(X(u), Y(h)); g.lineTo(X(lerp(p[0], q[0], t)), Y(lerp(p[1], q[1], t))); g.stroke(); }
+      g.strokeStyle = 'rgba(20,40,60,.3)'; g.beginPath(); g.moveTo(X(p[0]), Y(p[1])); g.lineTo(X(q[0]), Y(q[1])); g.stroke();
+    }
     for (const [h, l] of [[.26, .30], [.49, .36], [.72, .44]]) {     // battens
       const y = Y(h); g.fillStyle = 'rgba(205,205,198,.95)'; g.fillRect(Math.min(X(1 - l), X(1)), y - 13, l * W, 26);
       g.strokeStyle = 'rgba(110,120,125,.5)'; g.strokeRect(Math.min(X(1 - l), X(1)), y - 13, l * W, 26);
@@ -167,9 +171,7 @@
     /** Draws the cloth again: number, letters and the colour of the class. */
     paint() {
       const o = this.opt, trim = TRIM[o.rig]; for (const [m, mirror] of this.cloth) { m.map.dispose(); m.map = sailTexture(o.number, o.sailMark || o.accentCss, mirror, o.nat, trim); }
-      this.trimEdges();
     }
-    trimEdges() { const trim = TRIM[this.opt.rig], L = this.rope.leech.mesh.material; this.sleeve.mesh.material.color.set(trim || 0xe6e4db); L.color.set(trim || 0xd5d8d6); L.emissive.set(trim || 0xd9d6ca); }
     constructor(world, models, opt) {
       this.opt = opt;
       this.world = world; this.g = new THREE.Group(); this.g.rotation.order = 'YZX'; world.scene.add(this.g);
@@ -203,7 +205,7 @@
       this.sleeve = new Rope(this.g, .040, 0xe6e4db, 24); this.sleeve.mesh.material.roughness = .6;
       const R = (k, n, r = .0062) => new Rope(this.g, r, LINES[k], n);
       this.rope = { sheet: R('sheet', 24, .0072), trav: new Rope(this.g, .005, 0xd8d3c4, 5), vang1: R('vang', 2), vang2: R('vang', 2), vang3: R('vang', 2), cun: R('cunningham', 4), out: R('outhaul', 5), leech: new Rope(this.g, .006, 0xd5d8d6, 14) };
-      { const m = this.rope.leech.mesh; m.castShadow = m.receiveShadow = false; m.material.emissive.set(0xd9d6ca); m.material.emissiveIntensity = .55; this.trimEdges(); }   // as bright as the cloth it is sewn into, or it reads as a dark dotted line
+      { const m = this.rope.leech.mesh; m.castShadow = m.receiveShadow = false; m.material.emissive.set(0xd9d6ca); m.material.emissiveIntensity = .55; }   // as bright as the cloth it is sewn into, or it reads as a dark dotted line
       this.tales = [];
       const tg = [0x1f8f45, 0xc22a1a];
       for (const h of [.30, .52, .74]) for (const e of [1, -1]) {
