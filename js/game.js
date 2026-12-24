@@ -4,12 +4,12 @@
   const P = window.Phys, { clamp, lerp, smooth, wrap, D, KN } = P, $ = id => document.getElementById(id);
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const CONTROLS = [
-    { id: 'sheet', name: 'Mainsheet', short: 'Sheet', keys: ['KeyW', 'KeyS'], hint: 'W in, S out', tip: 'Boom angle. The last bit pulls the boom down and closes the leech.' },
-    { id: 'vang', name: 'Vang', short: 'Vang', keys: ['KeyR', 'KeyF'], hint: 'R on, F off', tip: 'Holds the boom down: less twist, more mast bend, flatter sail.' },
-    { id: 'cunningham', name: 'Cunningham', short: 'Cunn.', keys: ['KeyT', 'KeyG'], hint: 'T on, G off', tip: 'Luff tension: pulls the draft forward and opens the head.' },
-    { id: 'outhaul', name: 'Outhaul', short: 'Outhaul', keys: ['KeyY', 'KeyH'], hint: 'Y on, H off', tip: 'Foot tension: depth of the bottom third.' },
-    { id: 'hike', name: 'Hiking', short: 'Hike', keys: ['KeyE', 'KeyQ'], hint: 'E out, Q in', tip: 'Body weight to windward. Moving it turns automatic hiking off.' },
-    { id: 'board', name: 'Daggerboard', short: 'Board', keys: ['KeyB', 'KeyN'], hint: 'B down, N up', tip: 'Down to go upwind, part up when running.' }
+    { id: 'sheet', name: tr`Mainsheet`, short: tr`Sheet#button`, keys: ['KeyW', 'KeyS'], hint: tr`W in, S out`, tip: tr`Boom angle. The last bit pulls the boom down and closes the leech.` },
+    { id: 'vang', name: tr`Vang`, short: tr`Vang`, keys: ['KeyR', 'KeyF'], hint: tr`R on, F off`, tip: tr`Holds the boom down: less twist, more mast bend, flatter sail.` },
+    { id: 'cunningham', name: tr`Cunningham`, short: tr`Cunn.`, keys: ['KeyT', 'KeyG'], hint: tr`T on, G off`, tip: tr`Luff tension: pulls the draft forward and opens the head.` },
+    { id: 'outhaul', name: tr`Outhaul`, short: tr`Outhaul#button`, keys: ['KeyY', 'KeyH'], hint: tr`Y on, H off`, tip: tr`Foot tension: depth of the bottom third.` },
+    { id: 'hike', name: tr`Hiking`, short: tr`Hike#button`, keys: ['KeyE', 'KeyQ'], hint: tr`E out, Q in`, tip: tr`Body weight to windward. Moving it turns automatic hiking off.` },
+    { id: 'board', name: tr`Daggerboard`, short: tr`Board#button`, keys: ['KeyB', 'KeyN'], hint: tr`B down, N up`, tip: tr`Down to go upwind, part up when running.` }
   ];
   const TOUCH = matchMedia('(pointer: coarse)').matches;            // no keyboard to hand: the mainsheet stays out, ready for a thumb
   const lineOf = id => CONTROLS.find(c => c.id === id), colour = id => '#' + (window.LINE_COLORS[id] ?? 0x5d6b70).toString(16).padStart(6, '0');
@@ -80,8 +80,8 @@
   /* what the player can change about the screen; null means pick by screen size */
   const UI = { gfx: 'auto', sharp: 100, shadow: true, mirror: true, style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, hide: [] };
   const GFX = { low: { sharp: 50, shadow: false, mirror: false }, medium: { sharp: 70, shadow: true, mirror: true }, high: { sharp: 100, shadow: true, mirror: true } };
-  const WINDS = [[6, 'Light'], [11, 'Steady'], [16, 'Fresh'], [21, 'Strong']];
-  const PARTS = [...CONTROLS.map(c => [c.id, c.name]), ['guide', 'Set for me'], ['air', 'Wind dial'], ['cuts', 'Sail from above'], ['details', 'Speed details'], ['route', 'Race arrows']];
+  const WINDS = [[6, tr`Light#wind`], [11, tr`Steady#wind`], [16, tr`Fresh#wind`], [21, tr`Strong#wind`]];
+  const PARTS = [...CONTROLS.map(c => [c.id, c.name]), ['guide', tr`Set for me`], ['air', tr`Wind dial`], ['cuts', tr`Sail from above`], ['details', tr`Speed details`], ['route', tr`Race arrows`]];
 
   class Game {
     constructor(models) {
@@ -111,8 +111,8 @@
     setSail(race) {
       const H = this.home; if (!H) return; this.settings(false); $('card').hidden = true; this.home = null; this.me.assist = 0; this.course = undefined; if (!this.me.ctl.autoSheet) this.me.ctl.sheet = H.sheet;
       document.body.classList.remove('home'); $('home').hidden = true; document.activeElement?.blur?.();
-      const c = this.cams; c.mode = 0; c.az = c.el = 0; c.zoom = 1; $('cam').textContent = 'Chase view';
-      if (race === 'level') return; const [ox, oz] = [this.me.x, this.me.z]; $('regattas').hidden = true; if (race) this.startRace(race.C); else { this.launchBoat(); if (!this.me.ctl.autoSheet) this.me.ctl.sheet = this.me.idealSheet(); this.say(TOUCH ? 'Drag the pad to steer, the rope to trim' : 'Left and Right to steer, Up and Down for the mainsheet', 6); }
+      const c = this.cams; c.mode = 0; c.az = c.el = 0; c.zoom = 1; $('cam').textContent = tr`Chase view`;
+      if (race === 'level') return; const [ox, oz] = [this.me.x, this.me.z]; $('regattas').hidden = true; if (race) this.startRace(race.C); else { this.launchBoat(); if (!this.me.ctl.autoSheet) this.me.ctl.sheet = this.me.idealSheet(); this.say(TOUCH ? tr`Drag the pad to steer, the rope to trim` : tr`Left and Right to steer, Up and Down for the mainsheet`, 6); }
       if (this.homeCam) for (const v of this.homeCam.slice(0, 2)) { v.x += this.me.x - ox; v.z += this.me.z - oz; }   // the swing in starts beside the boat, wherever it was put
       c.jump = 1; c.blend = RM ? 0 : 1; c.first = null;
     }
@@ -125,8 +125,8 @@
     buildSettings() {
       const row = (k, name, min, max) => `<label class="slide"><span>${name}</span><output id="o-${k}"></output><input type="range" id="u-${k}" min="${min}" max="${max}" step="5"></label>`;
       const seg = (k, name, opts) => `<div class="seg" role="radiogroup" aria-label="${name}"><span>${name}</span><div>${opts.map(([v, n]) => `<button role="radio" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`;
-      $('setui').innerHTML = seg('style', 'Trim buttons', [['full', 'Full'], ['compact', 'Compact']]) + row('size', 'Button size', 60, 130) + row('rope', 'Rope size', 60, 130) + row('pad', 'Steering pad size', 70, 140) + row('solid', 'Panel solidity', 35, 100) + seg('flip', 'Buttons on the', [['0', 'Left'], ['1', 'Right']]);
-      $('setgfx').innerHTML = seg('gfx', 'Quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Mid'], ['high', 'High']]) + row('sharp', 'Sharpness', 40, 100) + seg('shadow', 'Shadows', [['0', 'Off'], ['1', 'On']]) + seg('mirror', 'Reflections', [['0', 'Off'], ['1', 'On']]) + '<p id="gfxnow"></p>';
+      $('setui').innerHTML = seg('style', tr`Trim buttons`, [['full', tr`Full#buttons`], ['compact', tr`Compact#buttons`]]) + row('size', tr`Button size`, 60, 130) + row('rope', tr`Rope size`, 60, 130) + row('pad', tr`Steering pad size`, 70, 140) + row('solid', tr`Panel solidity`, 35, 100) + seg('flip', tr`Buttons on the`, [['0', tr`Left#side`], ['1', tr`Right#side`]]);
+      $('setgfx').innerHTML = seg('gfx', tr`Quality`, [['auto', tr`Auto#quality`], ['low', tr`Low#quality`], ['medium', tr`Mid#quality`], ['high', tr`High#quality`]]) + row('sharp', tr`Sharpness`, 40, 100) + seg('shadow', tr`Shadows`, [['0', tr`Off#shown`], ['1', tr`On#shown`]]) + seg('mirror', tr`Reflections`, [['0', tr`Off#shown`], ['1', tr`On#shown`]]) + '<p id="gfxnow"></p>';
       $('u-sharp').addEventListener('input', e => this.setGfx('sharp', +e.target.value));
       $('setgfx').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) this.setGfx(b.dataset.k, b.dataset.k === 'gfx' ? b.dataset.v : b.dataset.v === '1'); });
       $('setshow').innerHTML = PARTS.map(([k, n]) => `<label class="p-${k}"><input type="checkbox" data-part="${k}">${n}</label>`).join('');
@@ -139,16 +139,17 @@
       this.showTab('sail');
       $('setdone').onclick = () => this.settings(false); $('set').onclick = $('set2').onclick = () => this.settings(true);
       $('sail').onclick = () => this.setSail(false); $('racing').onclick = () => this.openRaces(); $('prof').onclick = () => window.Clubhouse.open(this); $('learn').onclick = () => { $('card').hidden = false; }; $('gohome').onclick = () => this.goHome();
+      for (const b of $('lang').children) { b.setAttribute('aria-checked', b.dataset.lang === LANG.now); b.onclick = () => LANG.set(b.dataset.lang); }
       $('racelist').onclick = e => { const b = e.target.closest('[data-race]'); if (b) this.openBrief(b.dataset.race); }; $('racehome').onclick = () => { $('regattas').hidden = true; }; $('bback').onclick = () => this.openRaces(); $('bgo').onclick = () => this.setSail(this.pick);
       $('again').onclick = () => { $('over').hidden = true; this.startRace(this.race.C); }; $('others').onclick = () => this.openRaces(); $('sailon').onclick = () => { $('over').hidden = true; };
       $('school').onclick = $('toschool').onclick = $('lessonx').onclick = $('tolevels').onclick = () => this.openSchool(); $('ashore').onclick = () => { $('levels').hidden = true; }; $('toparts').onclick = () => window.Parts.open(this);
       $('groups').onclick = e => { const b = e.target.closest('[data-n]'); if (b) this.openLevel(+b.dataset.n - 1); };
       $('watch').onclick = () => this.watchLevel(); $('tryit').onclick = $('redo').onclick = () => this.tryLevel(); $('recap').onclick = () => this.openLevel(this.level.i); $('next').onclick = () => this.openLevel(this.level.i + 1);
       const hold = $('body'); hold.addEventListener('pointerdown', e => { e.preventDefault(); hold.setPointerCapture(e.pointerId); this.body(true); }); for (const k of ['pointerup', 'pointercancel']) hold.addEventListener(k, () => this.body(false)); hold.addEventListener('contextmenu', e => e.preventDefault());
-      $('winds').innerHTML = WINDS.map(([k, n]) => `<button role="radio" data-kn="${k}"><b>${n}</b><span>${k} kn</span></button>`).join(''); $('winds').onclick = e => { const b = e.target.closest('[data-kn]'); if (b) this.setWind(+b.dataset.kn); };
+      $('winds').innerHTML = WINDS.map(([k, n]) => `<button role="radio" data-kn="${k}"><b>${n}</b><span>${tr`${k} kn`}</span></button>`).join(''); $('winds').onclick = e => { const b = e.target.closest('[data-kn]'); if (b) this.setWind(+b.dataset.kn); };
     }
     showTab(id) {
-      this.tab = id; for (const b of $('settabs').children) { const on = b.id === 't-' + id; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; $('p-' + b.id.slice(2)).hidden = !on; if (on) $('reset').setAttribute('aria-label', 'Reset ' + b.textContent.toLowerCase()); }
+      this.tab = id; for (const b of $('settabs').children) { const on = b.id === 't-' + id; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; $('p-' + b.id.slice(2)).hidden = !on; if (on) $('reset').setAttribute('aria-label', tr`Reset ${b.textContent.toLowerCase()}`); }
       $('setbody').scrollTop = 0;
     }
     /** Reset touches only the section on show. */
@@ -188,7 +189,7 @@
     showGfx() {
       const u = this.ui, a = u.gfx === 'auto', A = this.auto, v = { gfx: u.gfx, shadow: +(a ? A.shadow : u.shadow), mirror: +!!(a ? A.mirror : u.mirror) }, s = a ? Math.round(this.scale / this.dpr() * 100) : u.sharp;
       for (const b of document.querySelectorAll('#setgfx [data-k]')) b.setAttribute('aria-checked', b.dataset.v === String(v[b.dataset.k])); if (document.activeElement !== $('u-sharp') || a) $('u-sharp').value = s; $('o-sharp').textContent = s + '%';
-      const c = this.renderer.domElement; $('gfxnow').textContent = `${c.width} × ${c.height} at ${Math.round(this.fps)} frames a second.${a ? ' Auto lowers detail only when the game runs slowly.' : ''}`;
+      const c = this.renderer.domElement; $('gfxnow').textContent = tr`${c.width} × ${c.height} at ${Math.round(this.fps)} frames a second.` + (a ? ' ' + tr`Auto lowers detail only when the game runs slowly.` : '');
     }
     applyUI() {
       this.applyGfx(); this.showGfx();
@@ -202,7 +203,7 @@
     }
     /* ---------- training: explain, show, try ---------- */
     openRaces() {
-      this.goHome(); const card = R => { const C = COURSES[R.id], b = this.bests[this.bestKey(R.id)]; return `<button class="reg" data-race="${R.id}"><canvas id="rc-${R.id}"></canvas><span><b>${R.name}</b><small>${R.place}</small><small>${R.kn ? R.kn + ' knots' : 'Your wind'}. ${R.shape}</small>${b ? `<em>${this.me.rig.name} best ${mmss(b)}</em>` : ''}</span></button>`; };
+      this.goHome(); const card = R => { const C = COURSES[R.id], b = this.bests[this.bestKey(R.id)]; return `<button class="reg" data-race="${R.id}"><canvas id="rc-${R.id}"></canvas><span><b>${R.name}</b><small>${R.place}</small><small>${R.kn ? tr`${R.kn} knots` : tr`Your wind`}. ${R.shape}</small>${b ? `<em>${tr`${this.me.rig.name} best ${mmss(b)}`}</em>` : ''}</span></button>`; };
       $('racelist').innerHTML = [...new Set(RACES.map(R => R.area))].map(a => `<h3>${a}</h3><div class="regs">${RACES.filter(R => R.area === a).map(card).join('')}</div>`).join(''); $('brief').hidden = true; $('racepick').hidden = false; $('regattas').hidden = false; $('regattas').scrollTop = 0; this.pick = null;
       for (const R of RACES) { const q = this.ctx('rc-' + R.id); if (q) Course.drawCourse(...q, COURSES[R.id]); } $('racelist').querySelector('button').focus({ preventScroll: true });
     }
@@ -213,8 +214,8 @@
     openBrief(id) {
       const R = RACES.find(r => r.id === id), C = COURSES[id], kn = R.kn || Math.round(this.wind.mean * KN), b = this.bests[this.bestKey(id)]; this.pick = { R, C, t: 0 };
       $('brief').querySelector('h2').textContent = R.name; $('bplace').textContent = R.place; $('babout').textContent = R.about; $('border').textContent = Course.orderText(C);
-      $('bfacts').innerHTML = [['Wind', `${kn} knots, ${R.gust > 1.3 ? 'very shifty' : R.gust > 1.1 ? 'gusty' : 'steady'}`], ['Water', R.water], ['Distance', `about ${Math.round(Course.lengthOf(Course.whole(C)) / 50) * 50} m`], ['Class', `${this.me.rig.name}, change it in Profile`], ['Your best', b ? mmss(b) : 'Not sailed yet']].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
-      $('blegs').innerHTML = ['Cross the start line at the gun', ...C.legs.map((s, i) => { const from = i ? C.legs[i - 1].c : C.start.c, a = Math.abs(P.wrap(Math.atan2(s.c[0] - from[0], -(s.c[1] - from[1])))) / D, how = a < 44 ? 'Beat to' : a > 150 ? 'Run to' : 'Reach to'; return s.k === 'finish' ? `${a < 44 ? 'Beat' : a > 150 ? 'Run' : 'Reach'} to the finish line` : s.k === 'gate' ? `${how} gate ${s.id}: go between the buoys, then round either one` : `${how} mark ${s.id}, keep it on your left`; })].map(t => `<li>${t}</li>`).join('');
+      $('bfacts').innerHTML = [[tr`Wind`, `${tr`${kn} knots`}, ${R.gust > 1.3 ? tr`very shifty` : R.gust > 1.1 ? tr`gusty` : tr`steady`}`], [tr`Water`, R.water], [tr`Distance`, tr`about ${Math.round(Course.lengthOf(Course.whole(C)) / 50) * 50} m`], [tr`Class`, tr`${this.me.rig.name}, change it in Profile`], [tr`Your best`, b ? mmss(b) : tr`Not sailed yet`]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+      $('blegs').innerHTML = [tr`Cross the start line at the gun`, ...C.legs.map((s, i) => { const from = i ? C.legs[i - 1].c : C.start.c, a = Math.abs(P.wrap(Math.atan2(s.c[0] - from[0], -(s.c[1] - from[1])))) / D, to = s.k === 'finish' ? tr`the finish line#to` : s.k === 'gate' ? tr`gate ${s.id}#to` : tr`mark ${s.id}#to`, how = a < 44 ? tr`Beat to ${to}` : a > 150 ? tr`Run to ${to}` : tr`Reach to ${to}`; return s.k === 'finish' ? how : s.k === 'gate' ? tr`${how}: go between the buoys, then round either one` : tr`${how}, keep it on your left`; })].map(t => `<li>${t}</li>`).join('');
       $('racepick').hidden = true; $('brief').hidden = false; $('regattas').scrollTop = 0; $('bgo').focus({ preventScroll: true });
     }
     /** The preview: a boat sails the course on the map while the leg it is on lights up in the list. */
@@ -226,12 +227,12 @@
     }
     openSchool() {
       this.goHome(); let up = true, group = '', h = '';
-      for (const L of window.LEVELS) { const s = this.stars[L.id] || 0; if (L.group !== group) { h += `${group ? '</div>' : ''}<h3>${group = L.group}</h3><div class="cards">`; } h += `<button class="lev${up && !s ? ' up' : ''}" data-n="${L.n}"><span class="no">${L.n}</span><b>${L.name}</b><span class="got" aria-label="${s} of 3 stars">${star(s)}</span><small>${L.line}</small></button>`; if (!s) up = false; }
+      for (const L of window.LEVELS) { const s = this.stars[L.id] || 0; if (L.group !== group) { h += `${group ? '</div>' : ''}<h3>${group = L.group}</h3><div class="cards">`; } h += `<button class="lev${up && !s ? ' up' : ''}" data-n="${L.n}"><span class="no">${L.n}</span><b>${L.name}</b><span class="got" aria-label="${tr`${s} of 3 stars`}">${star(s)}</span><small>${L.line}</small></button>`; if (!s) up = false; }
       $('groups').innerHTML = h + '</div>'; $('levels').hidden = false; $('levels').scrollTop = 0; document.querySelector('.lev.up')?.focus({ preventScroll: true });
     }
     openLevel(i) {
       const L = window.LEVELS[i]; if (!L) return this.openSchool(); this.enterLevel(i); this.menu(false); this.stowRope(); this.setPause(false);
-      $('lesson').querySelector('h2').textContent = L.name; $('why').textContent = L.why; $('steps').innerHTML = L.steps.map((s, k) => `<li data-n="${k + 1}">${s}</li>`).join(''); $('next').textContent = window.LEVELS[i + 1] ? 'Next level' : 'All levels';
+      $('lesson').querySelector('h2').textContent = L.name; $('why').textContent = L.why; $('steps').innerHTML = L.steps.map((s, k) => `<li data-n="${k + 1}">${s}</li>`).join(''); $('next').textContent = window.LEVELS[i + 1] ? tr`Next level` : tr`All levels`;
       this.level.mode = 'read'; this.level.run = new window.LevelRun(this, L, false); this.lessonPanel(true); $('lbody').scrollTop = 0; this.fresh();
     }
     enterLevel(i) {
@@ -242,14 +243,14 @@
       for (const f of [...K.floats, ...this.buoys]) f.o.visible = false; this.floats = L.line_ ? [K.floats[0]] : (L.marks || []).map(([x, z], k) => Object.assign(this.buoys[k], { x, z })); for (const f of this.floats) f.o.visible = true;
       [this.launch.x, this.launch.z] = L.line_ ? K.launch : [5000, 5000]; this.launch.o.visible = !!L.line_;
       if (!this.pointer) { this.pointer = new THREE.Mesh(new THREE.ConeGeometry(.55, 1.3, 20).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0xff6a2a })); this.scene.add(this.pointer); }
-      $('recap').hidden = false; $('race').textContent = 'Restart'; document.body.classList.add('level');
+      $('recap').hidden = false; $('race').textContent = tr`Restart`; document.body.classList.add('level');
     }
     leaveLevel() {
       if (!this.level) return; const K = this.keep, m = this.me; for (const f of this.floats) f.o.visible = false; this.floats = K.floats; for (const f of this.floats) f.o.visible = true; [this.launch.x, this.launch.z] = K.launch; this.launch.o.visible = true; this.pointer.visible = false;
-      document.body.classList.remove('level'); this.level = null; this.wind.hit = this.wind.gust = 1; this.lessonPanel(false); $('result').hidden = $('recap').hidden = true; $('race').textContent = 'Race'; m.reset(30, 60, this.wind.from - 46 * D); m.settle(this.wind.from); m.u = 2; Object.assign(m.ctl, K.ctl); this.keep = null; this.setWind(K.kn); this.view.wake.clear(); if (TOUCH) this.openRope('sheet', true);
+      document.body.classList.remove('level'); this.level = null; this.wind.hit = this.wind.gust = 1; this.lessonPanel(false); $('result').hidden = $('recap').hidden = true; $('race').textContent = tr`Race`; m.reset(30, 60, this.wind.from - 46 * D); m.settle(this.wind.from); m.u = 2; Object.assign(m.ctl, K.ctl); this.keep = null; this.setWind(K.kn); this.view.wake.clear(); if (TOUCH) this.openRope('sheet', true);
     }
-    lessonPanel(open, watching) { $('lesson').hidden = !open; document.body.classList.toggle('lesson', open); $('lesson').classList.toggle('watching', !!watching); $('watch').textContent = watching ? 'From the start' : this.level && this.level.seen ? 'Watch again' : 'Watch it'; $('watch').classList.toggle('main', !(this.level && this.level.seen)); $('tryit').classList.toggle('main', !!(this.level && this.level.seen)); }
-    fresh() { this.acc = 0; this.keys = {}; this.pad = undefined; this.touched = false; this.msgT = 0; this.view.wake.clear(); const c = this.cams; c.h = this.me.heading; c.mode = 0; c.az = c.el = 0; c.zoom = !$('lesson').hidden && this.w <= 600 ? 1.6 : 1; c.jump = 1; c.blend = 0; $('cam').textContent = 'Chase view'; }
+    lessonPanel(open, watching) { $('lesson').hidden = !open; document.body.classList.toggle('lesson', open); $('lesson').classList.toggle('watching', !!watching); $('watch').textContent = watching ? tr`From the start` : this.level && this.level.seen ? tr`Watch again` : tr`Watch it`; $('watch').classList.toggle('main', !(this.level && this.level.seen)); $('tryit').classList.toggle('main', !!(this.level && this.level.seen)); }
+    fresh() { this.acc = 0; this.keys = {}; this.pad = undefined; this.touched = false; this.msgT = 0; this.view.wake.clear(); const c = this.cams; c.h = this.me.heading; c.mode = 0; c.az = c.el = 0; c.zoom = !$('lesson').hidden && this.w <= 600 ? 1.6 : 1; c.jump = 1; c.blend = 0; $('cam').textContent = tr`Chase view`; }
     watchLevel() { const V = this.level; V.mode = 'watch'; V.end = 0; V.run = new window.LevelRun(this, V.L, true); this.lessonPanel(true, true); $('lbody').scrollTop = 0; this.fresh(); }
     tryLevel() { const V = this.level; V.mode = 'try'; V.end = 0; V.run = new window.LevelRun(this, V.L, false); this.body(false); this.lessonPanel(false); $('result').hidden = true; this.setPause(false); this.fresh(); const m = V.L.manual || []; if (m.length && m[0] !== 'board') this.openRope(m[0], true); else { if (this.line) this.line.id = 'sheet'; this.stowRope(true); } document.activeElement?.blur?.(); }
     levelFrame(run) {                                                // before the physics: who has the helm
@@ -263,7 +264,7 @@
     }
     levelDone() {
       const V = this.level, [n, text] = V.run.result(); V.mode = 'done'; this.stars[V.L.id] = Math.max(this.stars[V.L.id] || 0, n); this.body(false); this.save();
-      $('stars').innerHTML = star(n); $('stars').setAttribute('aria-label', `${n} of 3 stars`); $('result').querySelector('h2').textContent = n === 3 ? 'Perfect' : n === 2 ? 'Nicely done' : 'You did it'; $('result').querySelector('p').textContent = text; $('result').hidden = false; $('next').focus({ preventScroll: true });
+      $('stars').innerHTML = star(n); $('stars').setAttribute('aria-label', tr`${n} of 3 stars`); $('result').querySelector('h2').textContent = n === 3 ? tr`Perfect` : n === 2 ? tr`Nicely done` : tr`You did it`; $('result').querySelector('p').textContent = text; $('result').hidden = false; $('next').focus({ preventScroll: true });
     }
     /** The manoeuvre from above, wind from the top, boat drawn oversize. */
     plan() {
@@ -277,17 +278,17 @@
       g.strokeStyle = '#102d38'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, k * 1.1); g.lineTo(Math.sin(b.rudder) * k * .7, k * 1.1 + Math.cos(b.rudder) * k * .7); g.stroke();
       const y0 = -k * .85, x0 = b.capsized ? -tilt * k * .35 : tilt * k * .5, len = k * 1.9, dir = b.st[2].dir || 1; g.strokeStyle = '#c93a16'; g.lineWidth = 3.4; g.beginPath(); for (let t = 0; t <= 1.001; t += .1) { const f = .6 * t * (1 - t) * len * dir * b.st[2].fill; g.lineTo(x0 + Math.sin(b.boom) * len * t + Math.cos(b.boom) * f, y0 + Math.cos(b.boom) * len * t - Math.sin(b.boom) * f); } g.stroke();
       if (!b.capsized) { g.fillStyle = '#0f5a68'; g.beginPath(); g.arc(-tilt * k * .5 + clamp(b.crewY, -1.2, 1.2) * k * .75, k * .25, k * .24, 0, 7); g.fill(); } g.restore();
-      g.fillStyle = '#102d38'; for (const x of [18]) { g.beginPath(); g.moveTo(x, 34); g.lineTo(x - 7, 20); g.lineTo(x + 7, 20); g.fill(); g.fillRect(x - 1.5, 8, 3, 13); } g.font = '600 13px Barlow, sans-serif'; g.textBaseline = 'middle'; g.fillText('Wind', 32, 20);
-      const roll = Math.round(Math.abs(b.heel) / D); if (L.body === 'roll' || L.gusts) { g.textAlign = 'right'; g.fillText(`Heel ${Math.min(90, roll)}°`, w - 10, 20); g.textAlign = 'left'; }
+      g.fillStyle = '#102d38'; for (const x of [18]) { g.beginPath(); g.moveTo(x, 34); g.lineTo(x - 7, 20); g.lineTo(x + 7, 20); g.fill(); g.fillRect(x - 1.5, 8, 3, 13); } g.font = '600 13px Barlow, sans-serif'; g.textBaseline = 'middle'; g.fillText(tr`Wind`, 32, 20);
+      const roll = Math.round(Math.abs(b.heel) / D); if (L.body === 'roll' || L.gusts) { g.textAlign = 'right'; g.fillText(tr`Heel ${Math.min(90, roll)}°`, w - 10, 20); g.textAlign = 'left'; }
     }
     levelHud() {
       const V = this.level, on = !!V && V.mode === 'try', R = V && V.run, T = $('task'); T.hidden = !on; if (V && !$('lesson').hidden) this.plan();
       const b = this.me, irons = Math.abs(b.twa) < 32 * D && b.sog < .8 || b.push, show = !b.capsized && !this.home && (on ? !!V.L.body : !V && TOUCH && !!(this.turn || b.body || irons && !this.race)), B = $('body');
-      B.hidden = !show; if (show) { const txt = `Hold ${TOUCH ? '' : 'X '}to ${irons ? 'push the boom out' : 'roll'}`; if (B.textContent !== txt) B.textContent = txt; B.classList.toggle('on', b.body === 1 || !!b.push); }
+      B.hidden = !show; if (show) { const txt = irons ? TOUCH ? tr`Hold to push the boom out` : tr`Hold X to push the boom out` : TOUCH ? tr`Hold to roll` : tr`Hold X to roll`; if (B.textContent !== txt) B.textContent = txt; B.classList.toggle('on', b.body === 1 || !!b.push); }
       const G = on ? V.L.goals[Math.min(R.i, V.L.goals.length - 1)] : null, P0 = G && G.mark !== undefined && !R.finished ? V.L.marks[G.mark] : null;
       if (this.pointer) { this.pointer.visible = !!P0; if (P0) this.pointer.position.set(P0[0], 3.6 + (RM ? 0 : .3 * Math.sin(this.time * 2.4)), P0[1]); }
-      if (!on) return ''; const n = V.L.goals.length, t = R.finished ? 'Done' : `${n > 1 ? `${R.i + 1}/${n}  ` : ''}${G.t}${P0 ? `, ${Math.round(R.dist(G.mark))}\u00a0m` : ''}`; if (T.firstChild.textContent !== t) T.firstChild.textContent = t;
-      T.lastChild.style.setProperty('--v', (R.finished ? 100 : R.progress * 100).toFixed(0) + '%'); T.lastChild.hidden = !(G.hold || G.bar); return R.finished ? 'Well done' : R.tip;
+      if (!on) return ''; const n = V.L.goals.length, t = R.finished ? tr`Done#task` : `${n > 1 ? `${R.i + 1}/${n}  ` : ''}${G.t}${P0 ? `, ${Math.round(R.dist(G.mark))}\u00a0m` : ''}`; if (T.firstChild.textContent !== t) T.firstChild.textContent = t;
+      T.lastChild.style.setProperty('--v', (R.finished ? 100 : R.progress * 100).toFixed(0) + '%'); T.lastChild.hidden = !(G.hold || G.bar); return R.finished ? tr`Well done` : R.tip;
     }
     layCourse(C) {
       window.COURSE = C; for (const f of this.marks) f.o.visible = false;
@@ -303,7 +304,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     buildUI() {
       $('lines').innerHTML = CONTROLS.map(c => `<button class="line" id="c-${c.id}" style="--c:${colour(c.id)}" title="${c.tip}" aria-label="${c.name}" aria-pressed="false"><span class="name"><span class="long">${c.name}</span><span class="brief">${c.short}</span></span><small>${c.keys.map(k => k.slice(3)).join(' / ')}</small><span class="track"><i id="g-${c.id}"></i></span></button>`).join('');
       for (const c of CONTROLS) $('c-' + c.id).onclick = () => this.toggleRope(c.id);
-      $('stow').onclick = () => this.stowRope(); if (TOUCH) $('righting').textContent = 'Right the boat';
+      $('stow').onclick = () => this.stowRope(); if (TOUCH) $('righting').textContent = tr`Right the boat`;
       $('menu').onclick = () => this.menu(!$('more').classList.contains('open'));
       /* on a phone the wind setting moves into Settings, out of the way of the ropes */
       this.small = matchMedia('(max-width:600px),(max-height:500px)'); this.small.addEventListener('change', () => this.applyUI());
@@ -316,7 +317,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       for (const k in flags) $(k).addEventListener('change', e => { flags[k](e.target.checked); this.save(); });
       $('wind').addEventListener('input', e => this.setWind(+e.target.value));
       $('race').onclick = () => this.level ? this.tryLevel() : this.openRaces(); $('cam').onclick = () => this.nextCam(); $('help').onclick = $('close').onclick = () => { $('card').hidden = !$('card').hidden; this.menu(false); };
-      $('snd').onclick = () => { this.sound.on ? this.sound.stop() : this.sound.start(); $('snd').setAttribute('aria-pressed', this.sound.on); $('snd').textContent = this.sound.on ? 'Sound on' : 'Sound off'; };
+      $('snd').onclick = () => { this.sound.on ? this.sound.stop() : this.sound.start(); $('snd').setAttribute('aria-pressed', this.sound.on); $('snd').textContent = this.sound.on ? tr`Sound on` : tr`Sound off`; };
       $('pause').onclick = () => this.setPause(!this.paused); $('righting').onclick = () => this.me.rightUp();
       $('guide').onclick = () => { const g = P.rigGuide(this.me.tws * KN, this.me.twa, this.me.rig); for (const k in g) this.me.ctl[k] = g[k]; this.me.ctl.sheet = this.me.idealSheet(); };
       const code = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'Space', ...CONTROLS.flatMap(c => c.keys)]);
@@ -356,7 +357,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const L = this.line; if (L && L.id === id) { L.pin = L.pin || pin; L.idle = 0; return; }
       if (L && L.held) return;
       const q = lineOf(id); this.line = { id, pin, idle: 0, grab: 0, held: false, col: colour(id) };
-      $('pullname').innerHTML = `<span class="long">${q.name}</span><span class="brief">${q.short}</span>`; $('pullkeys').textContent = id === 'sheet' ? 'Up in, Down out' : q.hint; $('pull').hidden = false; $('cord').setAttribute('aria-label', `${q.name}. Drag down for more, up for less, or press ${q.hint}.`); this.view.glow(id); this.pressed();
+      $('pullname').innerHTML = `<span class="long">${q.name}</span><span class="brief">${q.short}</span>`; $('pullkeys').textContent = id === 'sheet' ? tr`Up in, Down out` : q.hint; $('pull').hidden = false; $('cord').setAttribute('aria-label', tr`${q.name}. Drag down for more, up for less, or press ${q.hint}.`); this.view.glow(id); this.pressed();
     }
     stowRope(all) { if (!this.line) return; const id = this.line.id; this.line = undefined; if (TOUCH && id !== 'sheet' && !(this.level && this.me.ctl.autoSheet) && !all) return this.openRope('sheet', true); $('pull').hidden = true; this.view.glow(); this.pressed(); }
     toggleRope(id) { this.line && this.line.id === id && this.line.pin ? this.stowRope() : this.openRope(id, true); }
@@ -379,7 +380,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     }
     drawRope(dt) {
       const L = this.line; if (!L) return; L.idle += dt; if (!L.pin && L.idle > 2.2) return this.stowRope();
-      const q = this.ctx('cord'); if (!q) return; const [g, w, h] = q, v = this.me.ctl[L.id], x = w / 2, y = this.gripY(), pct = Math.round(v * 100), [y0, len] = this.run(), auto = this.me.ctl[AUTO[L.id]], txt = pct + '%' + (auto ? ' auto' : '');
+      const q = this.ctx('cord'); if (!q) return; const [g, w, h] = q, v = this.me.ctl[L.id], x = w / 2, y = this.gripY(), pct = Math.round(v * 100), [y0, len] = this.run(), auto = this.me.ctl[AUTO[L.id]], txt = pct + '%' + (auto ? ' ' + tr`auto` : '');
       if (L.txt !== txt) { L.txt = txt; $('pullv').textContent = txt; $('cord').setAttribute('aria-valuenow', pct); }
       const ideal = L.id === 'sheet' ? this.me.idealSheet() : P.rigGuide(this.me.tws * KN, this.me.twa, this.me.rig)[L.id];
       g.lineCap = 'round'; g.lineJoin = 'round'; const kx = Math.min(1, w / 104); g.translate(x * (1 - kx), 0); g.scale(kx, 1);   // narrow rope: squeeze, never clip
@@ -425,9 +426,9 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const b = this.me, c = b.ctl; if (b.capsized || !(c.autoVang || c.autoCunningham || c.autoOuthaul)) return; const g = P.rigGuide(b.tws * KN, b.twa, b.rig);
       for (const id of ['vang', 'cunningham', 'outhaul']) if (c[AUTO[id]]) c[id] += clamp(g[id] - c[id], -.3 * dt, .3 * dt);
     }
-    setWind(kn) { this.wind.set(kn); $('wind').value = kn; $('windv').textContent = kn + ' kn'; for (const b of $('winds').children) b.setAttribute('aria-checked', +b.dataset.kn === kn); clearTimeout(this.wt); this.wt = setTimeout(() => { this.sea.build(this.wind); this.world.u.uOvercast.value = smooth(13, 24, kn) * .75; this.world.light.intensity = 3.3 - 1.5 * smooth(13, 24, kn); this.world.bakeEnv(); this.save(); }, 120); }
-    setPause(p) { this.paused = p; $('pause').textContent = p ? 'Resume' : 'Pause'; }
-    nextCam() { const c = this.cams; c.mode = (c.mode + 1) % 4; c.az = c.el = 0; c.zoom = 1; c.jump = 1; $('cam').textContent = ['Chase view', 'Helm view', 'Sail view', 'Overhead'][c.mode]; }
+    setWind(kn) { this.wind.set(kn); $('wind').value = kn; $('windv').textContent = tr`${kn} kn`; for (const b of $('winds').children) b.setAttribute('aria-checked', +b.dataset.kn === kn); clearTimeout(this.wt); this.wt = setTimeout(() => { this.sea.build(this.wind); this.world.u.uOvercast.value = smooth(13, 24, kn) * .75; this.world.light.intensity = 3.3 - 1.5 * smooth(13, 24, kn); this.world.bakeEnv(); this.save(); }, 120); }
+    setPause(p) { this.paused = p; $('pause').textContent = p ? tr`Resume` : tr`Pause`; }
+    nextCam() { const c = this.cams; c.mode = (c.mode + 1) % 4; c.az = c.el = 0; c.zoom = 1; c.jump = 1; $('cam').textContent = [tr`Chase view`, tr`Helm view`, tr`Sail view`, tr`Overhead`][c.mode]; }
     say(t, s = 4) { this.msg = t; this.msgT = s; }
     state() { const m = this.me; return { ctl: this.keep ? { ...this.keep.ctl, tiller: 0 } : { ...m.ctl, tiller: 0, sheet: this.home ? this.home.sheet : m.ctl.sheet }, kn: this.keep ? this.keep.kn : this.race && this.race.C.race.kn ? this.race.kn0 : Math.round(this.wind.mean * KN), stars: this.stars, coach: this.assist.coach, push: this.assist.push, ui: this.ui, bests: this.bests, profile: this.profile, log: this.log, visits: this.visits, pos: [m.x, m.z, m.heading, m.u] }; }
     save() { try { const { pos, ...s } = this.state(); localStorage.setItem('catspaw', JSON.stringify(s)); } catch (e) { /* storage is optional */ } window.Online?.dirty(); }
@@ -459,44 +460,44 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       if (this.race) this.endRace(); const V = C.race, kn0 = Math.round(this.wind.mean * KN); this.wind.gust = V.gust; this.wind.chop = V.chop; this.world.setHills(V.hills, !!V.light); this.layCourse(C); this.setWind(V.kn || kn0); $('wind').disabled = !!V.kn;
       while (this.rivals.length < 3) { const i = this.rivals.length, [n, a, c, v] = this.pool[i], r = new Rival(i, this.wind, this.me.rig.id); r.view = this['rv' + i] || (this['rv' + i] = new BoatView(this.world, this.models, { number: n, rig: this.me.rig.id, accent: a, accentCss: c, vest: v, panel: a })); r.view.g.visible = r.view.wake.mesh.visible = true; r.view.wake.clear(); this.rivals.push(r); }
       const m = this.me; this.turn = undefined; m.reset(20, 52, this.wind.from - 60 * D); const c = { ...m.ctl }; m.settle(this.wind.from); m.ctl.sheet = c.autoSheet ? m.ctl.sheet : .5; this.view.wake.clear();
-      this.race = { C, kn0, t: -40, leg: 0, ok: false, done: 0, order: [] }; this.cams.h = m.heading; this.cams.jump = 1; $('race').textContent = 'Leave race'; document.body.classList.add('racing'); $('over').hidden = true; this.setPause(false); this.msgT = 0;
+      this.race = { C, kn0, t: -40, leg: 0, ok: false, done: 0, order: [] }; this.cams.h = m.heading; this.cams.jump = 1; $('race').textContent = tr`Leave race`; document.body.classList.add('racing'); $('over').hidden = true; this.setPause(false); this.msgT = 0;
     }
     endRace() {
-      const R = this.race; if (!R) return; this.rivals.forEach(r => { r.view.g.visible = r.view.wake.mesh.visible = false; }); this.rivals = []; this.race = null; $('race').textContent = 'Race'; document.body.classList.remove('racing'); $('over').hidden = true; $('wind').disabled = false;
+      const R = this.race; if (!R) return; this.rivals.forEach(r => { r.view.g.visible = r.view.wake.mesh.visible = false; }); this.rivals = []; this.race = null; $('race').textContent = tr`Race`; document.body.classList.remove('racing'); $('over').hidden = true; $('wind').disabled = false;
       this.wind.gust = this.wind.chop = 1; this.world.setHills(1, true); this.layCourse(COURSES.club); this.guide.update(null); this.setWind(R.C.race.kn ? R.kn0 : Math.round(this.wind.mean * KN));
     }
     raceStep(dt) {
-      const R = this.race, C = R.C, before = R.t; R.t += dt; for (const b of [this.me]) if (before < 0 && R.t >= 0) this.say(b.z < 0 ? 'Over early. Go back below the line' : 'Start!', 4);
+      const R = this.race, C = R.C, before = R.t; R.t += dt; for (const b of [this.me]) if (before < 0 && R.t >= 0) this.say(b.z < 0 ? tr`Over early. Go back below the line` : tr`Start!`, 4);
       const e = Course.track(C, R, this.me, R.t), s = C.legs[R.leg];
-      if (e === 'start') this.say('Clean start', 3); else if (e === 'thru') this.say('Through the gate', 3); else if (e === 'back') this.say('Go round the outside of a buoy, not back through the gate', 5);
-      else if (e === 'wrong') this.say('Wrong way round. Keep the mark on your left', 5); else if (e === 'leg') this.say(`Rounded. Next: ${Course.nameOf(s).toLowerCase()}`, 4); else if (e === 'finish') { R.order.push('You'); this.finish(); }
+      if (e === 'start') this.say(tr`Clean start`, 3); else if (e === 'thru') this.say(tr`Through the gate`, 3); else if (e === 'back') this.say(tr`Go round the outside of a buoy, not back through the gate`, 5);
+      else if (e === 'wrong') this.say(tr`Wrong way round. Keep the mark on your left`, 5); else if (e === 'leg') this.say(tr`Rounded. Next: ${Course.nameOf(s).toLowerCase()}`, 4); else if (e === 'finish') { R.order.push('You'); this.finish(); }
       for (const r of this.rivals) if (Course.track(C, r, r.b, R.t) === 'finish') R.order.push(r.name); else if (!r.ok && R.t > 0 && r.b.z < 0) r.ok = true;
     }
     finish() {
       const R = this.race, id = R.C.id, t = R.done, key = this.bestKey(id), old = this.bests[key]; R.better = !old || t < old; if (R.better) this.bests[key] = t;
-      const out = this.rivals.filter(r => !r.done).sort((a, b) => this.prog(b.b, b) - this.prog(a.b, a)).map(r => r.name); this.log.push({ r: id, c: this.me.rig.id, d: Date.now(), t: Math.round(t * 10) / 10, k: Math.round(this.wind.mean * KN), o: [...R.order, ...out], b: R.better ? 1 : 0 }); if (this.log.length > 1000) this.log.shift(); this.save(); R.show = 2.2; this.say(`Finished ${['first', 'second', 'third', 'fourth'][R.order.length - 1]}`, 4);
+      const out = this.rivals.filter(r => !r.done).sort((a, b) => this.prog(b.b, b) - this.prog(a.b, a)).map(r => r.name); this.log.push({ r: id, c: this.me.rig.id, d: Date.now(), t: Math.round(t * 10) / 10, k: Math.round(this.wind.mean * KN), o: [...R.order, ...out], b: R.better ? 1 : 0 }); if (this.log.length > 1000) this.log.shift(); this.save(); R.show = 2.2; this.say([tr`Finished first`, tr`Finished second`, tr`Finished third`, tr`Finished fourth`][R.order.length - 1], 4);
     }
     /** Result card: rivals still out on the course are filled in as they finish. */
     standings() {
       const R = this.race, pos = R.order.indexOf('You') + 1, best = this.bests[this.bestKey(R.C.id)], out = this.rivals.filter(r => !r.done).sort((a, b) => this.prog(b.b, b) - this.prog(a.b, a)).map(r => r.name), at = n => n === 'You' ? R.done : this.rivals.find(r => r.name === n).done;
-      $('over').querySelector('h2').textContent = pos === 1 ? 'You won' : `${['1st', '2nd', '3rd', '4th'][pos - 1]} of 4`; $('overt').textContent = `${R.C.race.name}: ${mmss(R.done)}${R.better ? ', your best time here' : `. Your best is ${mmss(best)}`}`;
-      const h = [...R.order, ...out].map(n => `<li${n === 'You' ? ' class="me"' : ''}><span>${n}</span><span>${out.includes(n) ? 'Still racing' : mmss(at(n))}</span></li>`).join(''); if (this.overH !== h) $('overl').innerHTML = this.overH = h;
+      $('over').querySelector('h2').textContent = pos === 1 ? tr`You won` : tr`${nth(pos)} of 4`; $('overt').textContent = R.better ? tr`${R.C.race.name}: ${mmss(R.done)}, your best time here` : tr`${R.C.race.name}: ${mmss(R.done)}. Your best is ${mmss(best)}`;
+      const h = [...R.order, ...out].map(n => `<li${n === 'You' ? ' class="me"' : ''}><span>${n === 'You' ? tr`You` : n}</span><span>${out.includes(n) ? tr`Still racing` : mmss(at(n))}</span></li>`).join(''); if (this.overH !== h) $('overl').innerHTML = this.overH = h;
     }
     /** Where to go now: name, distance, what to do, and the way there. */
     guidance() {
       const R = this.race, b = this.me, up = this.wind.from, s = R.ok ? R.C.legs[R.leg] : R.C.start; if (R.done) return null; const d = Course.away(s, b.x, b.z), wait = R.t < -9 && !R.ok, way = Course.route(R.C, R, b, up, R.t < 0), a = Course.along(way, 8) || Course.along(way, 2), rel = Math.abs(wrap(Math.atan2((way[1] || [b.x])[0] - b.x, -((way[1] || [0, b.z])[1] - b.z)) - up)), beat = way.some((p, i) => i && i < 3 && p[2]); let sub;
-      if (!R.ok) sub = R.t < 0 ? b.z < 1 ? 'Too close. Drop back below the line' : wait ? 'Wait below the line until the gun' : 'Sheet in and head for the line' : b.z < 0 ? 'Go back below the line, then cross it' : 'Cross between the buoy and the launch';
-      else if (s.k === 'gate' && R.thru) sub = 'Now turn up round either buoy'; else if (s.k === 'gate' && d < 45) sub = 'Sail between the two buoys'; else if (s.k === 'mark' && d < 26) sub = 'Turn round it, keep it on your left';
-      else if (beat) { const c = way[1], near = c[2] && Math.hypot(c[0] - b.x, c[1] - b.z) < 14; sub = near ? 'Tack now' : this.ui && this.ui.hide.includes('route') ? 'Upwind: zigzag towards it' : 'Upwind: follow the arrows'; } else sub = s.k === 'finish' ? 'Cross between the ends of the line' : rel > 2.3 ? 'Downwind: sail straight for it' : 'Reach: sail straight for it';
+      if (!R.ok) sub = R.t < 0 ? b.z < 1 ? tr`Too close. Drop back below the line` : wait ? tr`Wait below the line until the gun` : tr`Sheet in and head for the line` : b.z < 0 ? tr`Go back below the line, then cross it` : tr`Cross between the buoy and the launch`;
+      else if (s.k === 'gate' && R.thru) sub = tr`Now turn up round either buoy`; else if (s.k === 'gate' && d < 45) sub = tr`Sail between the two buoys`; else if (s.k === 'mark' && d < 26) sub = tr`Turn round it, keep it on your left`;
+      else if (beat) { const c = way[1], near = c[2] && Math.hypot(c[0] - b.x, c[1] - b.z) < 14; sub = near ? tr`Tack now` : this.ui && this.ui.hide.includes('route') ? tr`Upwind: zigzag towards it` : tr`Upwind: follow the arrows`; } else sub = s.k === 'finish' ? tr`Cross between the ends of the line` : rel > 2.3 ? tr`Downwind: sail straight for it` : tr`Reach: sail straight for it`;
       return { s, d, sub, way: wait ? null : way, dir: wait ? null : a && a[2] };
     }
     collide(dt) {
       const all = [this.me, ...this.rivals.map(r => r.b)];
       for (let i = 0; i < all.length; i++) {
         const a = all[i];
-        for (let j = i + 1; j < all.length; j++) { const b = all[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || .01; if (d < 2.7) { const k = (2.7 - d) * .5, ux = dx / d, uz = dz / d; a.x -= ux * k; a.z -= uz * k; b.x += ux * k; b.z += uz * k; a.u *= 1 - dt * 1.5; b.u *= 1 - dt * 1.5; if (!i) this.say('Contact. Starboard tack has right of way', 2); } }
-        for (const f of [...this.floats, this.launch]) { const big = f === this.launch, R = big ? 3.9 : 1.45, dx = a.x - f.x, dz = a.z - f.z, d = Math.hypot(dx, dz) || .01; if (d < R) { a.x += dx / d * (R - d); a.z += dz / d * (R - d); a.u *= 1 - dt * 3; if (!i) { this.touched = true; this.say(big ? 'You hit the launch' : 'You touched the mark', 2); } } }
-        const rr = Math.hypot(a.x, a.z); if (rr > 820) { a.x *= 820 / rr; a.z *= 820 / rr; if (!i) this.say('Shoal water. Turn back toward the course', 2); }
+        for (let j = i + 1; j < all.length; j++) { const b = all[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || .01; if (d < 2.7) { const k = (2.7 - d) * .5, ux = dx / d, uz = dz / d; a.x -= ux * k; a.z -= uz * k; b.x += ux * k; b.z += uz * k; a.u *= 1 - dt * 1.5; b.u *= 1 - dt * 1.5; if (!i) this.say(tr`Contact. Starboard tack has right of way`, 2); } }
+        for (const f of [...this.floats, this.launch]) { const big = f === this.launch, R = big ? 3.9 : 1.45, dx = a.x - f.x, dz = a.z - f.z, d = Math.hypot(dx, dz) || .01; if (d < R) { a.x += dx / d * (R - d); a.z += dz / d * (R - d); a.u *= 1 - dt * 3; if (!i) { this.touched = true; this.say(big ? tr`You hit the launch` : tr`You touched the mark`, 2); } } }
+        const rr = Math.hypot(a.x, a.z); if (rr > 820) { a.x *= 820 / rr; a.z *= 820 / rr; if (!i) this.say(tr`Shoal water. Turn back toward the course`, 2); }
       }
     }
 
@@ -517,7 +518,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       if (!T) { b.assist = 0; return; }
       T.t += dt; const over = side !== T.side, up = T.kind === 'tack', end = () => { this.turn = undefined; b.assist = 0; };
       if (b.capsized || s === -T.s || T.t > 14) return end();
-      if (over && !T.over) { T.over = true; if (s) this.say(up ? 'Through the wind. Let go and the boat settles on the new tack' : 'Gybed. Let go and the boat settles on the new side', 2.5); }
+      if (over && !T.over) { T.over = true; if (s) this.say(up ? tr`Through the wind. Let go and the boat settles on the new tack` : tr`Gybed. Let go and the boat settles on the new side`, 2.5); }
       if (!s && !T.go) {
         if (!T.over && !(up && A < 14 && b.r * T.s > .1)) return end();
         T.go = true; const want = up ? Math.max(A, 46) : Math.min(A, 165); T.course = b.windFrom + T.side * (T.over ? want : up ? 46 : 165) * D;
@@ -549,22 +550,22 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     /* ---------- the coach reads the same strip data the forces come from ---------- */
     advice() {
       const b = this.me, c = b.ctl, A = Math.abs(b.awa) / D, T = Math.abs(b.twa) / D, st = b.st, sh = b.shape, g = P.rigGuide(b.tws * KN, b.twa, b.rig), lee = -b.windward * b.heel / D;
-      if (b.capsized) return b.righting ? 'Coming up. Keep the sheet loose' : TOUCH ? 'Capsized. Press the button to right the boat' : 'Capsized. Climb on the daggerboard and press Space';
-      if (T < 26 && b.u < .9) return 'In irons. Hold the helm over and ease the sheet to fall off';
-      if (b.flap > .5) return T < 38 ? 'Pinching. Bear away until the sail fills' : 'Sail is luffing. Sheet in';
-      if (lee > 13) return c.cunningham < .7 || c.vang < .6 ? 'Overpowered. Cunningham and vang on, dump some sheet' : 'Overpowered. Ease the sheet and feather up';
-      if (A < 112 && st[2].sep > .55 && st[3].sep > .5) return 'Stalled low down. Ease the mainsheet';
-      if (T > 125 && c.sheet > .32) return 'Running. Ease the sheet right out';
-      if (T > 125 && c.board > .75) return 'Running. Lift the daggerboard part way';
-      if (T < 80 && c.board < .8) return 'Sliding sideways. Daggerboard fully down';
-      if (lee > 7) return 'Hike harder to flatten the boat';
-      if (A < 100 && st[5].fill < .55 && st[2].fill > .85) return 'Head is falling open. More vang';
-      if (A < 100 && st[5].sep > .5 && st[2].sep < .3) return 'Top of the leech is hooked. Ease the vang';
-      if (T < 95 && sh.draft > .462) return 'Draft has blown aft. Pull on the cunningham';
-      if (T < 95 && sh.draft < .345) return 'Draft too far forward. Ease the cunningham';
-      if (T < 80 && c.outhaul - g.outhaul < -.33) return 'Foot is too full for upwind. Outhaul on';
-      if (c.outhaul - g.outhaul > .36) return 'Foot is flat. Ease the outhaul for power';
-      return b.puff > .45 ? 'Gust. Hike, ease, then trim back in' : 'In the groove';
+      if (b.capsized) return b.righting ? tr`Coming up. Keep the sheet loose` : TOUCH ? tr`Capsized. Press the button to right the boat` : tr`Capsized. Climb on the daggerboard and press Space`;
+      if (T < 26 && b.u < .9) return tr`In irons. Hold the helm over and ease the sheet to fall off`;
+      if (b.flap > .5) return T < 38 ? tr`Pinching. Bear away until the sail fills` : tr`Sail is luffing. Sheet in`;
+      if (lee > 13) return c.cunningham < .7 || c.vang < .6 ? tr`Overpowered. Cunningham and vang on, dump some sheet` : tr`Overpowered. Ease the sheet and feather up`;
+      if (A < 112 && st[2].sep > .55 && st[3].sep > .5) return tr`Stalled low down. Ease the mainsheet`;
+      if (T > 125 && c.sheet > .32) return tr`Running. Ease the sheet right out`;
+      if (T > 125 && c.board > .75) return tr`Running. Lift the daggerboard part way`;
+      if (T < 80 && c.board < .8) return tr`Sliding sideways. Daggerboard fully down`;
+      if (lee > 7) return tr`Hike harder to flatten the boat`;
+      if (A < 100 && st[5].fill < .55 && st[2].fill > .85) return tr`Head is falling open. More vang`;
+      if (A < 100 && st[5].sep > .5 && st[2].sep < .3) return tr`Top of the leech is hooked. Ease the vang`;
+      if (T < 95 && sh.draft > .462) return tr`Draft has blown aft. Pull on the cunningham`;
+      if (T < 95 && sh.draft < .345) return tr`Draft too far forward. Ease the cunningham`;
+      if (T < 80 && c.outhaul - g.outhaul < -.33) return tr`Foot is too full for upwind. Outhaul on`;
+      if (c.outhaul - g.outhaul > .36) return tr`Foot is flat. Ease the outhaul for power`;
+      return b.puff > .45 ? tr`Gust. Hike, ease, then trim back in` : tr`In the groove`;
     }
 
     /* ---------- frame ---------- */
@@ -642,17 +643,17 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
 
     hud(dt) {
       const b = this.me, c = b.ctl, kn = b.sog * KN, tg = targetSpeed(b.tws * KN, b.twa, b.rig), pct = clamp(kn / Math.max(tg, .5) * 100, 0, 130), lee = -b.windward * b.heel / D;
-      $('kn').textContent = kn.toFixed(1); $('pct').style.width = Math.min(100, pct) + '%'; $('pctv').textContent = Math.abs(b.twa) < 28 * D ? 'No-go zone' : `${Math.round(pct)}% of target`;
-      $('heel').textContent = Math.abs(Math.round(b.heel / D)) + '°' + (Math.abs(b.heel) < 1.5 * D ? '' : lee > 0 ? ' leeward' : ' windward'); $('vmg').textContent = b.vmg.toFixed(1) === '-0.0' ? '0.0' : (b.vmg * KN).toFixed(1); $('twa').textContent = Math.abs(Math.round(b.twa / D)) + '°'; $('tws').textContent = (b.tws * KN).toFixed(0);
+      $('kn').textContent = num(kn, 1); $('pct').style.width = Math.min(100, pct) + '%'; $('pctv').textContent = Math.abs(b.twa) < 28 * D ? tr`No-go zone` : tr`${Math.round(pct)}% of target`;
+      $('heel').textContent = Math.abs(Math.round(b.heel / D)) + '°' + (Math.abs(b.heel) < 1.5 * D ? '' : ' ' + (lee > 0 ? tr`leeward` : tr`windward`)); $('vmg').textContent = num(b.vmg.toFixed(1) === '-0.0' ? 0 : b.vmg * KN, 1); $('twa').textContent = Math.abs(Math.round(b.twa / D)) + '°'; $('tws').textContent = (b.tws * KN).toFixed(0);
       const g = P.rigGuide(b.tws * KN, b.twa, b.rig); g.sheet = b.idealSheet(); if (c.autoHike) c.hike = clamp((b.crewY * b.face + .25) / 1.41, 0, 1);
       for (const q of CONTROLS) { $('c-' + q.id).style.setProperty('--v', Math.round(c[q.id] * 100) + '%'); const gg = $('g-' + q.id); gg.hidden = !this.assist.coach || g[q.id] === undefined; if (!gg.hidden) gg.style.left = (g[q.id] * 100).toFixed(1) + '%'; }
       $('stick').style.transform = `rotate(${c.tiller * 34}deg)`;
       this.msgT = (this.msgT || 0) - dt; const adv = this.advice(); if (adv !== this.advN) { this.advN = adv; this.advT = 0; } this.advT += dt; if (this.advT > .6) this.advShow = adv;
       const task = this.levelHud(), inLevel = !!this.level, urgent = b.capsized && !(inLevel && this.level.L.over), line = urgent ? adv : inLevel ? task : this.msgT > 0 ? this.msg : this.assist.coach && !(this.race && (this.w <= 600 || this.h <= 500)) ? this.advShow || '' : ''; if ($('tell').textContent !== line) $('tell').textContent = line; $('tell').hidden = !line; $('righting').hidden = !b.capsized || !!b.righting || inLevel && !this.readyToRight();
-      const R = this.race, tick = inLevel && this.level.mode === 'try' && this.level.L.count ? this.level.run : null; $('clock').hidden = !R && !tick; if (tick) $('clock').textContent = tick.clock < 0 ? `Gun in ${Math.ceil(-tick.clock)}` : `${tick.clock.toFixed(1)} s after the gun`;
+      const R = this.race, tick = inLevel && this.level.mode === 'try' && this.level.L.count ? this.level.run : null; $('clock').hidden = !R && !tick; if (tick) $('clock').textContent = tick.clock < 0 ? tr`Gun in ${Math.ceil(-tick.clock)}` : tr`${num(tick.clock, 1)} s after the gun`;
       $('nav').hidden = !this.nav;
       if (R) {
-        const t = R.done || R.t, all = [[this.prog(b, R), 'You'], ...this.rivals.map(r => [this.prog(r.b, r), r.name])].sort((a, z) => z[0] - a[0]), pos = R.done ? R.order.indexOf('You') + 1 : all.findIndex(a => a[1] === 'You') + 1, N = this.nav; $('clock').textContent = t < 0 ? `Start in ${mmss(Math.ceil(-t))}` : `${mmss(t)}, ${['1st', '2nd', '3rd', '4th'][pos - 1]} of 4`;
+        const t = R.done || R.t, all = [[this.prog(b, R), 'You'], ...this.rivals.map(r => [this.prog(r.b, r), r.name])].sort((a, z) => z[0] - a[0]), pos = R.done ? R.order.indexOf('You') + 1 : all.findIndex(a => a[1] === 'You') + 1, N = this.nav; $('clock').textContent = t < 0 ? tr`Start in ${mmss(Math.ceil(-t))}` : `${mmss(t)}, ${tr`${nth(pos)} of 4`}`;
         if (N) { const v = this.cam.getWorldDirection(this.camD || (this.camD = new THREE.Vector3())), top = this.cams.mode === 3 ? this.cams.h + this.cams.az : Math.atan2(v.x, -v.z); $('navarrow').style.visibility = N.dir === null || N.dir === undefined ? 'hidden' : ''; $('navarrow').style.transform = `rotate(${wrap((N.dir || 0) - top).toFixed(2)}rad)`; const n = `${Course.nameOf(N.s)}, ${Math.round(N.d)}\u00a0m`; if ($('navto').textContent !== n) $('navto').textContent = n; if ($('navsub').textContent !== N.sub) $('navsub').textContent = N.sub; }
         if (R.show > 0 && (R.show -= dt) <= 0) $('over').hidden = false; if (!$('over').hidden) this.standings();
       }
@@ -675,10 +676,10 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const arrow = (ang, col, s) => { g.save(); g.rotate(ang); g.fillStyle = col; g.beginPath(); g.moveTo(0, -r + 15 * s); g.lineTo(-7 * s, -r - 6 * s); g.lineTo(7 * s, -r - 6 * s); g.fill(); g.restore(); }; arrow(b.twa, '#102d38', 1.15); arrow(b.awa, '#1f62b0', .95);
     }
     sections() {                                                    // the sail cut at three heights, seen from above
-      const q = this.ctx('cuts'); if (!q) return; const [g, w, h] = q, b = this.me, sh = b.shape, rows = [[5, 'Head'], [3, 'Middle'], [1, 'Foot']], rh = h / 3, dir = b.windward > 0 ? 1 : -1; g.font = '500 13px Barlow, sans-serif'; g.textBaseline = 'middle';
+      const q = this.ctx('cuts'); if (!q) return; const [g, w, h] = q, b = this.me, sh = b.shape, rows = [[5, tr`Head#section`], [3, tr`Middle#section`], [1, tr`Foot#section`]], rh = h / 3, dir = b.windward > 0 ? 1 : -1; g.font = '500 13px Barlow, sans-serif'; g.textBaseline = 'middle';
       rows.forEach(([i, name], n) => {
         const s = b.rig.strips[i], o = b.st[i], x0 = 58, L = (w - x0 - 12) * lerp(.62, 1, s.c / 2.5), y = rh * (n + .5) + 9, f = P.camberAt(sh, s.h), p = sh.draft, tw = P.twistAt(sh, s.h) * .9;
-        const bad = o.fill < .55 ? 'luffing' : o.sep > .5 && Math.abs(b.awa) < 115 * D ? 'stalled' : '';
+        const bad = o.fill < .55 ? tr`luffing` : o.sep > .5 && Math.abs(b.awa) < 115 * D ? tr`stalled` : '';
         g.fillStyle = '#102d38'; g.fillText(name, 0, y - 6); g.fillStyle = bad ? '#b8301c' : 'rgba(16,45,56,.72)'; g.fillText(bad || `${(f * 100).toFixed(0)}%`, 0, y + 9);
         g.save(); g.translate(x0, y); g.rotate(-tw * .55); g.strokeStyle = 'rgba(16,45,56,.3)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, 0); g.lineTo(L, 0); g.stroke();
         g.strokeStyle = bad ? '#b8301c' : '#1c6f80'; g.lineWidth = 3; g.beginPath(); for (let u = 0; u <= 1.001; u += .04) { const z = u < p ? (2 * p * u - u * u) / (p * p) : (1 - 2 * p + 2 * p * u - u * u) / ((1 - p) * (1 - p)), fl = (1 - o.fill) * Math.sin(u * 9 - this.time * 16 + i) * .05 * u; const Y = -(f * z * Math.max(o.fill, .15) + fl) * L * 1.25; u ? g.lineTo(u * L, Y) : g.moveTo(0, Y); } g.stroke();
@@ -699,6 +700,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     }
   }
   const star = n => [1, 2, 3].map(k => `<svg viewBox="0 0 24 24"${k <= n ? ' class="y"' : ''} aria-hidden="true"><path d="M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3l-5.3-5 7.2-.9z"/></svg>`).join('');
+  const nth = n => [tr`1st`, tr`2nd`, tr`3rd`, tr`4th`][n - 1];
   const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   window.Game = Game; window.Rival = Rival; window.targetSpeed = targetSpeed; window.AUTO_LINES = AUTO; window.TOUCH_UI = TOUCH;
 })();

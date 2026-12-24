@@ -9,32 +9,32 @@
   const trapezoid = L => ({ 1: [0, -L], 2: [-130, 75 - L], 3: [-117, 45], '3g': gate(-130, 45), '4g': gate(0, -28), finish: [[-66, 28], [-66, 58]] });
 
   const RACES = [
-    { id: 'club', area: 'Home', name: 'Club race', place: 'Home waters', kn: 0, gust: 1, chop: 1, hills: 1, light: true, about: 'A single triangle in whatever wind you picked in the main menu. A good first race.', water: 'Depends on the wind',
-      marks: { 1: [0, -260], 2: [-140, -120], 3: [0, 48] }, order: ['1', '2', '3'], shape: 'Triangle' },
-    { id: 'kristal', area: 'Senec, Slnečné jazerá', name: 'Krištáľový pohár', place: 'Slnečné jazerá, Senec, Slovakia', kn: 9, gust: 1.15, chop: .5, hills: .1, about: 'The spring regatta of Yacht Club Slovan. A small lake, flat water and a short course twice round.', water: 'Flat lake',
-      marks: { 1: [0, -150], '2g': gate(0, -26) }, order: ['1', '2g', '1'], finish: [BOAT, PIN], shape: 'Up and down, twice' },
-    { id: 'slovan', area: 'Senec, Slnečné jazerá', name: 'Pohár Slovana', place: 'Slnečné jazerá, Senec, Slovakia', kn: 8, gust: 1.5, chop: .5, hills: .1, about: 'The autumn regatta of Yacht Club Slovan, sailed in memory of Tonka Malá. Light wind that shifts a lot, so watch the arrows on the beat.', water: 'Flat lake',
-      marks: { 1: [0, -125], 2: [-78, -46], 3: [0, 34] }, order: ['1', '2', '3', '1', '3'], shape: 'Triangle, then up and down' },
-    { id: 'mladez', area: 'Senec, Slnečné jazerá', name: 'Pohár mládeže', place: 'Slnečné jazerá, Senec, Slovakia', kn: 10, gust: 1.2, chop: .5, hills: .1, about: 'The youth cup that opens the season at Jachtársky klub Tatran in March. One lap of a small triangle, the shortest race here.', water: 'Flat lake',
-      marks: { 1: [0, -135], 2: [-84, -52], 3: [0, 36] }, order: ['1', '2', '3'], shape: 'Small triangle' },
-    { id: 'tatran', area: 'Senec, Slnečné jazerá', name: 'Tatran cup', place: 'Slnečné jazerá, Senec, Slovakia', kn: 11, gust: 1.1, chop: .5, hills: .1, about: 'The September regatta of Jachtársky klub Tatran. Two laps straight up and down through a gate, then a beat to the line: tacks and gate roundings decide it.', water: 'Flat lake',
-      marks: { 1: [0, -120], '2g': gate(0, 40) }, order: ['1', '2g', '1', '2g'], shape: 'Up and down, twice, upwind finish' },
-    { id: 'jesenna', area: 'Senec, Slnečné jazerá', name: 'Jesenná regata', place: 'Slnečné jazerá, Senec, Slovakia', kn: 14, gust: 1.45, chop: .6, hills: .1, about: 'The October regatta of Jachtársky klub Tatran, last of the season. Cold autumn wind that comes in hard gusts.', water: 'Flat lake, dark gusts',
-      marks: { 1: [0, -150], 2: [-92, -58], 3: [0, 36] }, order: ['1', '3', '1', '2', '3'], shape: 'Up and down, then triangle' },
-    { id: 'balnea', area: 'Piešťany, Sĺňava', name: 'Balnea Cup', place: 'Yacht Club Sĺňava, Piešťany, Slovakia', kn: 10, gust: 1, chop: .65, hills: .45, about: 'The big regatta of Yacht Club Sĺňava at the turn of May and June, sailed on the reservoir beside the spa town. Outer trapezoid course.', water: 'Small reservoir waves',
-      marks: trapezoid(180), order: ['1', '2', '3g', '2', '3'], shape: 'Outer trapezoid (O2)' },
-    { id: 'slnava', area: 'Piešťany, Sĺňava', name: 'Veľká cena Sĺňavy', place: 'Yacht Club Sĺňava, Piešťany, Slovakia', kn: 13, gust: 1.15, chop: .75, hills: .45, about: 'The June grand prix of Sĺňava. More wind and a longer triangle with an extra lap up and down.', water: 'Small reservoir waves',
-      marks: { 1: [0, -195], 2: [-118, -82], 3: [0, 42] }, order: ['1', '2', '3', '1', '3'], shape: 'Triangle, then up and down' },
-    { id: 'memorial', area: 'Piešťany, Sĺňava', name: 'Orviský – Čulen memoriál', place: 'Yacht Club Sĺňava, Piešťany, Slovakia', kn: 8, gust: 1.25, chop: .6, hills: .45, about: 'The September memorial regatta at Sĺňava. Light early autumn wind, so keep the boat moving. Inner trapezoid course.', water: 'Nearly flat',
-      marks: trapezoid(165), order: ['1', '4g', '1', '2', '3'], shape: 'Inner trapezoid (I2)' },
-    { id: 'attersee', area: 'Abroad', name: 'EurILCA Europa Cup Austria', place: 'Union Yacht Club Attersee, Austria', kn: 11, gust: .8, chop: .75, hills: 1.5, about: 'The Austrian round of the Europa Cup, in the steady Rosenwind the lake is known for. Outer trapezoid course.', water: 'Short lake chop',
-      marks: trapezoid(205), order: ['1', '2', '3g', '2', '3'], shape: 'Outer trapezoid (O2)' },
-    { id: 'garda', area: 'Abroad', name: 'EurILCA Europa Cup Italy', place: 'Riva del Garda, Italy', kn: 16, gust: .7, chop: .8, hills: 2.3, about: 'The afternoon Ora blowing up the lake between the cliffs. Strong and steady: hike hard. Inner trapezoid course.', water: 'Lake waves',
-      marks: trapezoid(230), order: ['1', '4g', '1', '2', '3'], shape: 'Inner trapezoid (I2)' },
-    { id: 'kiel', area: 'Abroad', name: 'Kieler Woche', place: 'Kiel-Schilksee, Germany', kn: 14, gust: 1.2, chop: 1.15, hills: .16, light: true, about: 'Open Baltic water with changeable wind and a real sea running. Outer trapezoid course.', water: 'Baltic waves',
-      marks: trapezoid(250), order: ['1', '2', '3g', '2', '3'], shape: 'Outer trapezoid (O2)' },
-    { id: 'hyeres', area: 'Abroad', name: 'Semaine Olympique Française', place: 'Hyères, France', kn: 19, gust: 1.25, chop: 1.1, hills: .9, light: true, about: 'Mistral. The hardest race here: big gusts and steep waves. Inner trapezoid course.', water: 'Steep sea',
-      marks: trapezoid(260), order: ['1', '4g', '1', '2', '3'], shape: 'Inner trapezoid (I2)' }
+    { id: 'club', area: tr`Home#area`, name: tr`Club race`, place: tr`Home waters`, kn: 0, gust: 1, chop: 1, hills: 1, light: true, about: tr`A single triangle in whatever wind you picked in the main menu. A good first race.`, water: tr`Depends on the wind`,
+      marks: { 1: [0, -260], 2: [-140, -120], 3: [0, 48] }, order: ['1', '2', '3'], shape: tr`Triangle` },
+    { id: 'kristal', area: 'Senec, Slnečné jazerá', name: 'Krištáľový pohár', place: tr`Slnečné jazerá, Senec, Slovakia`, kn: 9, gust: 1.15, chop: .5, hills: .1, about: tr`The spring regatta of Yacht Club Slovan. A small lake, flat water and a short course twice round.`, water: tr`Flat lake`,
+      marks: { 1: [0, -150], '2g': gate(0, -26) }, order: ['1', '2g', '1'], finish: [BOAT, PIN], shape: tr`Up and down, twice` },
+    { id: 'slovan', area: 'Senec, Slnečné jazerá', name: 'Pohár Slovana', place: tr`Slnečné jazerá, Senec, Slovakia`, kn: 8, gust: 1.5, chop: .5, hills: .1, about: tr`The autumn regatta of Yacht Club Slovan, sailed in memory of Tonka Malá. Light wind that shifts a lot, so watch the arrows on the beat.`, water: tr`Flat lake`,
+      marks: { 1: [0, -125], 2: [-78, -46], 3: [0, 34] }, order: ['1', '2', '3', '1', '3'], shape: tr`Triangle, then up and down` },
+    { id: 'mladez', area: 'Senec, Slnečné jazerá', name: 'Pohár mládeže', place: tr`Slnečné jazerá, Senec, Slovakia`, kn: 10, gust: 1.2, chop: .5, hills: .1, about: tr`The youth cup that opens the season at Jachtársky klub Tatran in March. One lap of a small triangle, the shortest race here.`, water: tr`Flat lake`,
+      marks: { 1: [0, -135], 2: [-84, -52], 3: [0, 36] }, order: ['1', '2', '3'], shape: tr`Small triangle` },
+    { id: 'tatran', area: 'Senec, Slnečné jazerá', name: 'Tatran cup', place: tr`Slnečné jazerá, Senec, Slovakia`, kn: 11, gust: 1.1, chop: .5, hills: .1, about: tr`The September regatta of Jachtársky klub Tatran. Two laps straight up and down through a gate, then a beat to the line: tacks and gate roundings decide it.`, water: tr`Flat lake`,
+      marks: { 1: [0, -120], '2g': gate(0, 40) }, order: ['1', '2g', '1', '2g'], shape: tr`Up and down, twice, upwind finish` },
+    { id: 'jesenna', area: 'Senec, Slnečné jazerá', name: 'Jesenná regata', place: tr`Slnečné jazerá, Senec, Slovakia`, kn: 14, gust: 1.45, chop: .6, hills: .1, about: tr`The October regatta of Jachtársky klub Tatran, last of the season. Cold autumn wind that comes in hard gusts.`, water: tr`Flat lake, dark gusts`,
+      marks: { 1: [0, -150], 2: [-92, -58], 3: [0, 36] }, order: ['1', '3', '1', '2', '3'], shape: tr`Up and down, then triangle` },
+    { id: 'balnea', area: 'Piešťany, Sĺňava', name: 'Balnea Cup', place: tr`Yacht Club Sĺňava, Piešťany, Slovakia`, kn: 10, gust: 1, chop: .65, hills: .45, about: tr`The big regatta of Yacht Club Sĺňava at the turn of May and June, sailed on the reservoir beside the spa town. Outer trapezoid course.`, water: tr`Small reservoir waves`,
+      marks: trapezoid(180), order: ['1', '2', '3g', '2', '3'], shape: tr`Outer trapezoid (O2)` },
+    { id: 'slnava', area: 'Piešťany, Sĺňava', name: 'Veľká cena Sĺňavy', place: tr`Yacht Club Sĺňava, Piešťany, Slovakia`, kn: 13, gust: 1.15, chop: .75, hills: .45, about: tr`The June grand prix of Sĺňava. More wind and a longer triangle with an extra lap up and down.`, water: tr`Small reservoir waves`,
+      marks: { 1: [0, -195], 2: [-118, -82], 3: [0, 42] }, order: ['1', '2', '3', '1', '3'], shape: tr`Triangle, then up and down` },
+    { id: 'memorial', area: 'Piešťany, Sĺňava', name: 'Orviský – Čulen memoriál', place: tr`Yacht Club Sĺňava, Piešťany, Slovakia`, kn: 8, gust: 1.25, chop: .6, hills: .45, about: tr`The September memorial regatta at Sĺňava. Light early autumn wind, so keep the boat moving. Inner trapezoid course.`, water: tr`Nearly flat`,
+      marks: trapezoid(165), order: ['1', '4g', '1', '2', '3'], shape: tr`Inner trapezoid (I2)` },
+    { id: 'attersee', area: tr`Abroad`, name: 'EurILCA Europa Cup Austria', place: tr`Union Yacht Club Attersee, Austria`, kn: 11, gust: .8, chop: .75, hills: 1.5, about: tr`The Austrian round of the Europa Cup, in the steady Rosenwind the lake is known for. Outer trapezoid course.`, water: tr`Short lake chop`,
+      marks: trapezoid(205), order: ['1', '2', '3g', '2', '3'], shape: tr`Outer trapezoid (O2)` },
+    { id: 'garda', area: tr`Abroad`, name: 'EurILCA Europa Cup Italy', place: tr`Riva del Garda, Italy`, kn: 16, gust: .7, chop: .8, hills: 2.3, about: tr`The afternoon Ora blowing up the lake between the cliffs. Strong and steady: hike hard. Inner trapezoid course.`, water: tr`Lake waves`,
+      marks: trapezoid(230), order: ['1', '4g', '1', '2', '3'], shape: tr`Inner trapezoid (I2)` },
+    { id: 'kiel', area: tr`Abroad`, name: 'Kieler Woche', place: tr`Kiel-Schilksee, Germany`, kn: 14, gust: 1.2, chop: 1.15, hills: .16, light: true, about: tr`Open Baltic water with changeable wind and a real sea running. Outer trapezoid course.`, water: tr`Baltic waves`,
+      marks: trapezoid(250), order: ['1', '2', '3g', '2', '3'], shape: tr`Outer trapezoid (O2)` },
+    { id: 'hyeres', area: tr`Abroad`, name: 'Semaine Olympique Française', place: tr`Hyères, France`, kn: 19, gust: 1.25, chop: 1.1, hills: .9, light: true, about: tr`Mistral. The hardest race here: big gusts and steep waves. Inner trapezoid course.`, water: tr`Steep sea`,
+      marks: trapezoid(260), order: ['1', '4g', '1', '2', '3'], shape: tr`Inner trapezoid (I2)` }
   ];
 
   const mid = ([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], unit = (x, z) => { const d = hyp(x, z) || 1; return [x / d, z / d]; };
@@ -51,8 +51,8 @@
     seen.add(BOAT.join()); add(PIN, '', 1); for (const s of stops) { if (s.k === 'mark') add(s.c, s.id); else { add(s.a, s.k === 'gate' ? s.id : '', s.k !== 'gate'); add(s.b, s.k === 'gate' ? s.id : '', s.k !== 'gate'); } }
     return C;
   }
-  const nameOf = s => s.k === 'finish' ? 'Finish' : s.k === 'line' ? 'Start line' : s.k === 'gate' ? `Gate ${s.id}` : `Mark ${s.id}`;
-  const orderText = C => ['Start', ...C.legs.map(s => s.k === 'finish' ? 'Finish' : s.k === 'gate' ? `${s.id}s/${s.id}p` : s.id)].join(' – ');
+  const nameOf = s => s.k === 'finish' ? tr`Finish` : s.k === 'line' ? tr`Start line` : s.k === 'gate' ? tr`Gate ${s.id}` : tr`Mark ${s.id}`;
+  const orderText = C => [tr`Start`, ...C.legs.map(s => s.k === 'finish' ? tr`Finish` : s.k === 'gate' ? tr`${s.id}s/${s.id}p` : s.id)].join(' – ');
 
   /** Did p0 → p1 go over the line a–b in direction n (1), against it (-1), or not at all (0)? */
   function crossed(L, x0, z0, x1, z1) {
@@ -148,8 +148,8 @@
     }
     g.fillStyle = '#102d38'; const bx = X(C.boat[0]), bz = Z(C.boat[1]), k = big ? 6 : 3.4; g.fillRect(bx - k * .6, bz - k, k * 1.2, k * 2);
     if (big) {
-      g.font = '600 15px Barlow, sans-serif'; g.fillStyle = '#102d38'; const name = C.own ? 'Start' : 'Start and finish', fits = bx + 18 + g.measureText(name).width < w; g.textAlign = fits ? 'left' : 'right'; g.fillText(name, fits ? bx + 12 : w - 8, fits ? bz : bz - 17); if (C.own) { const f = L[L.length - 1]; g.textAlign = 'center'; g.fillText('Finish', X(f.c[0]), Z(f.b[1]) + 15); }
-      g.textAlign = 'left'; g.save(); g.translate(20, 14); g.beginPath(); g.moveTo(0, 28); g.lineTo(-8, 14); g.lineTo(8, 14); g.fill(); g.fillRect(-1.5, 0, 3, 15); g.restore(); g.fillText('Wind', 36, 27);
+      g.font = '600 15px Barlow, sans-serif'; g.fillStyle = '#102d38'; const name = C.own ? tr`Start` : tr`Start and finish`, fits = bx + 18 + g.measureText(name).width < w; g.textAlign = fits ? 'left' : 'right'; g.fillText(name, fits ? bx + 12 : w - 8, fits ? bz : bz - 17); if (C.own) { const f = L[L.length - 1]; g.textAlign = 'center'; g.fillText(tr`Finish`, X(f.c[0]), Z(f.b[1]) + 15); }
+      g.textAlign = 'left'; g.save(); g.translate(20, 14); g.beginPath(); g.moveTo(0, 28); g.lineTo(-8, 14); g.lineTo(8, 14); g.fill(); g.fillRect(-1.5, 0, 3, 15); g.restore(); g.fillText(tr`Wind`, 36, 27);
     }
     return { X, Z, s, pts };
   }
@@ -178,7 +178,7 @@
       if (s.a) { const len = hyp(s.b[0] - s.a[0], s.b[1] - s.a[1]), N = Math.min(24, Math.round(len / 3.4)); q.identity(); for (let i = 1; i < N; i++) { const t = i / N, x = s.a[0] + (s.b[0] - s.a[0]) * t, z = s.a[1] + (s.b[1] - s.a[1]) * t; m.compose(p.set(x, sea.height(x, z) + .1, z), q, k.set(1, 1, 1)); this.dots.setMatrixAt(n++, m); } this.dots.material.color.set(s.k === 'line' ? green ? 0x35d07f : 0xff4326 : s.k === 'finish' ? 0x35d07f : 0xff8a3a); }
       this.dots.count = n; this.dots.instanceMatrix.needsUpdate = true;
       const at = s.a ? [s.a, s.b] : [s.c]; this.beams.forEach((b, i) => { b.visible = !!at[i]; if (at[i]) { const f = clamp(d / 220, .1, .8); b.position.set(at[i][0], 1.8, at[i][1]); b.scale.set(f, 1, f); } });
-      const [tex, r] = this.label(s.k === 'line' ? 'Start' : s.k === 'finish' ? 'Finish' : s.id), z = tall ? .075 : .062; if (this.tag.material.map !== tex) { this.tag.material.map = tex; this.tag.material.needsUpdate = true; } this.tag.scale.set(z * r, z, 1); this.tag.position.set(s.c[0], (s.a ? 2.4 : 2.8) + Math.min(7, d * .06), s.c[1]);
+      const [tex, r] = this.label(s.k === 'line' ? tr`Start` : s.k === 'finish' ? tr`Finish` : s.id), z = tall ? .075 : .062; if (this.tag.material.map !== tex) { this.tag.material.map = tex; this.tag.material.needsUpdate = true; } this.tag.scale.set(z * r, z, 1); this.tag.position.set(s.c[0], (s.a ? 2.4 : 2.8) + Math.min(7, d * .06), s.c[1]);
     }
   }
 

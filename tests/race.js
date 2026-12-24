@@ -1,7 +1,7 @@
 // node tests/race.js [race id|all] [knots or 0] [wind pattern]   Sails a whole regatta headless with the real race logic: three rivals, and a "you" that only follows the arrows. RIG=4, 6 (default) or 7 picks the sail
 const P = require('../js/physics.js'); const rig = process.env.RIG || '6';
 globalThis.window = globalThis; window.Phys = P; globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {};
-require('../js/targets.js'); require('../js/races.js'); require('../js/game.js');
+require('../js/i18n.js'); require('../js/targets.js'); require('../js/races.js'); require('../js/game.js');
 const ids = !process.argv[2] || process.argv[2] === 'all' ? RACES.map(r => r.id) : [process.argv[2]]; let bad = 0;
 for (const id of ids) {
   const V = RACES.find(r => r.id === id), C = window.COURSE = COURSES[id], kn = +process.argv[3] || V.kn || 12, wind = new P.Wind(kn, 0); wind.gust = V.gust; wind.chop = V.chop; wind.t = +process.argv[4] || 20; const sea = new P.Sea(wind);

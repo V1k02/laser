@@ -1,0 +1,18 @@
+// node tests/lang.js [list]   Every English text in the page and the scripts must have a Slovak one that takes the same values, and nothing in js/sk.js may be left over.
+// "list" prints the texts, one per line
+const fs = require('fs'), dir = require('path').join(__dirname, '..'); globalThis.window = globalThis; try { require('../js/sk.js'); } catch (e) { window.SK = {}; }
+const found = new Map(), add = (k, where) => { if (!found.has(k)) found.set(k, where); };
+/** Collects tr`...` templates, also the ones inside the values of others. */
+function scan(s, where) {
+  const tpl = i => { let key = ''; for (;;) { const c = s[i]; if (c === undefined) throw Error('open template in ' + where); if (c === '\\') { key += JSON.parse(`"${s[i + 1] === 'u' ? s.slice(i, i += 6) : (i += 2, s[i - 1] === '`' ? '`' : '\\' + s[i - 1])}"`); continue; } if (c === '`') return [key, i + 1]; if (c === '$' && s[i + 1] === '{') { let d = 1, j = i + 2; while (d) { if (s[j] === '`') { j = tpl(j + 1)[1]; continue; } if (s[j] === "'") { j = s.indexOf("'", j + 1) + 1; continue; } if (s[j] === '{') d++; if (s[j] === '}') d--; j++; } key += '{}'; i = j; continue; } key += c; i++; } };
+  for (const m of s.matchAll(/\btr`/g)) add(tpl(m.index + 3)[0], where);
+}
+for (const f of ['game', 'school', 'races', 'parts', 'club', 'online']) scan(fs.readFileSync(`${dir}/js/${f}.js`, 'utf8'), f);
+const html = fs.readFileSync(dir + '/index.html', 'utf8'), body = html.slice(html.indexOf('<body')); scan(body, 'page');
+const mark = body.replace(/<script[^]*?<\/script>/g, '').replace(/<button role="radio" data-lang[^]*?<\/button>/g, m => m.match(/aria-label="[^"]*"/)[0].replace(/^/, '<i ') + '>');
+for (const m of mark.matchAll(/aria-label="([^"]*)"/g)) add(m[1], 'page'); for (const t of mark.replace(/<[^>]*>/g, '\n\n').split('\n\n')) { const k = t.replace(/\s+/g, ' ').trim(); if (/[a-z]/i.test(k)) add(k, 'page'); }
+if (process.argv[2] === 'list') { for (const [k, w] of found) console.log(w + '\t' + k); process.exit(); }
+let bad = 0; const no = (...a) => { bad++; console.log('FAIL', ...a); }, holes = t => (t.match(/\{\d*\}/g) || []).length;
+for (const [k, w] of found) { const t = SK[k]; if (t === undefined) no(`no Slovak for (${w}):`, k); else if (typeof t === 'function' ? t.length > holes(k) : holes(t) !== holes(k)) no('different values:', k, '|', String(t)); else if (typeof t === 'string' && !t.trim()) no('empty:', k); }
+for (const k in SK) if (!found.has(k)) no('not used any more:', k);
+console.log(bad ? `${bad} FAILED` : `all ok, ${found.size} texts`); process.exitCode = bad ? 1 : 0;

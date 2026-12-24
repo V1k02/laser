@@ -1,7 +1,7 @@
 // node tests/register.js   Accounts: merging two devices, points, club ranking. With the Firebase emulator running it also attacks firestore.rules:
 // npx firebase-tools emulators:exec --project demo-catspaw "node tests/register.js"
 const P = require('../js/physics.js'); globalThis.window = globalThis; window.Phys = P; globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {};
-require('../js/targets.js'); require('../js/races.js'); window.LEVELS = [{ id: 'tack' }, { id: 'gybe' }]; require('../js/online.js');
+require('../js/i18n.js'); require('../js/targets.js'); require('../js/races.js'); window.LEVELS = [{ id: 'tack' }, { id: 'gybe' }]; require('../js/online.js');
 const O = window.Online; let bad = 0; const ok = (what, v) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', what); }, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const win = ['You', 'Tern', 'Dunlin', 'Plover'], third = ['Tern', 'Dunlin', 'You', 'Plover'], L = (r, d, o = win, t = 400) => ({ r, c: '6', d, t, k: 12, o, b: 0 });
 const phone = { profile: { name: 'Old', at: 5, photo: 'x', rig: '6' }, log: [L('garda', 1), L('kiel', 3, third)], stars: { tack: 2, gybe: 1 }, bests: { 'garda/6': 400, kiel: 500 } }, pc = { profile: { name: 'New', at: 9, club: 'JK Tatran Senec' }, log: [L('garda', 1), L('balnea', 2)], stars: { tack: 1, gybe: 3 }, bests: { 'garda/6': 390 } }, m = O.merge(phone, pc);

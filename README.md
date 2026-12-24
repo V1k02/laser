@@ -42,6 +42,8 @@ Eighteen levels, from finding the wind to roll tacks. Each one explains a skill,
 - `js/rig.js`: bending mast, cloth sail, ropes, telltales and the sailor.
 - `js/world.js`: sky, sea, coast, wakes and spray.
 - `js/game.js`: input, instruments, trim coach, race flow and rivals.
+- `js/i18n.js`: the two languages. Any text shown to the player is written as ``tr`Gust in ${n}` `` and looked up in `js/sk.js`; a word that needs two translations carries a note, as in ``tr`Tack#corner` ``. EN / SK on the main menu switches, and the choice is remembered in the browser.
+- `js/sk.js`: all of it in Slovak, with the sailing glossary it follows at the top. Correct a translation here.
 - `js/races.js`: the regattas, their courses, mark rounding, the route shown to the player, and the course map.
 - `js/school.js`: the training levels, their demonstrations and scoring.
 - `js/parts.js`: Boat parts, at the top of Training. The boat on its own, every part tappable, with its name, purpose and use. A part is a set of triangles of the model, picked by material and position in the `PARTS` list, so changing `blender/models.glb` can move a part out of its rule; the console then warns.
@@ -71,6 +73,7 @@ node tests/helm.js               # tacks and gybes as a player does them
 node tests/school.js              # sails every training level
 node tests/race.js garda         # one regatta: three rivals, and a boat that only follows the arrows (no name runs all)
 RIG=7 node tests/helm.js         # the same with another sail: 4, 6 (default) or 7; works for every test above
+node tests/lang.js               # every text has a Slovak translation, and none is left over
 node tests/register.js           # accounts: merging two devices, points, clubs
 npx firebase-tools emulators:exec --project demo-catspaw "node tests/register.js"   # the same, and attacks on firestore.rules (needs Java)
 node tests/make_targets.js > js/targets.js   # after changing the physics: target speeds for each sail
