@@ -7,7 +7,8 @@
   const LINES = { sheet: 0x2f5d73, vang: 0xb8301c, cunningham: 0x2f8a4e, outhaul: 0x1f62b0 };
 
   /* ---------- sailcloth ---------- */
-  function sailTexture(number, accent, mirror, nat) {
+  const TRIM = { 6: '#1c5fc4', 4: '#f5780f' };                       // edges and head of the sail by class; the ILCA 7 stays white
+  function sailTexture(number, accent, mirror, nat, trim) {
     const W = 1024, H = 2048, c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
     if (mirror) { g.translate(W, 0); g.scale(-1, 1); }              // drawn as seen from this side, so numbers always read
@@ -21,7 +22,8 @@
       g.strokeStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(0, y + 5); g.lineTo(W, y + 5 - 26 * (mirror ? -1 : 1)); g.stroke();
     }
     const tri = (pts, f) => { g.fillStyle = f; g.beginPath(); pts.forEach(([u, h], i) => i ? g.lineTo(X(u), Y(h)) : g.moveTo(X(u), Y(h))); g.fill(); };
-    tri([[0, 0], [.17, 0], [0, .075]], 'rgba(170,176,178,.6)'); tri([[1, 0], [.82, 0], [1, .085]], 'rgba(170,176,178,.6)'); tri([[0, .9], [1, .93], [1, 1], [0, 1]], 'rgba(170,176,178,.5)');
+    tri([[0, 0], [.17, 0], [0, .075]], 'rgba(170,176,178,.6)'); tri([[1, 0], [.82, 0], [1, .085]], 'rgba(170,176,178,.6)'); tri([[0, .9], [1, .93], [1, 1], [0, 1]], trim || 'rgba(170,176,178,.5)');
+    if (trim) { tri([[0, 0], [.045, 0], [.045, 1], [0, 1]], trim); tri([[.975, 0], [1, 0], [1, 1], [.95, 1]], trim); }   // along the mast, and a tape down the back edge
     for (const [h, l] of [[.26, .30], [.49, .36], [.72, .44]]) {     // battens
       const y = Y(h); g.fillStyle = 'rgba(205,205,198,.95)'; g.fillRect(Math.min(X(1 - l), X(1)), y - 13, l * W, 26);
       g.strokeStyle = 'rgba(110,120,125,.5)'; g.strokeRect(Math.min(X(1 - l), X(1)), y - 13, l * W, 26);
@@ -161,7 +163,13 @@
   /* ---------- one complete boat ---------- */
   class BoatView {
     /** New letters and number on the sail. */
-    setNumber(number, nat) { const o = this.opt; if (o.number === number && o.nat === nat) return; o.number = number; o.nat = nat; for (const [m, mirror] of this.cloth) { m.map.dispose(); m.map = sailTexture(number, o.sailMark || o.accentCss, mirror, nat); } }
+    setNumber(number, nat) { const o = this.opt; if (o.number === number && o.nat === nat) return; o.number = number; o.nat = nat; this.paint(); }
+    /** Draws the cloth again: number, letters and the colour of the class. */
+    paint() {
+      const o = this.opt, trim = TRIM[o.rig]; for (const [m, mirror] of this.cloth) { m.map.dispose(); m.map = sailTexture(o.number, o.sailMark || o.accentCss, mirror, o.nat, trim); }
+      this.trimEdges();
+    }
+    trimEdges() { const trim = TRIM[this.opt.rig], L = this.rope.leech.mesh.material; this.sleeve.mesh.material.color.set(trim || 0xe6e4db); L.color.set(trim || 0xd5d8d6); L.emissive.set(trim || 0xd9d6ca); }
     constructor(world, models, opt) {
       this.opt = opt;
       this.world = world; this.g = new THREE.Group(); this.g.rotation.order = 'YZX'; world.scene.add(this.g);
@@ -180,7 +188,7 @@
       this.geo = sailGeometry(); this.sail = new THREE.Group(); this.g.add(this.sail);
       this.uni = { uSunV: { value: V() }, uWrinkle: { value: 0 } };
       for (const mirror of [false, true]) {
-        const m = new THREE.MeshStandardMaterial({ map: sailTexture(opt.number, opt.sailMark || opt.accentCss, mirror, opt.nat), roughness: .62, transparent: true, side: mirror ? THREE.BackSide : THREE.FrontSide, shadowSide: THREE.DoubleSide });
+        const m = new THREE.MeshStandardMaterial({ map: sailTexture(opt.number, opt.sailMark || opt.accentCss, mirror, opt.nat, TRIM[opt.rig]), roughness: .62, transparent: true, side: mirror ? THREE.BackSide : THREE.FrontSide, shadowSide: THREE.DoubleSide });
         m.onBeforeCompile = sh => {
           Object.assign(sh.uniforms, this.uni);
           sh.fragmentShader = 'uniform vec3 uSunV; uniform float uWrinkle;\n' + sh.fragmentShader
@@ -195,7 +203,7 @@
       this.sleeve = new Rope(this.g, .040, 0xe6e4db, 24); this.sleeve.mesh.material.roughness = .6;
       const R = (k, n, r = .0062) => new Rope(this.g, r, LINES[k], n);
       this.rope = { sheet: R('sheet', 24, .0072), trav: new Rope(this.g, .005, 0xd8d3c4, 5), vang1: R('vang', 2), vang2: R('vang', 2), vang3: R('vang', 2), cun: R('cunningham', 4), out: R('outhaul', 5), leech: new Rope(this.g, .006, 0xd5d8d6, 14) };
-      { const m = this.rope.leech.mesh; m.castShadow = m.receiveShadow = false; m.material.emissive.set(0xd9d6ca); m.material.emissiveIntensity = .55; }   // as bright as the cloth it is sewn into, or it reads as a dark dotted line
+      { const m = this.rope.leech.mesh; m.castShadow = m.receiveShadow = false; m.material.emissive.set(0xd9d6ca); m.material.emissiveIntensity = .55; this.trimEdges(); }   // as bright as the cloth it is sewn into, or it reads as a dark dotted line
       this.tales = [];
       const tg = [0x1f8f45, 0xc22a1a];
       for (const h of [.30, .52, .74]) for (const e of [1, -1]) {
@@ -213,7 +221,7 @@
       this.t += dt; const t = this.t, sh = b.shape;
       this.g.position.set(b.x, b.y + .10 * Math.abs(Math.sin(b.heel)), b.z); this.g.rotation.set(b.heel, Math.PI / 2 - b.heading, b.pitch); this.g.updateMatrixWorld(true);
       this.wake.update(dt, b);
-      if (!full) return;
+      if (!full) return; if (this.opt.rig !== b.rig.id) { this.opt.rig = b.rig.id; this.paint(); }
       /* spars */
       const p = V(), cut = 6.12 - b.rig.mast, tall = y => y > 2.8 ? y - cut : y > 1.2 ? 1.2 + (y - 1.2) * (1 - cut / 1.6) : y;   // a smaller rig has a shorter lower mast
       for (const { g, p0 } of this.mastParts) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) { const y = tall(p0[i + 1]); this.mastAt(y, b, p); a[i] = p0[i] + p.x - 1.12; a[i + 1] = y; a[i + 2] = p0[i + 2] + p.z; } g.attributes.position.needsUpdate = true; }

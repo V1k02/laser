@@ -43,14 +43,15 @@
       <div id="smain"><h2>${PAGES.find(q => q[0] === p)[1]}</h2>${VIEW[p]()}</div></div><div id="sfoot"><p>Best viewed at 800 × 600 with a fair wind</p><p>Last updated ${day(d)}</p></div></div>`;
     $('site').scrollTop = 0;
   }
-  function snap() { game.profile.photo = game.photo(); game.save(); }
+  const LOOK = 2;                                                   // raise when the boat looks different, so saved photos are taken again
+  function snap() { game.profile.photo = game.photo(); game.profile.look = LOOK; game.save(); }
   function save() {
     const v = k => $('f-' + k).value.trim(), p = game.profile; for (const [k, , m] of FIELDS) p[k] = v(k).slice(0, m); p.nat = p.nat.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3); p.num = p.num.replace(/\D/g, '').slice(0, 6);
     game.view.setNumber(p.num || '218604', p.nat); snap(); show('card');
   }
   window.Clubhouse = {
     open(g) {
-      game = g; const S = $('site'); g.visits++; if (!g.profile.photo) snap(); else g.save(); S.hidden = false; show('card');
+      game = g; const S = $('site'); g.visits++; if (!g.profile.photo || g.profile.look !== LOOK) snap(); else g.save(); S.hidden = false; show('card');
       S.onclick = e => { const b = e.target.closest('[data-page],[data-do]'); if (!b) return; if (b.dataset.page) { show(b.dataset.page); (document.querySelector('#f-name') || document.querySelector('#snav [aria-current]')).focus({ preventScroll: true }); return; } const a = b.dataset.do; if (a === 'photo') { snap(); $('snap').src = game.profile.photo; } else { this.close(); if (a === 'races') game.openRaces(); } };
       S.onchange = e => { if (e.target.id !== 'rig') return; game.setRig(e.target.value); snap(); show('card'); $('rig').focus({ preventScroll: true }); };
       S.onsubmit = e => { e.preventDefault(); save(); }; document.querySelector('#snav [aria-current]').focus({ preventScroll: true });
