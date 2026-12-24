@@ -1,0 +1,103 @@
+/* Accounts, the shared register of players and saving to the account, on Firebase. The library is only fetched when it is needed.
+   players/{uid} is what others see; saves/{uid} is the full progress, readable by its owner alone. */
+(function () {
+  'use strict';
+  const CDN = 'https://www.gstatic.com/firebasejs/13.5.1/', MARK = 'catspaw-account', MOST = 300, FRESH = 5 * 60e3;
+  const POINTS = [0, 10, 7, 5, 3], COUNTED = 5;                     // points for the best place at a regatta; sailors who count for a club
+  const store = { get() { try { return localStorage.getItem(MARK); } catch (e) { return null; } }, set(v) { try { v ? localStorage.setItem(MARK, v) : localStorage.removeItem(MARK); } catch (e) { /* storage is optional */ } } };
+  const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, sorted = o => Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]]));
+  const tidy = (t, n) => String(t ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim();
+  /** One id for "JK Tatran Senec", "jk tatran  senec" and "JK Tatrán Senec". */
+  const clubId = t => tidy(t, 40).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  const place = L => L.o.indexOf('You') + 1;
+
+  /** The part of the game that belongs to the player, always written the same way so that two copies can be compared. */
+  function pack(g) {
+    const { photo, look, ...profile } = obj(g.profile);
+    return { profile: sorted(profile), log: (Array.isArray(g.log) ? g.log : []).filter(L => L && Array.isArray(L.o) && L.o.includes('You')).sort((a, b) => a.d - b.d).slice(-1000), stars: sorted(obj(g.stars)), bests: sorted(obj(g.bests)) };
+  }
+  /** Two copies of the same player, from two devices: nothing that was sailed is lost, and the newer details win. */
+  function merge(a, b) {
+    a = pack(a); b = pack(b); const newer = (b.profile.at || 0) > (a.profile.at || 0) || (!a.profile.at && !a.profile.name) ? b.profile : a.profile, log = new Map([...b.log, ...a.log].map(L => [L.d + L.r, L])), stars = { ...b.stars }, bests = { ...b.bests };
+    for (const k in a.stars) stars[k] = Math.max(stars[k] || 0, a.stars[k]); for (const k in a.bests) bests[k] = Math.min(bests[k] || Infinity, a.bests[k]);
+    return pack({ profile: newer, log: [...log.values()], stars, bests });
+  }
+  /** The best place at each regatta counts. The club race does not: everyone picks their own wind there. */
+  function points(log) { const best = {}; for (const L of log) if (L.r !== 'club' && window.RACES.some(R => R.id === L.r)) best[L.r] = Math.max(best[L.r] || 0, POINTS[place(L)] || 0); return Object.values(best).reduce((s, n) => s + n, 0); }
+  function card(g) {
+    const s = pack(g), p = s.profile, G = s.log, n = k => G.filter(L => place(L) === k).length, club = clubId(p.club) ? tidy(p.club, 40) : '';
+    return { name: tidy(p.name, 40) || 'Unnamed sailor', nat: String(p.nat || '').replace(/[^A-Z]/g, '').slice(0, 3), num: String(p.num || '').replace(/\D/g, '').slice(0, 6), club, clubId: clubId(club), motto: tidy(p.motto, 120), rig: ['4', '6', '7'].includes(p.rig) ? p.rig : '6',
+      races: G.length, wins: n(1), seconds: n(2), thirds: n(3), points: points(G), stars: Math.min(54, window.LEVELS.reduce((t, L) => t + (s.stars[L.id] || 0), 0)), bests: s.bests, last: G.slice(-5).reverse().map(L => ({ r: L.r, c: L.c || '7', d: L.d, t: L.t, k: L.k, p: place(L) })) };
+  }
+  /** Other people's data: only the types expected here come through. */
+  function read(uid, d) {
+    const int = v => Math.max(0, Math.floor(+v) || 0), c = tidy(d.club, 40);
+    return { uid, name: tidy(d.name, 40) || 'Unnamed sailor', nat: tidy(d.nat, 3), num: tidy(d.num, 6), club: c, clubId: clubId(c), motto: tidy(d.motto, 120), rig: ['4', '6', '7'].includes(d.rig) ? d.rig : '6', races: int(d.races), wins: int(d.wins), seconds: int(d.seconds), thirds: int(d.thirds), points: int(d.points), stars: int(d.stars),
+      bests: Object.fromEntries(Object.entries(obj(d.bests)).filter(([, t]) => +t > 0).map(([k, t]) => [k, +t])), last: (Array.isArray(d.last) ? d.last : []).slice(0, 5).map(obj).filter(L => window.RACES.some(R => R.id === L.r)).map(L => ({ r: L.r, c: ['4', '6', '7'].includes(L.c) ? L.c : '7', d: int(L.d), t: int(L.t), k: int(L.k), p: Math.min(4, Math.max(1, int(L.p))) })) };
+  }
+  const rank = rows => [...rows].sort((a, b) => b.points - a.points || b.wins - a.wins || a.races - b.races || a.name.localeCompare(b.name)).map((r, i) => ({ ...r, rank: i + 1 }));
+  /** Clubs by the points of their best five sailors. */
+  function clubs(rows) {
+    const by = new Map(); for (const r of rank(rows)) if (r.clubId) by.has(r.clubId) ? by.get(r.clubId).push(r) : by.set(r.clubId, [r]);
+    return [...by].map(([id, members]) => ({ id, name: members[0].club, members, points: members.slice(0, COUNTED).reduce((s, r) => s + r.points, 0), wins: members.reduce((s, r) => s + r.wins, 0) }))
+      .sort((a, b) => b.points - a.points || b.wins - a.wins || b.members.length - a.members.length || a.name.localeCompare(b.name)).map((c, i) => ({ ...c, rank: i + 1 }));
+  }
+
+  const SAY = { 'auth/invalid-credential': 'Wrong email or password.', 'auth/wrong-password': 'Wrong email or password.', 'auth/user-not-found': 'Wrong email or password.', 'auth/invalid-email': 'That is not a valid email address.', 'auth/missing-password': 'Type your password.', 'auth/email-already-in-use': 'There is already an account with this email. Log in instead.', 'auth/weak-password': 'Use a password of at least 8 characters.', 'auth/password-does-not-meet-requirements': 'That password is too simple. Use a longer one.', 'auth/too-many-requests': 'Too many tries. Wait a few minutes and try again.', 'auth/network-request-failed': 'No connection. Check the internet and try again.', 'auth/operation-not-allowed': 'Email accounts are not switched on in the Firebase project yet.', gone: 'This account was deleted from another device. Your results are still in this browser.', 'auth/user-disabled': 'This account has been closed.', 'permission-denied': 'The register refused this. Log out, log in and try again.', 'resource-exhausted': 'The register is busy today. Try again tomorrow.' };
+  const Online = window.Online = {
+    user: null, state: '', at: 0, rows: null, rowsAt: 0, trouble: '',
+    get on() { return !!(window.FIREBASE && window.FIREBASE.apiKey); },
+    say: e => SAY[e && e.code] || SAY[String(e && e.code).replace('firestore/', '')] || 'Something went wrong. Check the connection and try again.',
+    changed() { const C = window.Clubhouse; if (C) C.refresh(); },
+    /** On page load: only someone who has an account here needs the library. */
+    boot(game) { this.game = game; if (this.on && store.get()) this.load().catch(() => {}); },
+    load() {
+      return this.loading || (this.loading = (async () => {
+        const [A, U, F] = await Promise.all(['app', 'auth', 'firestore-lite'].map(n => import(`${CDN}firebase-${n}.js`))), cfg = window.FIREBASE, app = A.initializeApp(cfg);
+        this.U = U; this.F = F; this.auth = U.initializeAuth(app, { persistence: [U.indexedDBLocalPersistence, U.browserLocalPersistence] }); this.db = F.getFirestore(app);
+        if (cfg.emulator) { U.connectAuthEmulator(this.auth, 'http://127.0.0.1:9099', { disableWarnings: true }); F.connectFirestoreEmulator(this.db, '127.0.0.1', 8080); }
+        await this.auth.authStateReady(); if (this.auth.currentUser) await this.enter(this.auth.currentUser).catch(() => {}); this.changed();
+      })().catch(e => { this.loading = null; throw e; }));
+    },
+    /** Signed in: bring this browser and the account together. Progress left here by a different account is not mixed in. */
+    async enter(u) { const was = store.get(); this.user = u; this.last = ''; this.rows = null; this.fresh = !!was && was !== u.uid; await this.sync(); store.set(u.uid); },
+    async login(email, password) { await this.load(); await this.enter((await this.U.signInWithEmailAndPassword(this.auth, email, password)).user); this.changed(); },
+    async join(name, email, password) {
+      await this.load(); const { user } = await this.U.createUserWithEmailAndPassword(this.auth, email, password); const g = this.game, was = store.get();
+      if (was) { store.set(null); g.adopt(pack({})); } g.profile.name = tidy(name, 40); g.profile.at = Date.now(); await this.enter(user); this.changed();
+    },
+    async forgot(email) { await this.load(); await this.U.sendPasswordResetEmail(this.auth, email); },
+    /** Saves first, then clears this browser, so that the next person here starts clean. */
+    async logout() { await this.sync(); this.user = null; await this.U.signOut(this.auth); store.set(null); this.rows = null; this.state = ''; this.game.adopt(pack({})); this.changed(); },
+    async remove(password) {
+      const { U, F } = this, u = this.user; await U.reauthenticateWithCredential(u, U.EmailAuthProvider.credential(u.email, password)); clearTimeout(this.timer); await this.busy; this.user = null;
+      try { const b = F.writeBatch(this.db); b.delete(F.doc(this.db, 'players', u.uid)); b.delete(F.doc(this.db, 'saves', u.uid)); await b.commit(); await U.deleteUser(u); } catch (e) { this.user = u; throw e; }
+      store.set(null); this.rows = null; this.state = ''; this.changed();
+    },
+    /** Called on every save of the game; writes a few seconds later, and only if something about the player changed. */
+    dirty() { if (!this.user || this.fresh) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.sync().catch(() => {}), 4000); },
+    sync() { return this.busy = (this.busy || Promise.resolve()).catch(() => {}).then(() => this.write()); },
+    async write() {
+      const { F, db, game, user, fresh } = this; if (!user) return; if (!fresh && JSON.stringify(pack(game)) === this.last) return; this.state = 'saving';
+      try {
+        const all = await F.runTransaction(db, async t => {
+          const ref = F.doc(db, 'saves', user.uid), was = await t.get(ref); let cloud = {}; if (was.exists()) try { cloud = JSON.parse(was.data().data); } catch (e) { /* unreadable: this copy replaces it */ }
+          if (!was.exists() && store.get() === user.uid) throw { code: 'gone' };   // deleted from another device: do not bring it back
+          const m = fresh ? pack(cloud) : merge(game, cloud); t.set(ref, { data: JSON.stringify(m), updated: F.serverTimestamp() }); t.set(F.doc(db, 'players', user.uid), { ...card(m), updated: F.serverTimestamp() }); return m;
+        });
+        if (this.user !== user) return; const now = fresh ? all : merge(game, all); this.fresh = false; this.last = JSON.stringify(all); if (fresh || JSON.stringify(now) !== JSON.stringify(pack(game))) game.adopt(now); this.state = 'saved'; this.at = Date.now(); this.trouble = '';
+      } catch (e) {
+        if (e && e.code === 'gone' && this.user === user) { this.user = null; this.state = ''; this.rows = null; store.set(null); this.U.signOut(this.auth).catch(() => {}); this.changed(); }
+        this.state = 'error'; this.trouble = this.say(e); throw e; }
+    },
+    /** Everyone in the register, best first, with this player's own row up to date. */
+    async list(force) {
+      if (force || !this.rows || Date.now() - this.rowsAt > FRESH) { const { F, db } = this, s = await F.getDocs(F.query(F.collection(db, 'players'), F.orderBy('points', 'desc'), F.limit(MOST))); this.rows = s.docs.map(d => read(d.id, d.data())); this.rowsAt = Date.now(); }
+      return this.table();
+    },
+    table() { if (!this.rows || !this.user) return null; const id = this.user.uid; return rank([...this.rows.filter(r => r.uid !== id), read(id, card(this.game))]); },
+    async player(uid) { const s = await this.F.getDoc(this.F.doc(this.db, 'players', uid)); return s.exists() ? read(uid, s.data()) : null; },
+    pack, merge, card, read, rank, clubs, clubId, points, tidy, COUNTED, MOST
+  };
+  if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (document.hidden && Online.user) Online.sync().catch(() => {}); });
+})();

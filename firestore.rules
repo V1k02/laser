@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isMe(uid) { return request.auth != null && request.auth.uid == uid; }
+    function text(v, least, most) { return v is string && v.size() >= least && v.size() <= most; }
+    function count(v, most) { return v is int && v >= 0 && v <= most; }
+
+    // What other sailors see. No email address, and nothing the player did not enter or sail.
+    match /players/{uid} {
+      function card(d) {
+        return d.keys().hasOnly(['name', 'nat', 'num', 'club', 'clubId', 'motto', 'rig', 'races', 'wins', 'seconds', 'thirds', 'points', 'stars', 'bests', 'last', 'updated'])
+          && d.keys().hasAll(['name', 'club', 'clubId', 'rig', 'races', 'wins', 'points', 'updated'])
+          && text(d.name, 1, 40) && text(d.club, 0, 40) && text(d.clubId, 0, 40) && (d.club == '') == (d.clubId == '')
+          && text(d.get('motto', ''), 0, 120) && d.get('nat', '').matches('[A-Z]{0,3}') && d.get('num', '').matches('[0-9]{0,6}')
+          && d.rig in ['4', '6', '7'] && count(d.races, 1000) && count(d.wins, d.races) && count(d.get('seconds', 0), d.races) && count(d.get('thirds', 0), d.races)
+          && count(d.points, 10 * d.races) && d.points <= 120 && count(d.get('stars', 0), 54)
+          && d.get('bests', {}) is map && d.get('bests', {}).size() <= 60 && d.get('last', []) is list && d.get('last', []).size() <= 5
+          && d.updated == request.time;
+      }
+      allow get: if request.auth != null;
+      allow list: if request.auth != null && request.query.limit <= 300;
+      allow create, update: if isMe(uid) && card(request.resource.data);
+      allow delete: if isMe(uid);
+    }
+
+    // The whole saved game, for the player's other devices only.
+    match /saves/{uid} {
+      allow get, delete: if isMe(uid);
+      allow create, update: if isMe(uid) && request.resource.data.keys().hasOnly(['data', 'updated'])
+        && text(request.resource.data.data, 2, 400000) && request.resource.data.updated == request.time;
+    }
+  }
+}

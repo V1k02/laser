@@ -429,7 +429,13 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     nextCam() { const c = this.cams; c.mode = (c.mode + 1) % 4; c.az = c.el = 0; c.zoom = 1; c.jump = 1; $('cam').textContent = ['Chase view', 'Helm view', 'Sail view', 'Overhead'][c.mode]; }
     say(t, s = 4) { this.msg = t; this.msgT = s; }
     state() { const m = this.me; return { ctl: this.keep ? { ...this.keep.ctl, tiller: 0 } : { ...m.ctl, tiller: 0, sheet: this.home ? this.home.sheet : m.ctl.sheet }, kn: this.keep ? this.keep.kn : this.race && this.race.C.race.kn ? this.race.kn0 : Math.round(this.wind.mean * KN), stars: this.stars, coach: this.assist.coach, push: this.assist.push, ui: this.ui, bests: this.bests, profile: this.profile, log: this.log, visits: this.visits, pos: [m.x, m.z, m.heading, m.u] }; }
-    save() { try { const { pos, ...s } = this.state(); localStorage.setItem('catspaw', JSON.stringify(s)); } catch (e) { /* storage is optional */ } }
+    save() { try { const { pos, ...s } = this.state(); localStorage.setItem('catspaw', JSON.stringify(s)); } catch (e) { /* storage is optional */ } window.Online?.dirty(); }
+    /** Takes over the player's details and results as they are in the account. */
+    adopt(s) {
+      const { photo, look, num, nat, rig } = this.profile; this.profile = { ...s.profile }; this.log = s.log; this.stars = s.stars; this.bests = s.bests;
+      if (this.home) this.setRig(P.RIGS[this.profile.rig] ? this.profile.rig : '6'); else this.profile.rig = this.me.rig.id;   // never change the sail under way
+      const q = this.profile; if (photo && q.num === num && q.nat === nat && q.rig === rig) { q.photo = photo; q.look = look; } this.view.setNumber(q.num || '218604', q.nat || ''); this.save();
+    }
     restore() {
       let s = {}; try { s = JSON.parse(localStorage.getItem('catspaw')) || {}; } catch (e) { /* storage is optional */ }
       const h = window.claude && window.claude.hot; if (h && h.data && h.data.ctl) s = h.data;
@@ -467,7 +473,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     }
     finish() {
       const R = this.race, id = R.C.id, t = R.done, key = this.bestKey(id), old = this.bests[key]; R.better = !old || t < old; if (R.better) this.bests[key] = t;
-      const out = this.rivals.filter(r => !r.done).sort((a, b) => this.prog(b.b, b) - this.prog(a.b, a)).map(r => r.name); this.log.push({ r: id, c: this.me.rig.id, d: Date.now(), t: Math.round(t * 10) / 10, k: Math.round(this.wind.mean * KN), o: [...R.order, ...out], b: R.better ? 1 : 0 }); if (this.log.length > 200) this.log.shift(); this.save(); R.show = 2.2; this.say(`Finished ${['first', 'second', 'third', 'fourth'][R.order.length - 1]}`, 4);
+      const out = this.rivals.filter(r => !r.done).sort((a, b) => this.prog(b.b, b) - this.prog(a.b, a)).map(r => r.name); this.log.push({ r: id, c: this.me.rig.id, d: Date.now(), t: Math.round(t * 10) / 10, k: Math.round(this.wind.mean * KN), o: [...R.order, ...out], b: R.better ? 1 : 0 }); if (this.log.length > 1000) this.log.shift(); this.save(); R.show = 2.2; this.say(`Finished ${['first', 'second', 'third', 'fourth'][R.order.length - 1]}`, 4);
     }
     /** Result card: rivals still out on the course are filled in as they finish. */
     standings() {
@@ -596,6 +602,8 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       this.renderer.render(this.scene, this.cam); this.sound.update(m, this.time);
       this.drawRope(dt); if ((this.uiN = (this.uiN || 0) + 1) % 3 === 0) this.hud(dt * 3);
     }
+    /** Somebody else's boat, for their card. */
+    photoOf(p) { const m = this.me, v = this.view, own = [m.rig.id, v.opt.number, v.opt.nat]; m.setRig(p.rig); v.setNumber(p.num || '218604', p.nat); const url = this.photo(); m.setRig(own[0]); v.setNumber(own[1], own[2]); return url; }
     /** A portrait of the boat for the sailor's card: one 4:3 picture, squeezed onto the canvas and stretched back when copied. */
     photo() {
       const b = this.me, w = b.windward || 1, a = b.heading + Math.PI * .5 * w + .5 * w, C = this.cam, c = document.createElement('canvas'), el = this.renderer.domElement, keep = [C.aspect, C.fov], buf = this.renderer.getDrawingBufferSize(new THREE.Vector2()); c.width = 320; c.height = 240;
