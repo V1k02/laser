@@ -176,7 +176,7 @@ body{--ks:max(.74,var(--k))}
 #recap{background:var(--sea);color:#fff}#recap:hover{background:#0b4855}
 #levels{position:fixed;inset:0;z-index:6;overflow:auto;touch-action:pan-y;color:#fff;background:rgba(5,42,53,.93);padding:max(24px,var(--t)) max(5vw,var(--r)) 40px max(5vw,var(--l))}
 #levels header{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center;max-width:1180px;margin:0 auto}#levels h2{font-size:clamp(38px,5vw,58px)}#levels header p{margin:0;font-size:17px;grid-row:2;grid-column:1/-1}#levels header button{color:var(--ink);min-height:44px}
-body:has(:is(#levels,#regattas,#site):not([hidden])) #home{visibility:hidden}
+body:has(:is(#levels,#regattas,#site,#parts):not([hidden])) #home{visibility:hidden}
 #groups{max-width:1180px;margin:0 auto}#levels h3{font:700 24px/1 var(--head);margin:30px 0 10px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(252px,1fr));gap:10px}
 .lev{display:grid;grid-template-columns:34px 1fr auto;gap:2px 8px;align-items:baseline;align-content:center;text-align:left;white-space:normal;min-height:76px;padding:10px 14px;color:var(--ink);border-radius:6px}
@@ -196,6 +196,23 @@ body.lesson :is(#air,#right,#say,#top){visibility:hidden}
 @media(max-width:600px){#lesson{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;max-height:64%;border-radius:12px 12px 0 0}body.lesson #left{visibility:hidden}#lesson header{padding:12px 14px 6px}#lbody{padding:0 14px 4px}#lesson footer{padding:8px 14px max(12px,env(safe-area-inset-bottom))}.watching #steps li:not(.on){display:none}.watching #steps li.on{min-height:82px;align-items:center}#plan{height:150px}#lesson:not(.watching) #plan{display:none}#levels header p{grid-column:1/-1}#task{font-size:15px;gap:4px}#top>button{padding:0 10px}}
 @media(max-height:500px){#lesson{top:8px;transform:none;max-height:calc(100% - 16px);width:min(360px,48vw)}body.lesson #left{visibility:hidden}#lesson header{padding:8px 12px 4px}#lbody{padding:0 12px;font-size:15px}#lesson footer{padding:6px 12px 10px}#lesson footer button{min-height:44px}.watching #steps li:not(.on){display:none}#plan{height:130px}#lesson:not(.watching) #plan{display:none}#task i{width:110px;height:4px}#task{font-size:14px;gap:3px}#say #body{min-height:46px}.level #say{left:calc(var(--l) + 306px)}.level.flip #say{left:calc(var(--l) + 130px);right:calc(var(--r) + 306px)}#result{padding:12px 20px}#stars svg{width:34px;height:34px}#result p{margin:4px 0 10px}#result button{min-height:42px}}
 @media(prefers-reduced-motion:reduce){#result{animation:none}}
+
+/* ---------- boat parts ---------- */
+#toparts{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;width:100%;max-width:1180px;margin:22px auto 0;padding:14px 20px;text-align:left;white-space:normal;color:#fff;background:var(--sea);border-radius:8px}#toparts:hover{background:#12697a}
+#toparts svg{width:112px;height:86px}#toparts .s{fill:#f3f1ea}#toparts .h{fill:#fff}#toparts .m{fill:none;stroke:#b9d3d6;stroke-width:2.4;stroke-linecap:round}#toparts circle{fill:#ff8a5e;stroke:#fff;stroke-width:2}
+#toparts b{display:block;font:700 28px/1.1 var(--head)}#toparts small{display:block;margin-top:4px;max-width:46ch;font-size:16px;font-weight:500}
+#parts{position:fixed;inset:0;z-index:6}#pview{position:absolute;inset:0;touch-action:none;cursor:grab}#pview:active{cursor:grabbing}#parts::before{content:'';position:absolute;inset:0 0 auto;height:calc(var(--t) + 96px);background:linear-gradient(rgba(5,42,53,.86) 35%,rgba(5,42,53,0));pointer-events:none}
+#phead{position:absolute;left:var(--l);top:var(--t);display:flex;align-items:center;gap:16px;color:#fff}#phead h2{font-size:clamp(28px,4vw,44px)}#phead button{color:var(--ink);min-height:44px}
+#pdots{position:absolute;inset:0;overflow:hidden;pointer-events:none}#pdots i{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid #ff6a2a;box-shadow:0 1px 5px rgba(4,30,38,.5)}#pdots .over,#pdots .on{left:-8px;top:-8px;width:16px;height:16px;background:#ff6a2a;border-color:#fff}
+#ptag{position:absolute;left:0;top:0;padding:5px 11px;border-radius:5px;background:var(--ink);color:#fff;font:700 18px/1.15 var(--head);white-space:nowrap;pointer-events:none}
+#ppanel{position:absolute;right:var(--r);bottom:var(--b);width:min(370px,44vw);max-height:calc(100% - 28px);display:flex;flex-direction:column;overflow:hidden}
+#pbody{overflow:auto;touch-action:pan-y;padding:18px 20px 16px;font-size:16px;line-height:1.42}#pbody h3{margin:0;font:700 29px/1.05 var(--head);outline:0}#pbody p{margin:8px 0 0}#pbody h4{margin:16px 0 0;font:700 19px/1.1 var(--head);color:var(--sea)}#pbody h4+p{margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chips button{min-height:38px;padding:0 11px;background:#e3e7e0;font-size:15px}.chips button:hover{background:#d3dad2}.chips .seen{background:#cfe3e3}
+#pwork{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;margin:0 16px;padding:4px 14px;border-radius:6px;background:#e3e7e0;font-weight:600}#pslide{width:100%;height:44px;margin:0;accent-color:var(--c,var(--sea));cursor:pointer}
+#pfoot{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;padding:12px 16px 16px}#pfoot button{min-height:48px;background:#e3e7e0}#pfoot #pnext{background:var(--sea);color:#fff}#pfoot #pnext:hover{background:#0b4855}
+@media(max-width:600px){#toparts{padding:12px 14px;gap:12px}#toparts svg{width:84px;height:64px}#toparts b{font-size:24px}#toparts small{font-size:15px}#phead{right:var(--r);justify-content:space-between}
+#ppanel{left:0;right:0;bottom:0;width:auto;max-height:52%;border-radius:12px 12px 0 0}#ppanel.all{max-height:38%}#pbody{padding:12px 16px 8px}#pbody h3{font-size:25px}#pbody h4{margin-top:10px}#pwork{margin:0 14px}#pfoot{padding:8px 14px max(12px,env(safe-area-inset-bottom))}#pfoot button{min-height:46px}.chips button{min-height:42px}}
+@media(max-height:500px) and (min-width:601px){#ppanel{bottom:8px;max-height:calc(100% - 16px);width:min(330px,46vw)}#pbody{padding:9px 14px 6px;font-size:15px;line-height:1.32}#pbody h3{font-size:23px}#pbody p{margin-top:5px}#pbody h4{margin-top:7px;font-size:17px}#pwork{margin:0 12px}#pslide{height:34px}#pfoot{padding:6px 12px 8px}#pfoot button{min-height:44px}#phead h2{font-size:26px}}
 
 @media(max-width:600px){.level #pull{height:calc((100dvh - var(--t) - var(--b) - 376px - 72px*(var(--g) - 1))*var(--p))}}
 @media(max-width:600px) and (max-height:600px){#say{gap:4px}#say>*{padding:4px 10px}#task{font-size:14px;gap:3px}#task i{height:4px}#say #body{min-height:44px}body:not(.level) #say:has(#body:not([hidden])) #tell{display:none}.level #stow{min-height:36px}}
@@ -319,7 +336,11 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
     <div id="sub"><button id="set2">Settings</button><button id="learn">How to sail</button></div></div>
 </main>
 
-<main id="levels" hidden aria-label="Training"><header><h2>Training</h2><p>Read how it works, watch it done, then try it yourself.</p><button id="ashore">Main menu</button></header><div id="groups"></div></main>
+<main id="levels" hidden aria-label="Training"><header><h2>Training</h2><p>Read how it works, watch it done, then try it yourself.</p><button id="ashore">Main menu</button></header><button id="toparts"><svg viewBox="0 0 120 92" aria-hidden="true"><path class="s" d="M70 5C52 24 34 46 25 66l45-3z"/><path class="m" d="M71 3v72M71 65 22 68"/><path class="h" d="M12 74h98c-5 7-13 10-24 10H18c-4 0-6-4-6-10z"/><path class="m" d="M60 84l-3 7M13 74l-4 15"/><g><circle cx="71" cy="26" r="4.5"/><circle cx="42" cy="67" r="4.5"/><circle cx="92" cy="78" r="4.5"/></g></svg><span><b>Boat parts</b><small>Turn the boat around and tap any part to see its name, what it does and how to use it.</small></span></button><div id="groups"></div></main>
+
+<main id="parts" hidden aria-label="Boat parts"><div id="pview"></div><div id="pdots" aria-hidden="true"></div><div id="ptag" aria-hidden="true" hidden></div>
+  <header id="phead"><h2>Boat parts</h2><button id="pback">Training</button></header>
+  <section id="ppanel" class="pan"><div id="pbody" aria-live="polite"></div><div id="pwork" hidden><span></span><input type="range" id="pslide" min="0" max="100"><span></span></div><footer id="pfoot" hidden><button id="pprev" >Previous</button><button id="pall">All parts</button><button id="pnext">Next</button></footer></section></main>
 
 <main id="regattas" hidden aria-label="Races">
   <div id="racepick"><header><h2>Races</h2><p>Pick a regatta. You see the course before you start.</p><button id="racehome">Main menu</button></header><div id="racelist"></div></div>
@@ -349,6 +370,7 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
 <script src="js/races.js"></script>
 <script src="js/game.js"></script>
 <script src="js/school.js"></script>
+<script src="js/parts.js"></script>
 <script src="js/firebase-config.js"></script>
 <script src="js/online.js"></script>
 <script src="js/club.js"></script>

@@ -44,6 +44,7 @@ Eighteen levels, from finding the wind to roll tacks. Each one explains a skill,
 - `js/game.js`: input, instruments, trim coach, race flow and rivals.
 - `js/races.js`: the regattas, their courses, mark rounding, the route shown to the player, and the course map.
 - `js/school.js`: the training levels, their demonstrations and scoring.
+- `js/parts.js`: Boat parts, at the top of Training. The boat on its own, every part tappable, with its name, purpose and use. A part is a set of triangles of the model, picked by material and position in the `PARTS` list, so changing `blender/models.glb` can move a part out of its rule; the console then warns.
 - `js/club.js`: the profile pages.
 - `js/online.js`: accounts, saving to the account, players and clubs. `js/firebase-config.js` names the Firebase project; `firestore.rules` decides who may read and write what.
 - `blender/build_models.py`: builds every model and exports `models.glb`.

@@ -1,0 +1,243 @@
+/* Boat parts: the boat on its own in a quiet room. Turn it, tap any part, read what it is for, and work the ones that move.
+ * The boat never sails here; its controls are set by hand, so world space is boat space: +X bow, +Y up, +Z starboard. */
+(function () {
+  'use strict';
+  const P = window.Phys, { clamp, lerp, D } = P, $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches, NU = 20;
+  const REST = { sheet: .80, vang: .45, cunningham: .2, outhaul: .5, board: 1, tiller: .5 };
+
+  /* Where a part is found in the model. h: fittings moulded into the hull mesh, by material and position; s: patches of the sail, as fractions of the foot and the luff. */
+  const h = (mats, f) => ({ in: 'HullMesh', mats, f }), of = (name, mats, f) => ({ in: name, mats, f }), rope = (...r) => ({ rope: r }), s = (f, cut) => ({ cloth: f, cut });   // f picks the triangles roughly, cut trims them to the line
+  const well = (x, y, z) => x < .02 && x > -1.42 && y < .235 && Math.abs(z) < .4, seat = (x, y, z) => x < .02 && x > -1.42 && Math.abs(z) > .28 && !well(x, y, z);
+  /* view: how many metres to show, then the bearing and height to look from, in degrees. 180 is from astern, -90 from port. */
+  const PARTS = [
+    { group: 'Hull' },
+    { id: 'hull', name: 'Hull', src: [h('Gelcoat Stripe'), h('Deck', (x, y, z) => !seat(x, y, z) && !well(x, y, z)), h('Nonskid', (x, y, z) => y > .2 && !seat(x, y, z))], big: 1, at: () => V(.9, .12, -.62), view: [5, -72, 9],
+      does: 'The body of the boat. It is hollow and sealed, so it floats even upside down.', use: 'It is quickest when it is level, or heeled just a little upwind. Never drag it over sand or stones: carry it or use a trolley.' },
+    { id: 'deck', name: 'Side deck', src: [h('Deck Nonskid', (x, y, z) => seat(x, y, z))], big: 1, at: () => V(-.55, .35, -.5), view: [2.6, -118, 38],
+      does: 'This is your seat. The rounded edge lets you lean out over the water without it digging into your legs.', use: 'Sit on the windward side, opposite the sail, just behind the front of the cockpit. Slide out as the wind gets stronger.' },
+    { id: 'cockpit', name: 'Cockpit', src: [h('Nonskid', (x, y) => y < .2), h('Deck', (x, y, z) => well(x, y, z))], at: () => V(-.42, .09, .14), view: [2.2, -140, 48],
+      does: 'The well in the middle for your feet and the spare rope.', use: 'Keep the end of the mainsheet loose on the floor and out from under your feet, so it can run out in a gust.' },
+    { id: 'strap', name: 'Hiking strap', src: [h('Webbing')], at: () => V(-.7, .2, 0), view: [1.9, -130, 42],
+      does: 'Holds your feet, so you can lean your whole body out to keep the boat flat.', use: 'Hook both feet under it before you lean back. Check its knots before you go out, because it holds all your weight.' },
+    { id: 'bailer', name: 'Self-bailer', src: [h('Steel', (x, y) => x > -1.3 && x < -1 && y < .16)], at: () => V(-1.17, .1, 0), view: [1, -150, 52],
+      does: 'A small hatch in the floor that sucks water out of the cockpit while the boat is moving.', use: 'Push it down once you are sailing. Pull it up before you stop or land, or water comes in and the beach breaks it.' },
+    { id: 'case', name: 'Daggerboard case', src: [h('BlackPlastic', (x, y, z) => x > .1 && x < .55 && Math.abs(z) < .04)], at: () => V(.5, .36, 0), view: [1.3, -120, 45],
+      does: 'The slot through the hull that the daggerboard slides in.', use: 'Rinse sand out of it after sailing. Sand in here scratches the board and makes it stick.' },
+    { id: 'step', name: 'Mast step', src: [h('BlackPlastic', (x, y, z) => x > 1.04 && x < 1.2 && Math.abs(z) < .07)], at: () => V(1.12, .4, -.05), view: [1.1, -110, 38],
+      does: 'The hole in the deck that the foot of the mast stands in. Nothing else holds the mast up.', use: 'Clean the hole and the end of the mast before you rig. Grit in here slowly grinds through the hull.' },
+    { id: 'cleats', name: 'Cleats and deck blocks', src: [h('Steel BlackPlastic', (x, y, z) => x > .7 && x < .92 && Math.abs(z) < .13)], at: () => V(.78, .4, 0), view: [1.1, -130, 45],
+      does: 'The blocks lead the outhaul and the cunningham back to you. The cleats grip the ropes and hold them.', use: 'Pull the rope towards you and down into the jaws to lock it. Pull it up and out to let it go.' },
+    { id: 'grab', name: 'Grab rails', src: [h('BlackPlastic', (x, y, z) => x > -.66 && x < -.36 && Math.abs(z) > .5)], at: () => V(-.51, .305, -.56), view: [1.4, -112, 32],
+      does: 'Handles on both side decks.', use: 'Hold on here when you climb in from the water, and when you lift or launch the boat.' },
+    { id: 'eye', name: 'Bow eye', src: [h('Steel', x => x > 1.85)], at: () => V(1.9, .415, 0), view: [1.1, -50, 28],
+      does: 'A strong metal loop at the front of the boat.', use: 'Tie the painter here. That is the rope for towing the boat and for tying it to a dock.' },
+
+    { group: 'Steering and foils' },
+    { id: 'tiller', name: 'Tiller', src: [of('Rudder', 'Carbon BlackPlastic')], at: v => v.rudder.localToWorld(V(.55, .367, 0)), view: [2.5, -158, 34], ctl: 'tiller', ends: ['Left', 'Right'],
+      does: 'The stick that turns the rudder. The boat turns the opposite way to the tiller.', use: 'Push it to the left and the boat goes right. Move it gently, because a hard push works like a brake.' },
+    { id: 'ext', name: 'Tiller extension', src: [{ in: 'TillerExt' }], at: v => v.ext.localToWorld(V(.75, 0, 0)), view: [2, -140, 38],
+      does: 'A long handle on a joint. With it you can steer while you lean out over the side.', use: 'Hold it across your body in the hand nearer the back of the boat, like a microphone. The other hand has the mainsheet.' },
+    { id: 'rudder', name: 'Rudder', src: [of('Rudder', 'Foil')], at: v => v.rudder.localToWorld(V(-.08, -.42, 0)), view: [2.2, -140, 6], ctl: 'tiller', ends: ['Left', 'Right'],
+      does: 'The blade in the water at the back. It steers the boat, and it needs speed to work.', use: 'Pull the blade all the way down when the water is deep enough. If the tiller suddenly feels heavy, the blade has probably come up.' },
+    { id: 'head', name: 'Rudder head', src: [of('Rudder', 'Aluminium')], at: v => v.rudder.localToWorld(V(-.05, .2, -.03)), view: [1.3, -140, 14],
+      does: 'The metal frame that holds the rudder blade and the tiller.', use: 'Push the tiller right through it and put the pin in, so that it cannot slide out.' },
+    { id: 'pintles', name: 'Rudder fittings', src: [h('Steel', x => x < -2.05), of('Rudder', 'Steel')], at: () => V(-2.125, .2, -.03), view: [1, -112, 12],
+      does: 'The hinge the rudder hangs on. The pins on the rudder are pintles and the rings on the hull are gudgeons.', use: 'Drop the pins into the rings and check that the clip has snapped over. Without the clip the rudder falls off in a capsize.' },
+    { id: 'board', name: 'Daggerboard', src: [{ in: 'Daggerboard' }], at: v => v.board.localToWorld(V(0, -.75, 0)), view: [3, -100, 5], ctl: 'board', ends: ['Up', 'Down'],
+      does: 'The fin under the boat. It stops the wind pushing the boat sideways, and you stand on it to right the boat after a capsize.', use: 'All the way down to sail upwind, about half up to sail downwind. Pull it out before you reach the beach.' },
+
+    { group: 'Mast and boom' },
+    { id: 'mast', name: 'Lower mast', src: [of('Mast', '', (x, y) => y < 2.82)], at: v => v.mastAt(.62, v.b), view: [4.2, -105, 10],
+      does: 'The bottom half of the mast. It bends when you pull the vang or the mainsheet hard, and that makes the sail flatter.', use: 'It is the part that changes between the classes. The ILCA 4 and 6 use shorter ones than the ILCA 7.' },
+    { id: 'top', name: 'Upper mast', src: [of('Mast', '', (x, y) => y >= 2.82)], at: v => v.mastAt(v.b.rig.mast - .9, v.b), view: [4.2, -105, 4],
+      does: 'The top half of the mast. It pushes into the lower mast and is the same in all three classes.', use: 'Push it all the way in and wrap tape around the joint, so it cannot twist or pull apart in a capsize.' },
+    { id: 'boom', name: 'Boom', src: [of('Boom', 'Aluminium')], at: v => v.boom.localToWorld(V(-1.75, .03, 0)), view: [3.6, -112, 14], ctl: 'sheet', ends: ['Out', 'In'],
+      does: 'Holds the bottom of the sail out. It swings across the boat every time you tack or gybe.', use: 'Duck when you turn. In a gybe it comes over fast, so get your head down before it moves.' },
+    { id: 'goose', name: 'Gooseneck', src: [of('Boom', 'Steel', x => x > -.1)], at: v => v.boom.localToWorld(V(.02, .02, 0)), view: [1.1, -105, 16], ctl: 'sheet', ends: ['Out', 'In'],
+      does: 'The joint between the mast and the boom. It lets the boom swing and lift.', use: 'Slide the boom onto the pin after the sail is up, then rig the vang to hold it there.' },
+    { id: 'blocks', name: 'Boom blocks', src: [of('Boom', 'Steel BlackPlastic', (x, y) => y < -.035 && x < -1)], at: v => v.boom.localToWorld(V(-2.6, -.07, 0)), view: [2.6, -140, 12],
+      does: 'Pulleys that lead the mainsheet along the boom. They make the sail easier to pull in.', use: 'Check that the rope runs freely through both before you launch. When the back one touches the traveller block, the sail is all the way in.' },
+
+    { group: 'Sail' },
+    { id: 'sail', name: 'Sail', src: [s()], big: 1, at: v => v.at(10, 15), view: [6.6, -98, 6], ctl: 'sheet', ends: ['Out', 'In'],
+      does: v => `The engine of the boat: it turns wind into speed. An ILCA ${v.b.rig.id} sail like this one has an area of ${v.b.rig.area.toFixed(2)} m².`, use: 'Let it out until the front edge starts to flap, then pull it in until it just stops. Do that again each time you change direction.' },
+    { id: 'luff', name: 'Luff and sleeve', src: [{ rope: ['sleeve'] }], at: v => v.mastAt(2.9, v.b), view: [4.4, -80, 6],
+      does: 'The luff is the front edge of the sail. It has a sleeve that slides over the mast like a sock.', use: 'Watch it when you sail upwind. If it starts to flap, turn away from the wind a little or pull the sail in.' },
+    { id: 'leech', name: 'Leech', src: [rope('leech'), s(u => u > .9, 'u > .965')], at: v => v.at(NU, 20), view: [4.6, -125, 6], ctl: 'vang', ends: ['Open', 'Closed'],
+      does: 'The back edge of the sail, where the wind leaves it.', use: 'Tighten the vang to close it for more power and pointing. Ease the vang to open it so gusts spill out of the top.' },
+    { id: 'foot', name: 'Foot', src: [s((u, y) => y < 2 / 34, 'y < .034')], at: v => v.at(10, 1), view: [3, -108, 12], ctl: 'outhaul', ends: ['Round', 'Flat'],
+      does: 'The bottom edge of the sail, along the boom. Only its two ends are attached.', use: 'The outhaul sets how round it is. Rounder gives more power, flatter is better in strong wind.' },
+    { id: 'headc', name: 'Head', src: [s((u, y) => y > .85, 'y > .895 + .02 * u')], at: v => v.at(8, 32), view: [2.2, -100, 0],
+      does: 'The top corner of the sail. It is closed, so it sits on the tip of the mast.', use: 'Push the mast right up into it when you rig, or the bottom of the sail will not reach the boom.' },
+    { id: 'tack', name: 'Tack', src: [s((u, y) => u < .3 && y < .16, 'u / .21 + y / .115 < 1.0')], at: v => v.at(1, 1), view: [1.7, -100, 12],
+      does: 'The front bottom corner of the sail, where mast and boom meet. Turning through the wind is called a tack too.', use: 'The cunningham goes through the metal ring here.' },
+    { id: 'clew', name: 'Clew', src: [s((u, y) => u > .68 && y < .18, '(1.0 - u) / .23 + y / .135 < 1.0')], at: v => v.at(18, 1), view: [2, -125, 10], ctl: 'outhaul', ends: ['Loose', 'Tight'],
+      does: 'The back bottom corner of the sail. The outhaul pulls on it.', use: 'Tie it down close to the boom with a short rope around the boom, loose enough to still slide.' },
+    { id: 'battens', name: 'Battens', src: [s((u, y) => [[.26, .65], [.49, .59], [.72, .51]].some(([q, p]) => Math.abs(y - q) < .034 && u > p), '(abs(y - .26) < .0085 && u > .70) || (abs(y - .49) < .0085 && u > .64) || (abs(y - .72) < .0085 && u > .56)')], at: v => v.at(17, 16), view: [4, -112, 4],
+      does: 'Thin strips in pockets that hold the back edge of the sail in shape.', use: 'Slide them in with the thin, bendy end towards the mast, and make sure the pocket holds them in.' },
+    { id: 'window', name: 'Window', src: [s((u, y) => u > .1 && u < .61 && y > .06 && y < .235, 'length(max(abs(vec2((u - .36) / 2.0, y - .1475)) - vec2(.0775, .035), 0.0)) < .0225')], at: v => v.at(7, 5), view: [2.4, -100, 6],
+      does: 'Lets you see through the sail.', use: 'Look through it often for boats and buoys on the other side. Roll the sail instead of folding it, so the window does not crack.' },
+    { id: 'tales', name: 'Telltales', src: [{ tales: 1 }], at: v => v.taleAt(2), view: [2.8, -95, 4],
+      does: 'Light strips of wool on both sides of the sail. They show how the wind flows over it.', use: 'Upwind, both should stream straight back. If the one on your side lifts, turn away from the wind. If the far one drops, turn towards it.' },
+
+    { group: 'Ropes' },
+    { id: 'sheet', name: 'Mainsheet', src: [rope('sheet')], line: 1, at: v => v.lines.sheet[0].clone().lerp(v.lines.sheet[1], .5), view: [3.4, -138, 18], ctl: 'sheet', ends: ['Out', 'In'],
+      does: 'The rope you use the most. It pulls the sail in and lets it out.', use: 'Keep it in your hand all the time. Pull in to go upwind and let out to go downwind. In a gust, let some out to stay flat.' },
+    { id: 'ratchet', name: 'Ratchet block', src: [h('Steel BlackPlastic', (x, y, z) => x > -.09 && x < .05 && Math.abs(z) < .06 && y > .24)], at: () => V(-.02, .42, 0), view: [1.2, -128, 26],
+      does: 'A pulley that turns one way and grips the other way. It takes a lot of the pull off your hand.', use: 'Switch it on when it is windy. Switch it off in light wind, so the rope can run out easily.' },
+    { id: 'trav', name: 'Traveller', src: [rope('trav'), h('Steel', (x, y, z) => x < -1.4 && x > -1.7 && Math.abs(z) > .4), h('BlackPlastic', x => x < -1.56)], line: 1, at: v => v.lines.trav, view: [2, -150, 28],
+      does: 'The rope that crosses the back of the boat, over the tiller. The mainsheet slides along it from side to side.', use: 'Pull it very tight and lock it in its cleat. Then the boom can go down low and out to the side when you pull the sail in.' },
+    { id: 'tblock', name: 'Traveller block', src: [{ obj: 'trav' }], at: v => v.trav.position.clone(), view: [1.1, -140, 16], ctl: 'sheet', ends: ['Out', 'In'],
+      does: 'Two pulleys joined together. One runs along the traveller and the other carries the mainsheet.', use: 'It has to slide across by itself when you tack. If it sticks, check that the traveller is tight and not twisted.' },
+    { id: 'vang', name: 'Vang', src: [rope('vang1', 'vang2', 'vang3'), of('Boom', 'Steel', (x, y) => x < -.5 && x > -.7)], line: 1, at: v => v.lines.vang[0].clone().lerp(v.lines.vang[1], .5), view: [2.1, -112, 10], ctl: 'vang', ends: ['Loose', 'Tight'],
+      does: 'Pulls the boom down, so the sail keeps its shape when it is let out. Many people call it the kicker.', use: 'Loose in light wind and tight in strong wind. Let some off before you turn downwind, or the end of the boom can hit the water.' },
+    { id: 'cunningham', name: 'Cunningham', src: [rope('cun')], line: 1, at: v => v.lines.cunningham[1].clone().lerp(v.lines.cunningham[2], .4), view: [2, -84, 14], ctl: 'cunningham', ends: ['Loose', 'Tight'],
+      does: 'Pulls the front edge of the sail down. That moves the power forward and lets the top of the sail open.', use: 'Leave it loose until there is too much wind. Pull it on hard when you cannot hold the boat flat, and let it off downwind.' },
+    { id: 'outhaul', name: 'Outhaul', src: [rope('out'), of('Boom', 'Steel BlackPlastic', (x, y) => y > .025 && x < -1 && x > -2.73)], line: 1, at: v => v.boom.localToWorld(V(-2.3, .055, 0)), view: [3, -118, 20], ctl: 'outhaul', ends: ['Loose', 'Tight'],
+      does: 'Pulls the back corner of the sail along the boom. It makes the bottom of the sail flat or round.', use: 'Tight in strong wind and very light wind. Ease it for more power in medium wind, and when you turn downwind.' }
+  ];
+  const LIST = PARTS.filter(p => p.id), GROUPS = PARTS.filter(p => p.group).map(p => p.group);
+  { let g = ''; for (const p of PARTS) p.group ? g = p.group : p.in = g; }
+
+  let G, S, on = false, pick = null, over = null, want = {}, ctl = {}, seen = null, wander = true;
+  const cam = { az: -128, el: 12, size: 1, to: null, T: null, off: [0, 0], free: [1, 1], zoom: 1 };
+
+  /* ---------- the room and the boat in it ---------- */
+  function build(game) {
+    const scene = new THREE.Scene(), eye = new THREE.PerspectiveCamera(30, 1, .05, 120), sun = V(-.45, .75, -.62).normalize();
+    const c = document.createElement('canvas'); c.width = 8; c.height = 512; const g = c.getContext('2d'), f = g.createLinearGradient(0, 0, 0, 512); [[0, '#0b3f4c'], [.55, '#2a7f8e'], [.72, '#1c6776'], [1, '#07303b']].forEach(q => f.addColorStop(...q)); g.fillStyle = f; g.fillRect(0, 0, 8, 512);
+    const bg = new THREE.CanvasTexture(c); bg.colorSpace = THREE.SRGBColorSpace; scene.background = bg; scene.environment = game.world.env; scene.environmentIntensity = .8;
+    const light = new THREE.DirectionalLight(0xfff3e0, 3); light.position.copy(sun).multiplyScalar(16); light.target.position.set(0, 2, 0); light.castShadow = true; light.shadow.mapSize.set(2048, 2048); light.shadow.bias = -.0004; light.shadow.normalBias = .018; Object.assign(light.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 34 }); scene.add(light, light.target);
+    const r = document.createElement('canvas'); r.width = r.height = 256; const q = r.getContext('2d'), k = q.createRadialGradient(128, 128, 0, 128, 128, 128); [[0, '#fff'], [.45, '#999'], [1, '#000']].forEach(p => k.addColorStop(...p)); q.fillStyle = k; q.fillRect(0, 0, 256, 256);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3f9aa8, roughness: .9, transparent: true, alphaMap: new THREE.CanvasTexture(r), depthWrite: false })); floor.position.y = -.98; floor.receiveShadow = true; floor.renderOrder = -1; scene.add(floor);
+    const view = new BoatView({ scene, sun, cam: eye, u: game.world.u }, game.models, { ...game.view.opt }); view.wake.update = () => {}; view.wake.mesh.visible = false;
+    view.g.children[1].visible = false; view.sailor.pose = function () { this.handA.set(-.12, .43, -.52); this.handF.set(-.22, .25, -.05); };   // nobody aboard: the extension lies on the side deck, the sheet on the floor
+    view.taleAt = i => { const a = view.tales[i].m.geometry.attributes.position.array; return V(a[0], a[1], a[2]); };
+    S = { scene, eye, view, light, ray: new THREE.Raycaster(), solid: [], meshes: [], n: 0, own: {} };
+    /* one shell per part: the same moving vertices, only its own triangles. Hidden until chosen, but always there to be tapped. */
+    const u = S.u = { uA: { value: 1 }, uPad: { value: .003 } }, mat = (ghost, cut) => new THREE.ShaderMaterial({ uniforms: { ...u, uG: { value: ghost ? .30 : 1 } }, transparent: true, depthTest: !ghost, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+      vertexShader: 'uniform float uPad; varying vec3 vN; varying vec2 vU; void main(){ vU = uv; vN = normalMatrix * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * uPad, 1.0); }',
+      fragmentShader: `uniform float uA, uG; varying vec3 vN; varying vec2 vU; void main(){ ${cut ? `float u = vU.x, y = vU.y; if (!(${cut})) discard;` : ''} float n = length(vN), l = n > .01 ? .72 + .28 * abs(vN.z) / n : 1.0; gl_FragColor = vec4(vec3(1.0, .42, .13) * l, uA * uG); }` });
+    S.mats = [mat(true), mat(false)];
+    const shell = (p, mesh, keep, cut) => {
+      const from = mesh.geometry, I = from.index, A = from.attributes.position, geo = new THREE.BufferGeometry(); let idx = I;
+      if (keep) { idx = []; for (let t = 0; t < I.count; t += 3) { const v = [I.getX(t), I.getX(t + 1), I.getX(t + 2)]; if (keep(v, A)) idx.push(...v); } }
+      geo.setIndex(idx); geo.setAttribute('position', A); if (from.attributes.normal) geo.setAttribute('normal', from.attributes.normal); if (cut) geo.setAttribute('uv', from.attributes.uv); geo.boundingSphere = new THREE.Sphere(V(0, 0, 0), 50);
+      if (keep && mesh.parent.name === 'HullMesh') geo.boundingSphere.setFromPoints(idx.map(i => V().fromBufferAttribute(A, i)));   // the hull never changes shape, so its parts can be ruled out quickly
+      const M = cut ? [mat(true, cut), mat(false, cut)] : S.mats; for (const m of M) { const o = new THREE.Mesh(geo, m); o.frustumCulled = false; o.visible = false; o.renderOrder = 5; o.position.copy(mesh.position); o.quaternion.copy(mesh.quaternion); o.scale.copy(mesh.scale); mesh.parent.add(o); p.shells.push(o); o.userData.part = p; if (m === M[1]) S.meshes.push(o); }
+      if (geo.index.count === 0) console.warn('no such part:', p.id);
+    };
+    const meshes = o => { const a = []; o.traverse(m => m.isMesh && !m.userData.part && a.push(m)); return a; }, cloth = view.sail.children[0];
+    const found = {}; for (const n of ['HullMesh', 'Boom', 'Mast', 'Rudder', 'TillerExt', 'Daggerboard']) found[n] = meshes(view.g.getObjectByName(n));
+    const centre = f => (v, A) => f((A.getX(v[0]) + A.getX(v[1]) + A.getX(v[2])) / 3, (A.getY(v[0]) + A.getY(v[1]) + A.getY(v[2])) / 3, (A.getZ(v[0]) + A.getZ(v[1]) + A.getZ(v[2])) / 3), uv = cloth.geometry.attributes.uv, patch = f => v => f((uv.getX(v[0]) + uv.getX(v[1]) + uv.getX(v[2])) / 3, (uv.getY(v[0]) + uv.getY(v[1]) + uv.getY(v[2])) / 3);
+    for (const p of LIST) {
+      p.shells = [];
+      for (const q of p.src) {
+        if (q.in) for (const m of found[q.in]) { if (!q.mats || q.mats.split(' ').includes(m.material.name)) shell(p, m, q.f && centre(q.f)); }
+        else if (q.rope) for (const n of q.rope) shell(p, n === 'sleeve' ? view.sleeve.mesh : view.rope[n].mesh);
+        else if ('cloth' in q) shell(p, cloth, q.cloth && patch(q.cloth), q.cut);
+        else if (q.tales) for (const t of view.tales) shell(p, t.m); else for (const m of meshes(view[q.obj])) shell(p, m);
+      }
+      p.rank = p.big ? 0 : 'cloth' in p.src[0] ? 1 : ['mast', 'top', 'boom', 'luff', 'board', 'rudder', 'cockpit'].includes(p.id) ? 1 : 2;   // 2: small enough to need a generous tap
+      const d = p.dot = document.createElement('i'); d.hidden = true; $('pdots').append(d);
+    }
+    S.solid = S.meshes.filter(m => ['hull', 'deck', 'sail'].includes(m.userData.part.id));
+  }
+  /** Sets the boat as the sliders say. Nothing blows it about, so only the parts that were moved move. */
+  function rig(dt) {
+    const v = S.view, b = v.b, k = RM ? 1 : 1 - Math.exp(-dt * 7);
+    for (const q in ctl) ctl[q] += ((want[q] ?? REST[q]) - ctl[q]) * k;
+    Object.assign(b.ctl, ctl, { tiller: 0 }); P.sailShape(b.ctl, b.load, b.shape); b.boom = P.sheetLimit(ctl.sheet); b.rudder = -(ctl.tiller * 2 - 1) * 34 * D;
+    v.update(b, dt, true); v.lines.trav = v.trav.position.clone().lerp(V(-1.55, .3, -.48), .55);
+  }
+
+  /* ---------- finding what was tapped ---------- */
+  const toRay = (x, y) => { const r = S.ray; r.setFromCamera(new THREE.Vector2(x / G.w * 2 - 1, 1 - y / G.h * 2), S.eye); return r; };
+  function hit(x, y) { const a = toRay(x, y).intersectObjects(S.meshes, false); if (!a.length) return null; let best = a[0]; for (const q of a) { if (q.distance > a[0].distance + .05) break; if (q.object.userData.part.rank > best.object.userData.part.rank) best = q; } return best.object.userData.part; }
+  /** The part under the finger. Ropes and small fittings may be missed by a little, and the dots are always on top. */
+  function find(x, y, touch) {
+    let near = touch ? 24 : 13, got = null; for (const p of LIST) if (p.show) { const d = Math.hypot(p.sx - x, p.sy - y); if (d < near) { near = d; got = p; } } if (got) return got;
+    const mid = hit(x, y); if (mid && mid.rank > 1) return mid;
+    for (const r of touch ? [8, 16] : [6]) for (let i = 0, n = touch ? 8 : 4; i < n; i++) { const a = i / n * 6.283, p = hit(x + Math.cos(a) * r, y + Math.sin(a) * r); if (p && p.rank > 1) return p; }
+    return mid;
+  }
+
+  /* ---------- camera: turns around the chosen part, clear of the panel ---------- */
+  const HOME = { size: [7.6, 5.4], at: () => V(-.35, 2.62, 0) };
+  function look(dt) {
+    const e = S.eye, w = G.w, h = G.h, box = $('ppanel').getBoundingClientRect(), side = box.width < w * .7, k = RM || cam.jump ? 1 : 1 - Math.exp(-dt * 5), top = side ? 0 : $('phead').offsetHeight * .7; cam.jump = false;
+    const free = side ? [box.left / w, 1] : [1, (box.top - top) / h], off = side ? [(w - box.left) / 2, 0] : [0, (h - box.top - top) / 2];
+    for (const i of [0, 1]) { cam.free[i] += (free[i] - cam.free[i]) * k; cam.off[i] += (off[i] - cam.off[i]) * k; }
+    const T = pick ? pick.at(S.view) : HOME.at(), z = pick ? [pick.view[0] * (pick.view[0] > 4 ? 1.1 : .95), pick.view[0]] : HOME.size, t = 2 * Math.tan(15 * D); if (!cam.T) cam.T = T.clone(); cam.T.lerp(T, k);
+    if (pick && pick.big && pick.id === 'sail') cam.T.lerp(HOME.at(), k);
+    const d = Math.max(z[0] / (t * cam.free[1]), z[1] / (t * (w / h) * cam.free[0])); cam.d = cam.d === undefined ? d : cam.d + (d - cam.d) * k;
+    if (cam.to) { cam.az += (cam.to[0] - cam.az) * k; cam.el += (cam.to[1] - cam.el) * k; } else if (wander && !RM && !pick) cam.az += dt * 5;
+    const a = cam.az * D, l = cam.el * D, r = cam.d * cam.zoom; e.position.set(cam.T.x + Math.cos(a) * Math.cos(l) * r, Math.max(-.85, cam.T.y + Math.sin(l) * r), cam.T.z + Math.sin(a) * Math.cos(l) * r); e.lookAt(cam.T);
+    e.aspect = w / h; e.setViewOffset(w, h, cam.off[0], cam.off[1], w, h); e.updateMatrixWorld();
+  }
+  /** Dots mark what can be tapped: only parts in sight, and never two on top of each other. */
+  function dots() {
+    const w = G.w, h = G.h, e = S.eye, gap = TOUCH ? 34 : 26, box = $('ppanel').getBoundingClientRect(), head = $('phead').getBoundingClientRect(), taken = [];
+    for (let i = 0; i < 4; i++) { const p = LIST[S.n++ % LIST.length], A = p.at(S.view), d = A.distanceTo(e.position), r = S.ray; r.set(e.position, A.clone().sub(e.position).normalize()); r.far = d - .09; p.clear = !r.intersectObjects(S.solid.filter(m => m.userData.part !== p), false).length; r.far = Infinity; }
+    for (const p of LIST) { const A = p.at(S.view).project(e); p.sx = (A.x + 1) / 2 * w; p.sy = (1 - A.y) / 2 * h; p.can = A.z < 1 && p.sx > 12 && p.sy > 12 && p.sx < w - 12 && p.sy < h - 12 && !(p.sx > box.left - 8 && p.sx < box.right + 8 && p.sy > box.top - 8 && p.sy < box.bottom + 8) && !(p.sy < head.bottom && p.sx < head.right && p.sx > head.left); }
+    const line = [...LIST].sort((a, b) => (b === pick) - (a === pick) || !!b.show - !!a.show || b.rank - a.rank);
+    for (const p of line) { const ok = p.can && (p === pick || p.clear && !taken.some(q => Math.hypot(q.sx - p.sx, q.sy - p.sy) < gap)); if (ok) taken.push(p); p.show = ok; p.dot.hidden = !ok; if (ok) p.dot.style.transform = `translate(${p.sx.toFixed(1)}px,${p.sy.toFixed(1)}px)`; p.dot.className = p === pick ? 'on' : p === over ? 'over' : ''; }
+    const p = over && over !== pick && over.can ? over : pick && pick.can ? pick : null, t = $('ptag'); t.hidden = !p; if (p) { if (t.textContent !== p.name) t.textContent = p.name; const x = clamp(p.sx, t.offsetWidth / 2 + 8, w - t.offsetWidth / 2 - 8); t.style.transform = `translate(${x.toFixed(1)}px,${p.sy.toFixed(1)}px) translate(-50%,-190%)`; }
+  }
+  const TOUCH = matchMedia('(pointer: coarse)').matches;
+
+  /* ---------- the panel ---------- */
+  function light() { for (const p of LIST) { const v = p === pick || p === over; if (p.lit !== v) { p.lit = v; p.shells.forEach(o => o.visible = v); } } }
+  function choose(p, still) {
+    if (p === pick && p) return; pick = p; over = null; want = {}; wander = false; cam.zoom = 1; light(); const B = $('pbody');
+    if (!p) { cam.to = still ? null : [near(-128), 12]; list(); return; }
+    seen.add(p.id); if (!still) cam.to = [near(p.view[1]), p.view[2]]; else cam.to = null;
+    const c = p.ctl && Math.round(REST[p.ctl] * 100), hue = p.ctl && window.LINE_COLORS[p.ctl]; $('ppanel').className = 'pan one';
+    B.innerHTML = `<h3 tabindex="-1">${p.name}</h3><p>${typeof p.does === 'function' ? p.does(S.view) : p.does}</p><h4>How to use it</h4><p>${p.use}</p>`;
+    B.scrollTop = 0; $('pfoot').hidden = false; $('pwork').hidden = !p.ctl;
+    if (p.ctl) { const s = $('pslide'), w = $('pwork'); [w.firstElementChild.textContent, w.lastElementChild.textContent] = p.ends; w.style.setProperty('--c', hue ? '#' + hue.toString(16).padStart(6, '0') : 'var(--sea)'); s.value = c; s.setAttribute('aria-label', `Try it: ${p.name}, ${p.ends.join(' to ').toLowerCase()}`); s.oninput = () => { want[p.ctl] = s.value / 100; }; }
+  }
+  function list() {
+    $('ppanel').className = 'pan all'; $('pfoot').hidden = $('pwork').hidden = true;
+    $('pbody').innerHTML = `<h3 tabindex="-1">${TOUCH ? 'Tap' : 'Click'} any part of the boat</h3><p>${TOUCH ? 'Drag to turn it and pinch to zoom.' : 'Drag to turn it and scroll to zoom.'} You can also pick a part here.</p>${GROUPS.map(g => `<h4>${g}</h4><div class="chips">${LIST.filter(p => p.in === g).map(p => `<button data-part="${p.id}"${seen.has(p.id) ? ' class="seen"' : ''}>${p.name}</button>`).join('')}</div>`).join('')}`; $('pbody').scrollTop = 0;
+  }
+  /** The bearing nearest to where the camera is, so it never swings the long way round. */
+  const near = az => az + Math.round((cam.az - az) / 360) * 360;
+  const step = n => choose(LIST[(LIST.indexOf(pick) + n + LIST.length) % LIST.length]);
+
+  function hands() {
+    const v = $('pview'), F = new Map(); let moved = 0, wide = 0;
+    v.onpointerdown = e => { v.setPointerCapture(e.pointerId); F.set(e.pointerId, [e.clientX, e.clientY]); if (F.size === 1) moved = 0; else { moved = 99; wide = 0; } };
+    v.onpointermove = e => {
+      const f = F.get(e.pointerId); if (!f) { if (e.pointerType === 'mouse') S.mouse = [e.clientX, e.clientY]; return; }
+      const dx = e.clientX - f[0], dy = e.clientY - f[1]; moved += Math.abs(dx) + Math.abs(dy); F.set(e.pointerId, [e.clientX, e.clientY]);
+      if (F.size === 2) { const [a, b] = [...F.values()], n = Math.hypot(a[0] - b[0], a[1] - b[1]); if (wide) cam.zoom = clamp(cam.zoom * wide / n, .3, 1.8); wide = n; }
+      else if (moved > 6) { cam.to = null; wander = false; cam.az += dx * .35; cam.el = clamp(cam.el + dy * .3, -14, 82); }
+    };
+    v.onpointerup = e => { if (F.has(e.pointerId) && F.size === 1 && moved <= (e.pointerType === 'mouse' ? 6 : 12)) { const p = find(e.clientX, e.clientY, e.pointerType !== 'mouse'); if (p) choose(p); else if (pick) choose(null); } F.delete(e.pointerId); wide = 0; };
+    v.onpointercancel = e => { F.delete(e.pointerId); wide = 0; }; v.onpointerleave = () => { S.mouse = null; if (over) { over = null; light(); } };
+    v.addEventListener('wheel', e => { e.preventDefault(); wander = false; cam.zoom = clamp(cam.zoom * Math.exp(e.deltaY * .0012), .3, 1.8); }, { passive: false });
+    $('pbody').onclick = e => { const b = e.target.closest('[data-part]'); if (b) { choose(LIST.find(p => p.id === b.dataset.part)); $('pbody').querySelector('h3').focus({ preventScroll: true }); } };
+    $('pprev').onclick = () => step(-1); $('pnext').onclick = () => step(1); $('pall').onclick = () => choose(null); $('pback').onclick = () => window.Parts.close();
+  }
+
+  window.Parts = {
+    LIST,
+    get on() { return on; },
+    open(game) {
+      G = game; if (!S) { build(game); hands(); seen = new Set(); }
+      const v = S.view, o = game.view.opt; v.b = new P.Boat({ rig: game.me.rig.id, heading: Math.PI / 2 }); Object.assign(v.b, { u: 0, aws: 5, load: .45, boom: .2, st: v.b.st.map(q => ({ ...q, fill: 1, sep: 0, dir: 1 })) }); v.setNumber(o.number, o.nat);
+      ctl = { ...REST }; pick = over = null; wander = true; Object.assign(cam, { az: -128, el: 12, to: null, zoom: 1, T: null, d: undefined, jump: true }); S.light.castShadow = game.world.light.castShadow; S.scene.environment = game.world.env;
+      $('levels').hidden = true; $('parts').hidden = false; on = true; list(); light(); game.sound.update({ aws: 0, u: 0, flap: 0 }, 0); $('pbody').querySelector('h3').focus({ preventScroll: true });
+    },
+    close() { on = false; $('parts').hidden = true; G.openSchool(); },
+    key(e) { if (e.code === 'Escape') pick ? choose(null) : this.close(); else if (e.target.id !== 'pslide' && (e.code === 'ArrowRight' || e.code === 'ArrowLeft')) { e.preventDefault(); step(e.code === 'ArrowRight' ? 1 : -1); } },
+    frame(dt) {
+      rig(dt); look(dt); S.rest = (S.rest || 0) - dt; if (S.mouse && !TOUCH && S.rest <= 0) { S.rest = .08; const p = find(...S.mouse); S.mouse = null; if (p !== over) { over = p; light(); $('pview').style.cursor = p ? 'pointer' : ''; } }
+      S.t = (S.t || 0) + dt; const p = pick || over; if (p) { S.u.uA.value = (p.big ? .42 : 'cloth' in p.src[0] ? .62 : .92) * (RM ? 1 : .86 + .14 * Math.sin(S.t * 4)); S.u.uPad.value = p.line || p.src[0].rope ? .004 : .0015; }
+      dots(); const r = G.renderer; r.shadowMap.needsUpdate = true; r.render(S.scene, S.eye);
+    },
+    choose, find, state: () => ({ pick, over, S, cam, ctl })
+  };
+})();

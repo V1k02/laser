@@ -141,7 +141,7 @@
       $('sail').onclick = () => this.setSail(false); $('racing').onclick = () => this.openRaces(); $('prof').onclick = () => window.Clubhouse.open(this); $('learn').onclick = () => { $('card').hidden = false; }; $('gohome').onclick = () => this.goHome();
       $('racelist').onclick = e => { const b = e.target.closest('[data-race]'); if (b) this.openBrief(b.dataset.race); }; $('racehome').onclick = () => { $('regattas').hidden = true; }; $('bback').onclick = () => this.openRaces(); $('bgo').onclick = () => this.setSail(this.pick);
       $('again').onclick = () => { $('over').hidden = true; this.startRace(this.race.C); }; $('others').onclick = () => this.openRaces(); $('sailon').onclick = () => { $('over').hidden = true; };
-      $('school').onclick = $('toschool').onclick = $('lessonx').onclick = $('tolevels').onclick = () => this.openSchool(); $('ashore').onclick = () => { $('levels').hidden = true; };
+      $('school').onclick = $('toschool').onclick = $('lessonx').onclick = $('tolevels').onclick = () => this.openSchool(); $('ashore').onclick = () => { $('levels').hidden = true; }; $('toparts').onclick = () => window.Parts.open(this);
       $('groups').onclick = e => { const b = e.target.closest('[data-n]'); if (b) this.openLevel(+b.dataset.n - 1); };
       $('watch').onclick = () => this.watchLevel(); $('tryit').onclick = $('redo').onclick = () => this.tryLevel(); $('recap').onclick = () => this.openLevel(this.level.i); $('next').onclick = () => this.openLevel(this.level.i + 1);
       const hold = $('body'); hold.addEventListener('pointerdown', e => { e.preventDefault(); hold.setPointerCapture(e.pointerId); this.body(true); }); for (const k of ['pointerup', 'pointercancel']) hold.addEventListener(k, () => this.body(false)); hold.addEventListener('contextmenu', e => e.preventDefault());
@@ -323,6 +323,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       addEventListener('keydown', e => {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.code === 'Space' && e.target.closest?.('button,input')) return;
+        if (window.Parts?.on) { window.Parts.key(e); return; }
         if (e.code === 'Escape' && !$('levels').hidden) { $('levels').hidden = true; return; }
         if (!$('site').hidden) { if (e.code === 'Escape') window.Clubhouse.close(); return; }
         if (!$('regattas').hidden) { if (e.code === 'Escape') $('brief').hidden ? $('regattas').hidden = true : this.openRaces(); return; } if (e.code === 'Escape' && !$('over').hidden) { $('over').hidden = true; return; }
@@ -569,7 +570,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     /* ---------- frame ---------- */
     frame(now) {
       requestAnimationFrame(t => this.frame(t));
-      const dt = Math.min(.1, (now - this.last) / 1000), V = this.level; this.last = now; if (dt <= 0) return;
+      const dt = Math.min(.1, (now - this.last) / 1000), V = this.level; this.last = now; if (dt <= 0) return; if (window.Parts?.on) { window.Parts.frame(dt); return; }
       const run = this.paused ? 0 : dt * (V && V.mode === 'watch' ? V.L.slow || .85 : 1); this.time += run;
       if (run) {
         if (V) this.levelFrame(run); this.home ? this.demo(run) : this.input(run); this.autoTrim(run); this.acc += run; const h = 1 / 120;
