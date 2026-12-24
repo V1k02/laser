@@ -1,12 +1,12 @@
 // node tests/school.js [level or range, as 1-9]   Sails every training level: the demonstration must pass it with top marks,
-// a slow-fingered player on arrow keys must get through it, and doing nothing must not
-const P = require('../js/physics.js');
+// a slow-fingered player on arrow keys must get through it, and doing nothing must not. RIG=4, 6 (default) or 7 picks the sail
+const P = require('../js/physics.js'); const rig = process.env.RIG || '6';
 globalThis.window = globalThis; window.Phys = P; globalThis.matchMedia = () => ({ matches: false }); globalThis.document = {}; globalThis.$ = () => ({});
 document.getElementById = () => ({ checked: false });
 require('../js/targets.js'); require('../js/races.js'); require('../js/game.js'); require('../js/school.js');
 const { KN } = P, dt = 1 / 60; let bad = 0;
 function go(L, show, push, keys) {
-  const wind = new P.Wind(L.kn, 0), sea = new P.Sea(wind), me = new P.Boat(), g = Object.assign(Object.create(Game.prototype), { me, wind, sea, keys: {}, assist: { push }, say() {} }), log = [], late = [];
+  const wind = new P.Wind(L.kn, 0), sea = new P.Sea(wind), me = new P.Boat({ rig }), g = Object.assign(Object.create(Game.prototype), { me, wind, sea, keys: {}, assist: { push }, say() {} }), log = [], late = [];
   const R = new LevelRun(g, L, show); let over = false, was = 0;
   for (let t = 0; t < 240 && !over; t += dt) {
     if (show && R.act(dt)) break;

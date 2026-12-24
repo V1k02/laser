@@ -2,7 +2,7 @@
  * Boat space: +X bow, +Y up, +Z starboard, origin at the waterline amidships. */
 (function () {
   'use strict';
-  const P = window.Phys, { clamp, lerp, smooth, D } = P, S = P.SAIL;
+  const P = window.Phys, { clamp, lerp, smooth, D } = P;
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const LINES = { sheet: 0x2f5d73, vang: 0xb8301c, cunningham: 0x2f8a4e, outhaul: 0x1f62b0 };
 
@@ -194,7 +194,7 @@
       }
       this.sleeve = new Rope(this.g, .040, 0xe6e4db, 24); this.sleeve.mesh.material.roughness = .6;
       const R = (k, n, r = .0062) => new Rope(this.g, r, LINES[k], n);
-      this.rope = { sheet: R('sheet', 24, .0072), trav: new Rope(this.g, .005, 0xd8d3c4, 5), vang1: R('vang', 2), vang2: R('vang', 2), vang3: R('vang', 2), cun: R('cunningham', 4), out: R('outhaul', 4), leech: new Rope(this.g, .006, 0xd5d8d6, 14) };
+      this.rope = { sheet: R('sheet', 24, .0072), trav: new Rope(this.g, .005, 0xd8d3c4, 5), vang1: R('vang', 2), vang2: R('vang', 2), vang3: R('vang', 2), cun: R('cunningham', 4), out: R('outhaul', 5), leech: new Rope(this.g, .006, 0xd5d8d6, 14) };
       { const m = this.rope.leech.mesh; m.castShadow = m.receiveShadow = false; m.material.emissive.set(0xd9d6ca); m.material.emissiveIntensity = .55; }   // as bright as the cloth it is sewn into, or it reads as a dark dotted line
       this.tales = [];
       const tg = [0x1f8f45, 0xc22a1a];
@@ -206,8 +206,8 @@
       const A = this.arr = this.geo.attributes.position.array; this.at = (i, j) => { const k = (j * (NU + 1) + i) * 3; return V(A[k], A[k + 1], A[k + 2]); };
     }
     mastAt(z, b, o = V()) {                                          // z: height above the step
-      const t = z / 6.12, bend = b.shape.bend, lee = b.boom >= 0 ? 1 : -1;
-      return o.set(1.12 - .052 * z - .50 * bend * t ** 2.4 + .16 * bend * Math.sin(Math.PI * Math.min(1, t * 1.05)), .02 + z, lee * .13 * Math.min(1.6, b.load) * t * t);
+      const t = z / b.rig.mast, bend = b.shape.bend * b.rig.mast / 6.12, lee = b.boom >= 0 ? 1 : -1;
+      return o.set(1.12 - .052 * z - b.rig.aft * Math.max(0, z - 1) - .50 * bend * t ** 2.4 + .16 * bend * Math.sin(Math.PI * Math.min(1, t * 1.05)), .02 + z, lee * .13 * Math.min(1.6, b.load) * t * t);
     }
     update(b, dt, full) {
       this.t += dt; const t = this.t, sh = b.shape;
@@ -215,8 +215,8 @@
       this.wake.update(dt, b);
       if (!full) return;
       /* spars */
-      const p = V();
-      for (const { g, p0 } of this.mastParts) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) { this.mastAt(p0[i + 1], b, p); a[i] = p0[i] + p.x - 1.12; a[i + 2] = p0[i + 2] + p.z; } g.attributes.position.needsUpdate = true; }
+      const p = V(), cut = 6.12 - b.rig.mast, tall = y => y > 2.8 ? y - cut : y > 1.2 ? 1.2 + (y - 1.2) * (1 - cut / 1.6) : y;   // a smaller rig has a shorter lower mast
+      for (const { g, p0 } of this.mastParts) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) { const y = tall(p0[i + 1]); this.mastAt(y, b, p); a[i] = p0[i] + p.x - 1.12; a[i + 1] = y; a[i + 2] = p0[i + 2] + p.z; } g.attributes.position.needsUpdate = true; }
       /* sheet hard in: the boom is hauled down and bends until its block meets the traveller block */
       this.down += (sh.down * (1 - smooth(11 * D, 20 * D, Math.abs(b.boom))) - this.down) * (1 - Math.exp(-dt * 10));
       const dn = this.down, bow = this.bow = .27 * dn;
@@ -243,7 +243,7 @@
       const vk = onBoom(.60, -.045), vb = V(1.07, .44, 0), mv = vk.clone().lerp(vb, .45);
       this.rope.vang1.set([vk, mv]); this.rope.vang2.set([mv.clone().add(V(0, 0, .018)), vb.clone().add(V(0, 0, .018))]); this.rope.vang3.set([mv.clone().add(V(0, 0, -.018)), vb.clone().add(V(0, 0, -.018))]);
       const drop = .10 * b.ctl.cunningham, cg = this.at(1, 1); this.rope.cun.set([V(cg.x, 1.13 - drop, cg.z), V(1.05, 1.02, .035), V(1.03, .46, .05), V(.86, .335, .065)]);
-      this.rope.out.set([onBoom(2.70 - .05 * (1 - b.ctl.outhaul), .055), onBoom(1.08, .045), onBoom(.06, .04), V(1.03, .46, -.05)]);
+      this.rope.out.set([onBoom(b.rig.foot - .04 - .05 * (1 - b.ctl.outhaul), .055), onBoom(2.70, .05), onBoom(1.08, .045), onBoom(.06, .04), V(1.03, .46, -.05)]);
       this.lines = { sheet: [top, aft, mid, rat, this.sailor.handF.clone()], vang: [vk, vb], cunningham: [V(cg.x, 1.13 - drop, cg.z), V(1.05, 1.02, .035), V(1.03, .46, .05), V(.86, .335, .065)], outhaul: [onBoom(2.70, .055), onBoom(.06, .04), V(1.03, .46, -.05)], board: [V(.25, .30, 0), V(.25, .52 + .62 * (1 - b.ctl.board), 0)] };
       this.uni.uSunV.value.copy(this.world.sun).transformDirection(this.world.cam.matrixWorldInverse);
       this.uni.uWrinkle.value = clamp(.10 + .55 * sh.bend + .25 * Math.min(1, b.load) - .95 * b.ctl.cunningham, 0, .5);
@@ -251,13 +251,13 @@
     /** Brighten the line being worked. */
     glow(id) { const m = { sheet: ['sheet'], vang: ['vang1', 'vang2', 'vang3'], cunningham: ['cun'], outhaul: ['out'] }; for (const k in m) for (const r of m[k]) this.rope[r].mesh.material.emissive.setHex(k === id ? LINES[k] : 0); }
     shapeSail(b, dt, t, bs, rise) {
-      const A = this.arr, sh = b.shape, k = 1 - Math.exp(-dt * 9), n = P.strips.length, p = V();
+      const A = this.arr, sh = b.shape, k = 1 - Math.exp(-dt * 9), n = b.rig.strips.length, p = V();
       for (let j = 0; j <= NV; j++) {
         const h = j / NV, f = clamp(h * n - .5, 0, n - 1), i0 = Math.floor(f), i1 = Math.min(n - 1, i0 + 1), w = f - i0, s0 = b.st[i0], s1 = b.st[i1];
         const fill = lerp(s0.fill, s1.fill, w), dir = lerp(s0.dir || bs, s1.dir || bs, w) * Math.max(fill, .12);
         this.belly[j] += (dir - this.belly[j]) * k; this.flut[j] += ((1 - fill) - this.flut[j]) * k;
-        const th = b.boom + bs * P.twistAt(sh, h), c = P.chordAt(h) * (1 - .02 * (1 - b.ctl.outhaul) * (1 - h)), ct = Math.cos(th), st = Math.sin(th), cam = P.camberAt(sh, h) * c, dp = sh.draft;
-        this.mastAt(.95 + h * S.luff, b, p); const fl = this.flut[j] * c * .085 * Math.min(1.5, .4 + b.aws / 8), y0 = p.y + (h < .001 ? 0 : 0);
+        const th = b.boom + bs * P.twistAt(sh, h), c = b.rig.chordAt(h) * (1 - .02 * (1 - b.ctl.outhaul) * (1 - h)), ct = Math.cos(th), st = Math.sin(th), cam = P.camberAt(sh, h) * c, dp = sh.draft;
+        this.mastAt(.95 + h * b.rig.luff, b, p); const fl = this.flut[j] * c * .085 * Math.min(1.5, .4 + b.aws / 8), y0 = p.y + (h < .001 ? 0 : 0);
         for (let i = 0; i <= NU; i++) {
           const u = i / NU, z = u < dp ? (2 * dp * u - u * u) / (dp * dp) : (1 - 2 * dp + 2 * dp * u - u * u) / ((1 - dp) * (1 - dp));
           const flap = fl * u * (Math.sin(u * 7.5 - t * 15 + h * 5) + .5 * Math.sin(u * 13 - t * 23 + h * 11)), off = cam * z * this.belly[j] + flap;
@@ -266,7 +266,7 @@
         }
       }
       this.geo.attributes.position.needsUpdate = true; this.geo.computeVertexNormals();
-      this.sleeve.set(Array.from({ length: 24 }, (_, i) => this.mastAt(.98 + 5.14 * i / 23, b)));
+      this.sleeve.set(Array.from({ length: 24 }, (_, i) => this.mastAt(.98 + (b.rig.luff + .01) * i / 23, b)));
       /* telltales: stream aft when attached, lift on the windward side when luffing, droop to leeward when stalled */
       const N = this.geo.attributes.normal.array;
       for (const q of this.tales) {

@@ -96,14 +96,15 @@
   }
 
   /* ---------- sail geometry and trim ---------- */
-  const SAIL = { luff: 5.13, foot: 2.74, area: 7.06, tackZ: .97, mastX: 1.10, n: 7 };
-  const chordAt = h => SAIL.foot * (1 - h) + .42 * h * (1 - h) + .07 * h;
-  const strips = (() => {
-    const a = []; let A = 0;
-    for (let i = 0; i < SAIL.n; i++) { const h = (i + .5) / SAIL.n, c = chordAt(h), s = c * SAIL.luff / SAIL.n; a.push({ h, c, s, z: SAIL.tackZ + h * SAIL.luff }); A += s; }
-    for (const s of a) s.s *= SAIL.area / A;
-    return a;
-  })();
+  /* one hull, three rigs: only the sail and the lower mast change. aft: the ILCA 4 lower mast is bent back to keep the helm balanced.
+     k: how much sooner (1) or later (less) in the wind range the rig needs flattening, from its heeling moment */
+  const RIGS = {}, N_STRIPS = 7, TACK = .97, MAST_X = 1.10;
+  for (const [id, luff, foot, area, aft] of [['7', 5.13, 2.74, 7.06, 0], ['6', 4.56, 2.60, 5.76, 0], ['4', 4.09, 2.42, 4.70, .06]]) {
+    const chordAt = h => foot * (1 - h) + (.42 * h * (1 - h) + .07 * h) * foot / 2.74, strips = []; let A = 0;
+    for (let i = 0; i < N_STRIPS; i++) { const h = (i + .5) / N_STRIPS, c = chordAt(h), s = c * luff / N_STRIPS; strips.push({ h, c, s, z: TACK + h * luff }); A += s; }
+    for (const s of strips) s.s *= area / A;
+    RIGS[id] = { id, name: 'ILCA ' + id, luff, foot, area, aft, mast: luff + .99, chordAt, strips, k: sqrt(area * (.7 + .4 * luff) / (7.06 * (.7 + .4 * 5.13))) };
+  }
 
   /** How the control lines and the wind load set the shape of the sail. */
   function sailShape(ctl, load, out = {}) {
@@ -164,14 +165,15 @@
   class Boat {
     constructor(o = {}) {
       this.ctl = Object.assign({ sheet: .75, vang: .45, cunningham: .2, outhaul: .5, tiller: 0, hike: .5, board: 1, autoHike: true, autoSheet: false }, o.ctl);
-      this.crewSkill = o.skill || 1;
+      this.crewSkill = o.skill || 1; this.setRig(o.rig);
       this.reset(o.x || 0, o.z || 0, o.heading || 0);
     }
+    setRig(id) { this.rig = RIGS[id] || RIGS['7']; }
     reset(x, z, heading) {
       Object.assign(this, { x, z, heading, u: .8, v: 0, r: 0, heel: 0, p: 0, y: 0, pitch: 0, windward: 1, sog: 0, puff: 0, flap: 0, righting: 0, boom: 0, boomV: 0, rudder: 0, crewY: 0,
         capsized: 0, side: 1, slam: 0, body: 0, bodyT: 0, bodySide: 1, squeeze: 0, way: .8, push: 0, stuck: 0, assist: 0, face: 1, aws: 0, awa: 0, tws: 0, twa: 0, vmg: 0, drive: 0, sideForce: 0, leeway: 0, load: .3, crewM: 0, waveSlope: 0, spray: 0 });
       this.shape = sailShape(this.ctl, .3);
-      this.st = strips.map(() => ({ cl: 0, cd: 0, fill: 1, sep: 0, alpha: 0 }));
+      this.st = this.rig.strips.map(() => ({ cl: 0, cd: 0, fill: 1, sep: 0, alpha: 0 }));
       this._w = {};
     }
 
@@ -223,7 +225,7 @@
 
       /* aerodynamic strips */
       let Fx = 0, Fy = 0, Mh = 0, N = 0, flap = 0;
-      const bs = this.boom >= 0 ? 1 : -1;
+      const bs = this.boom >= 0 ? 1 : -1, { strips, area, aft } = this.rig;
       for (let i = 0; i < strips.length; i++) {
         const s = strips[i], o = this.st[i], arm = s.z - .25, g = Math.pow(s.z / 3, .12);
         const vf = wf * g - this.u, vs = (ws * g - this.v) * cphi - this.p * arm;
@@ -241,8 +243,8 @@
         const X = q * (o.cl * lf / ln + o.cd * ef), Y = q * (o.cl * ls / ln + o.cd * es);
         const cp = lerp(.36 + .2 * (shape.draft - .4), .5, o.sep) * s.c;
         Fx += X; Fy += Y * cphi; Mh += Y * arm;
-        N += (SAIL.mastX - .055 * s.z - cp * ct) * Y * cphi - (cp * st * cphi + s.z * sphi) * X;
-        flap += (1 - o.fill) * s.s / SAIL.area;
+        N += (MAST_X - .055 * s.z - aft * max(0, s.z - 1) - cp * ct) * Y * cphi - (cp * st * cphi + s.z * sphi) * X;
+        flap += (1 - o.fill) * s.s / area;
       }
       this.flap = flap;
       const wd = .5 * RHO_A * .48 * this.aws;                       // hull, spars and sailor windage
@@ -307,7 +309,7 @@
         else { yT2 = clamp(this.crewM / wMg - 3.4 * this.heel - 1.3 * this.p, -REACH, REACH); if (abs(this.heel) < 4 * D && abs(this.p) < .25 && this.bodyT > .35 || this.bodyT > 3) this.body = 0; }  // across, and squeeze it flat
       }
       if (abs(this.boom) > 1.5 * D) this.face = -sign(this.boom);   // the side the sailor sits on: opposite the boom, steady even dead downwind
-      const vMax = (this.body ? 2.8 : 1.7 + .9 * help) * dt; this.crewY += clamp(yT2 - this.crewY, -vMax, vMax);
+      const vMax = (this.body ? 2.8 : 1.7 + max(.9 * help, c.autoHike ? 1.3 * smooth(8 * D, 22 * D, abs(this.heel)) : 0)) * dt; this.crewY += clamp(yT2 - this.crewY, -vMax, vMax);
       if (abs(this.crewY) > .14) this.side = sign(this.crewY);
       /* by hand: leaning out further than the sail needs rolls the boat to windward, but the sailor balances it before it goes over */
       let arm = this.crewY;
@@ -316,7 +318,7 @@
       const relHeel = this.heel - roll * .6;
       let M = sailM + hydroM - (MASS - CREW) * 0 - MASS * G * .33 * tanh(4.6 * relHeel) * max(.12, cphi) + wMg * (arm * cphi + .42 * sphi) + RIG * G * 2.3 * sphi;
       M -= this.p * (95 + 45 * spd);
-      M += this.slam * bs * 240 * (1 - .7 * help);
+      M += this.slam * bs * 34 * area * (1 - .7 * help);
       M -= level * (this.p * 420 + 2200 * this.heel);
 
       if (this.capsized) {
@@ -353,8 +355,9 @@
   }
   const pow2 = x => x * x;
 
-  /** Sensible rig settings for a wind strength (knots) and true wind angle (radians). */
-  function rigGuide(kn, twa) {
+  /** Sensible rig settings for a wind strength (knots), true wind angle (radians) and rig. */
+  function rigGuide(kn, twa, rig = RIGS['7']) {
+    kn *= rig.k;
     const a = abs(twa) / D, up = 1 - smooth(55, 95, a), run = smooth(110, 155, a), b = smooth(9, 19, kn);
     return {
       vang: clamp(lerp(lerp(.28, .85, b), lerp(.30, .60, b), 1 - up) - .06 * run, 0, 1),
@@ -370,7 +373,7 @@
     boat.ctl.tiller = clamp(gain * (2.6 * e - 1.1 * boat.r) * 2 / (sp + .6), -.85, .85);
   }
 
-  const api = { Wind, Sea, Boat, SAIL, strips, sailShape, camberAt, twistAt, chordAt, sheetLimit, section, rigGuide, helm, noise, noiseData, NOISE_N, D, KN, clamp, lerp, smooth, wrap };
+  const api = { Wind, Sea, Boat, RIGS, sailShape, camberAt, twistAt, sheetLimit, section, rigGuide, helm, noise, noiseData, NOISE_N, D, KN, clamp, lerp, smooth, wrap };
   root.Phys = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

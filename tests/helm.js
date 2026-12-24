@@ -1,5 +1,5 @@
-// node tests/helm.js   Tacks and gybes the way a player does them: hold the arrow key, let go at some point, touch nothing else
-const P = require('../js/physics.js');
+// node tests/helm.js   Tacks and gybes the way a player does them: hold the arrow key, let go at some point, touch nothing else. RIG=4, 6 (default) or 7 picks the sail
+const P = require('../js/physics.js'); const rig = process.env.RIG || '6';
 globalThis.window = globalThis; window.Phys = P; globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {};
 require('../js/targets.js'); require('../js/races.js'); require('../js/game.js');
 const { D, KN, wrap } = P, dt = 1 / 120;
@@ -8,8 +8,8 @@ let bad = 0;
 /** dir 1 starts with the wind on the starboard side, -1 on port. letGo: degrees past the wind when the key is released. */
 function turn(kn, from, letGo, sheet, dir) {
   const wind = new P.Wind(kn, 0), sea = new P.Sea(wind), tack = from < 90; wind.gust = 0;
-  const me = new P.Boat({ heading: -dir * from * D });
-  Object.assign(me.ctl, P.rigGuide(kn, from * D)); me.settle(0); me.u = 1.5; me.ctl.autoSheet = true;
+  const me = new P.Boat({ rig, heading: -dir * from * D });
+  Object.assign(me.ctl, P.rigGuide(kn, from * D, P.RIGS[rig])); me.settle(0); me.u = 1.5; me.ctl.autoSheet = true;
   const g = Object.assign(Object.create(Game.prototype), { me, wind, keys: {}, assist: { push: false }, say() {} });
   const run = () => { g.input(dt); wind.step(dt); sea.step(dt); me.step(dt, wind, sea); };
   for (let t = 0; t < 20; t += dt) run();
@@ -18,7 +18,7 @@ function turn(kn, from, letGo, sheet, dir) {
   let held = 0, min = 9, heel = 0, slow = 0; g.keys[key] = 1;
   for (let t = 0; t < 30 && !me.capsized; t += dt) {
     if (g.keys[key]) { held = t; if (past() >= letGo && Math.abs(past()) < 90 || t > 15) g.keys[key] = 0; }
-    run(); min = Math.min(min, me.sog); heel = Math.max(heel, Math.abs(me.heel) / D); if (me.sog < .6) slow += dt;
+    run(); min = Math.min(min, me.sog); heel = Math.max(heel, Math.abs(me.heel) / D); if (me.sog < Math.min(.6, u0 * .45)) slow += dt;
   }
   const twa = -dir * me.twa / D, fault = me.capsized ? 'CAPSIZED' : twa < 0 ? 'NOT THROUGH' : twa < 32 ? 'IN IRONS' : slow > 1 ? 'STOPPED' : '';
   if (fault) bad++;

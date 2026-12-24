@@ -239,11 +239,11 @@ body.lesson :is(#air,#right,#say,#top){visibility:hidden}
 #card2{display:grid;grid-template-columns:minmax(0,218px) minmax(0,1fr);gap:12px;align-items:start}#card2 figure{margin:0;border:1px solid #369;padding:4px;background:#eef5fc;text-align:center;font-size:11px}#card2 img{display:block;width:100%;aspect-ratio:4/3;background:#9bc;margin-bottom:4px}#card2 th{width:38%;background:#dbe8f5;color:#036}
 #site .old{background:#d4d0c8;color:#000;border:2px outset #f4f2ec;padding:5px 14px;margin:8px 6px 0 0;font-size:12px}#site .old:active{border-style:inset}
 #site input{font:13px Verdana,Geneva,sans-serif;border:2px inset #ccc;background:#fff;color:#000;padding:3px 5px;width:100%;max-width:270px;border-radius:0}
-#site .new{color:#c00;font-weight:700;font-size:10px;animation:blink 1.1s steps(2,jump-none) infinite}@keyframes blink{50%{opacity:0}}
+#site select{font:13px Verdana,Geneva,sans-serif;border:2px inset #ccc;background:#fff;color:#000;padding:2px;max-width:100%}#site td small{display:block;font-size:11px;margin-top:3px}#site .new{color:#c00;font-weight:700;font-size:10px;animation:blink 1.1s steps(2,jump-none) infinite}@keyframes blink{50%{opacity:0}}
 #sfoot{background:#e3edf7;border-top:1px solid #9bc;text-align:center;font-size:11px;color:#345;padding:7px 10px}#sfoot p{margin:2px 0}.meds{color:#c60;letter-spacing:1px!important}
-@media(pointer:coarse){#snav button{padding-top:11px;padding-bottom:11px}#site .old{padding:10px 16px;font-size:13px}#site input{font-size:16px;padding:6px}}
+@media(pointer:coarse){#snav button{padding-top:11px;padding-bottom:11px}#site .old{padding:10px 16px;font-size:13px}#site :is(input,select){font-size:16px;padding:6px}}
 @media(max-width:640px){#scols{display:block}#snav{border-right:0;border-bottom:1px solid #9bc;padding:6px}#snav>div:first-of-type{display:grid;grid-template-columns:1fr 1fr;column-gap:8px}#snav h4,#sbox{display:none}#shead{padding:10px 12px;gap:10px}#shead svg{width:58px}#shead strong{font-size:20px}#site .w{display:none}#site th,#site td{padding:5px 4px}#smain{padding:10px 8px 14px}}
-@media(max-width:430px){#card2{grid-template-columns:1fr}}
+@media(max-width:430px){#card2{grid-template-columns:1fr}#card2 figure{order:1}}
 @media(prefers-reduced-motion:reduce){#snews span{animation:none;padding-left:8px}#site .new{animation:none}}
 
 /* ---------- main menu ---------- */

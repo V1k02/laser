@@ -1,12 +1,12 @@
-// node tests/polar.js [polar|controls|manoeuvres]   Steady-state speeds and handling checks for js/physics.js
-const P = require('../js/physics.js');
+// node tests/polar.js [polar|controls|manoeuvres]   Steady-state speeds and handling checks for js/physics.js. RIG=4, 6 (default) or 7 picks the sail
+const P = require('../js/physics.js'); const rig = process.env.RIG || '6';
 const { D, KN } = P, dt = 1 / 60;
 
 function sail(kn, twaDeg, ctl = {}, secs = 45) {
   const wind = new P.Wind(kn, 0); wind.gust = 0;
   const sea = new P.Sea(wind);
-  const b = new P.Boat({ heading: -twaDeg * D });
-  Object.assign(b.ctl, P.rigGuide(kn, twaDeg * D), { autoSheet: true });
+  const b = new P.Boat({ rig, heading: -twaDeg * D });
+  Object.assign(b.ctl, P.rigGuide(kn, twaDeg * D, P.RIGS[rig]), { autoSheet: true });
   b.settle(0); Object.assign(b.ctl, ctl); b.u = 1.5;
   let n = 0, v = 0, vmg = 0, heel = 0, rud = 0, lee = 0, crew = 0, cap = 0, sheet = 0;
   for (let t = 0; t < secs; t += dt) {
@@ -31,7 +31,7 @@ const jobs = {
   },
   controls() {
     for (const [w, a] of [[6, 45], [11, 45], [20, 45], [12, 90], [12, 165]]) {
-      console.log(`--- ${w} kn wind, ${a} deg: boat speed (heel) for control at 0, .25, .5, .75, 1; guide=`, JSON.stringify(P.rigGuide(w, a * D), (k, v) => typeof v === 'number' ? +v.toFixed(2) : v));
+      console.log(`--- ${w} kn wind, ${a} deg: boat speed (heel) for control at 0, .25, .5, .75, 1; guide=`, JSON.stringify(P.rigGuide(w, a * D, P.RIGS[rig]), (k, v) => typeof v === 'number' ? +v.toFixed(2) : v));
       for (const k of ['cunningham', 'vang', 'outhaul', 'board'])
         console.log(k.padEnd(11), [0, .25, .5, .75, 1].map(x => { const r = sail(w, a, { [k]: x }); return r.cap ? '  CAPSIZE   ' : `${f(r.kn, 2)} (${f(r.heel)})`; }).join(' '));
       const base = sail(w, a).sheet;
@@ -41,8 +41,8 @@ const jobs = {
   manoeuvres() {
     for (const w of [6, 12, 18]) for (const [name, from, to] of [['tack', -45, 45], ['gybe', -150, -210]]) {
       const wind = new P.Wind(w, 0), sea = new P.Sea(wind); wind.gust = 0;
-      const b = new P.Boat({ heading: from * D });
-      Object.assign(b.ctl, P.rigGuide(w, from * D), { autoSheet: true }); b.settle(0);
+      const b = new P.Boat({ rig, heading: from * D });
+      Object.assign(b.ctl, P.rigGuide(w, from * D, P.RIGS[rig]), { autoSheet: true }); b.settle(0);
       let done = 0, minU = 99, maxH = 0;
       for (let t = 0; t < 50; t += dt) {
         wind.step(dt); sea.step(dt); P.helm(b, (t < 25 ? from : to) * D); b.step(dt, wind, sea);
@@ -51,7 +51,7 @@ const jobs = {
       console.log(w, 'kn', name, 'time', done.toFixed(1), 's  min speed', (minU * KN).toFixed(1), 'kn  max heel', maxH.toFixed(0), ' end', (b.u * KN).toFixed(1), 'boom', (b.boom / D).toFixed(0), b.capsized ? 'CAPSIZED' : '');
     }
     const wind = new P.Wind(12, 0), sea = new P.Sea(wind); wind.gust = 0;       // hands off, sheet released: should luff and stop
-    const b = new P.Boat({ heading: -90 * D }); b.ctl.sheet = 0;
+    const b = new P.Boat({ rig, heading: -90 * D }); b.ctl.sheet = 0;
     for (let t = 0; t < 40; t += dt) { wind.step(dt); sea.step(dt); P.helm(b, -60 * D); b.step(dt, wind, sea); }
     console.log('sheet dumped at 60 deg: speed', (b.u * KN).toFixed(2), 'kn, flap', b.flap.toFixed(2));
   }

@@ -1,6 +1,6 @@
 # Catspaw
 
-A single-handed dinghy sailing simulator in the browser, built with Three.js and Blender. An original game; the boat follows the proportions and rigging of an ILCA 7.
+A single-handed dinghy sailing simulator in the browser, built with Three.js and Blender. An original game; the boat follows the proportions and rigging of an ILCA, with the ILCA 4 (4.7), 6 (Radial) or 7 (Standard) sail.
 
 **Play:** https://v1k02.github.io/laser/
 
@@ -22,7 +22,7 @@ The buttons under the speed bring up each line: drag its handle down for more, u
 
 Race opens a list of regattas modelled on real events, grouped by water: Slnečné jazerá in Senec, Sĺňava in Piešťany, and abroad. Each has its own wind, water, shore and course. The names and clubs are real; the wind strengths are estimates, and the courses are standard shapes at a much shorter length, not the ones the clubs set. Picking one shows the course map before the start. While racing, a map, an arrow with the next mark and its distance, arrows on the water and a beacon show where to go; the arrows can be turned off in Settings, under Screen.
 
-Profile is a page in the manner of a sailing association website from about 2003: a sailor's card with a photo of your boat, every finished race, a ranking against the rivals, best times and training stars. Country letters and sail number entered there appear on the sail. All of it is stored in the browser only.
+Profile is a page in the manner of a sailing association website from about 2003: a sailor's card with a photo of your boat, every finished race, a ranking against the rivals, best times and training stars. The boat class is chosen there: all three share the hull, and only the sail (4.70, 5.76 or 7.06 m²) and the lower mast change. The ILCA 6 is the default. Rivals sail the same class as you, and best times are kept per class. Country letters and sail number entered there appear on the sail. All of it is stored in the browser only.
 
 Settings can hand the sheet, vang, cunningham, outhaul and hiking to the boat; moving one yourself takes it back. It has four sections: Sailing (automatic trim, coach tips, steering), Graphics (quality, sharpness, shadows, reflections), Controls (size, style, side and solidity) and Screen (what is shown). Reset applies to the open section only.
 
@@ -57,6 +57,8 @@ node tests/hike.js               # hiking by hand and automatically
 node tests/helm.js               # tacks and gybes as a player does them
 node tests/school.js              # sails every training level
 node tests/race.js garda         # one regatta: three rivals, and a boat that only follows the arrows (no name runs all)
+RIG=7 node tests/helm.js         # the same with another sail: 4, 6 (default) or 7; works for every test above
+node tests/make_targets.js > js/targets.js   # after changing the physics: target speeds for each sail
 ```
 
 To rebuild the models:
