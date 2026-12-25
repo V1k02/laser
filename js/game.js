@@ -228,10 +228,11 @@
       const on = o.done ? K.C.legs.length : o.ok ? o.leg + 1 : 0; if (!RM && on !== K.on) { K.on = on; [...$('blegs').children].forEach((e, i) => e.classList.toggle('on', i === on)); }
       if (!RM) { const [g] = q; g.fillStyle = '#c93a16'; g.strokeStyle = '#fff'; g.lineWidth = 2.5; Course.arrow(g, M.X(a[0]), M.Z(a[1]), a[2], 13); g.stroke(); }
     }
-    openSchool() {
-      this.goHome(); let up = true, group = '', h = '';
-      for (const L of window.LEVELS) { const s = this.stars[L.id] || 0; if (L.group !== group) { h += `${group ? '</div>' : ''}<h3>${group = L.group}</h3><div class="cards">`; } h += `<button class="lev${up && !s ? ' up' : ''}" data-n="${L.n}"><span class="no">${L.n}</span><b>${L.name}</b><span class="got" aria-label="${tr`${s} of 3 stars`}">${star(s)}</span><small>${L.line}</small></button>`; if (!s) up = false; }
-      $('groups').innerHTML = h + '</div>'; $('levels').hidden = false; $('levels').scrollTop = 0; document.querySelector('.lev.up')?.focus({ preventScroll: true });
+    /** The list opens at the level the player was in last, or at the top: the first time, and with top. */
+    openSchool(top) {
+      this.goHome(); const last = !top && this.lastLevel; let up = !last, group = '', h = '';
+      for (const L of window.LEVELS) { const s = this.stars[L.id] || 0; if (L.group !== group) { h += `${group ? '</div>' : ''}<h3>${group = L.group}</h3><div class="cards">`; } h += `<button class="lev${last === L.n || up && !s ? ' up' : ''}" data-n="${L.n}"><span class="no">${L.n}</span><b>${L.name}</b><span class="got" aria-label="${tr`${s} of 3 stars`}">${star(s)}</span><small>${L.line}</small></button>`; if (!s) up = false; }
+      $('groups').innerHTML = h + '</div>'; $('levels').hidden = false; $('levels').scrollTop = 0; const at = document.querySelector('.lev.up'); at?.focus({ preventScroll: true }); if (last) at.scrollIntoView({ block: 'center' });
     }
     openLevel(i) {
       const L = window.LEVELS[i]; if (!L) return this.openSchool(); this.enterLevel(i); this.menu(false); this.stowRope(); this.setPause(false);
@@ -241,7 +242,7 @@
     enterLevel(i) {
       if (this.home) this.setSail('level'); if (this.race) this.endRace(); $('levels').hidden = $('result').hidden = true; const L = window.LEVELS[i];
       if (!this.level) this.keep = { ctl: { ...this.me.ctl }, kn: Math.round(this.wind.mean * KN), floats: this.floats, launch: [this.launch.x, this.launch.z] };
-      const K = this.keep; this.level = { i, L }; if (Math.round(this.wind.mean * KN) !== L.kn) this.setWind(L.kn);
+      const K = this.keep; this.level = { i, L }; this.lastLevel = L.n; if (Math.round(this.wind.mean * KN) !== L.kn) this.setWind(L.kn);
       this.buoys = this.buoys || [0, 1].map(() => { const o = this.floats[1].o.clone(true); this.scene.add(o); return { o, x: 0, z: 0 }; });
       for (const f of [...K.floats, ...this.buoys]) f.o.visible = false; this.floats = L.line_ ? [K.floats[0]] : (L.marks || []).map(([x, z], k) => Object.assign(this.buoys[k], { x, z })); for (const f of this.floats) f.o.visible = true;
       [this.launch.x, this.launch.z] = L.line_ ? K.launch : [5000, 5000]; this.launch.o.visible = !!L.line_;

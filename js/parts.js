@@ -240,7 +240,7 @@
       ctl = { ...REST }; pick = over = null; wander = true; Object.assign(cam, { az: -128, el: 12, to: null, zoom: 1, pan: [0, 0, 0], home: true, T: null, d: undefined, jump: true }); S.light.castShadow = game.world.light.castShadow; S.scene.environment = game.world.env;
       $('levels').hidden = true; $('parts').hidden = false; on = true; list(); light(); game.sound.update({ aws: 0, u: 0, flap: 0 }, 0); $('pbody').querySelector('h3').focus({ preventScroll: true });
     },
-    close() { on = false; $('parts').hidden = true; G.openSchool(); },
+    close() { on = false; $('parts').hidden = true; G.openSchool(true); },
     key(e) { if (e.code === 'Escape') pick ? choose(null) : this.close(); else if (e.target.id !== 'pslide' && (e.code === 'ArrowRight' || e.code === 'ArrowLeft')) { e.preventDefault(); step(e.code === 'ArrowRight' ? 1 : -1); } },
     frame(dt) {
       rig(dt); look(dt); S.rest = (S.rest || 0) - dt; if (S.mouse && !TOUCH && S.rest <= 0) { S.rest = .08; const p = find(...S.mouse); S.mouse = null; if (p !== over) { over = p; light(); $('pview').style.cursor = p ? 'pointer' : ''; } }
