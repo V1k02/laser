@@ -7,7 +7,7 @@ function scan(s, where) {
   const tpl = i => { let key = ''; for (;;) { const c = s[i]; if (c === undefined) throw Error('open template in ' + where); if (c === '\\') { key += JSON.parse(`"${s[i + 1] === 'u' ? s.slice(i, i += 6) : (i += 2, s[i - 1] === '`' ? '`' : '\\' + s[i - 1])}"`); continue; } if (c === '`') return [key, i + 1]; if (c === '$' && s[i + 1] === '{') { let d = 1, j = i + 2; while (d) { if (s[j] === '`') { j = tpl(j + 1)[1]; continue; } if (s[j] === "'") { j = s.indexOf("'", j + 1) + 1; continue; } if (s[j] === '{') d++; if (s[j] === '}') d--; j++; } key += '{}'; i = j; continue; } key += c; i++; } };
   for (const m of s.matchAll(/\btr`/g)) add(tpl(m.index + 3)[0], where);
 }
-for (const f of ['game', 'school', 'races', 'parts', 'club', 'online', 'rooms']) scan(fs.readFileSync(`${dir}/js/${f}.js`, 'utf8'), f);
+for (const f of ['game', 'school', 'races', 'tactics', 'rules', 'replay', 'parts', 'club', 'online', 'rooms']) scan(fs.readFileSync(`${dir}/js/${f}.js`, 'utf8'), f);
 const html = fs.readFileSync(dir + '/index.html', 'utf8'), body = html.slice(html.indexOf('<body')); scan(body, 'page');
 const mark = body.replace(/<script[^]*?<\/script>/g, '').replace(/<button role="radio" data-lang[^]*?<\/button>/g, m => m.match(/aria-label="[^"]*"/)[0].replace(/^/, '<i ') + '>');
 for (const m of mark.matchAll(/aria-label="([^"]*)"/g)) add(m[1], 'page'); for (const t of mark.replace(/<[^>]*>/g, '\n\n').split('\n\n')) { const k = t.replace(/\s+/g, ' ').trim(); if (/[a-z]/i.test(k)) add(k, 'page'); }

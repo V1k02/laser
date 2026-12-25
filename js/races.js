@@ -13,7 +13,7 @@
       marks: { 1: [0, -260], 2: [-140, -120], 3: [0, 48] }, order: ['1', '2', '3'], shape: tr`Triangle` },
     { id: 'kristal', area: 'Senec, Slnečné jazerá', name: 'Krištáľový pohár', place: tr`Slnečné jazerá, Senec, Slovakia`, kn: 9, gust: 1.15, chop: .5, hills: .1, about: tr`The spring regatta of Yacht Club Slovan. A small lake, flat water and a short course twice round.`, water: tr`Flat lake`,
       marks: { 1: [0, -150], '2g': gate(0, -26) }, order: ['1', '2g', '1'], finish: [BOAT, PIN], shape: tr`Up and down, twice` },
-    { id: 'slovan', area: 'Senec, Slnečné jazerá', name: 'Pohár Slovana', place: tr`Slnečné jazerá, Senec, Slovakia`, kn: 8, gust: 1.5, chop: .5, hills: .1, about: tr`The autumn regatta of Yacht Club Slovan, sailed in memory of Tonka Malá. Light wind that shifts a lot, so watch the arrows on the beat.`, water: tr`Flat lake`,
+    { id: 'slovan', area: 'Senec, Slnečné jazerá', name: 'Pohár Slovana', place: tr`Slnečné jazerá, Senec, Slovakia`, kn: 8, gust: 1.5, chop: .5, hills: .1, wind: { kind: 'swing' }, about: tr`The autumn regatta of Yacht Club Slovan, sailed in memory of Tonka Malá. Light wind that shifts a lot, so watch the arrows on the beat.`, water: tr`Flat lake`,
       marks: { 1: [0, -125], 2: [-78, -46], 3: [0, 34] }, order: ['1', '2', '3', '1', '3'], shape: tr`Triangle, then up and down` },
     { id: 'mladez', area: 'Senec, Slnečné jazerá', name: 'Pohár mládeže', place: tr`Slnečné jazerá, Senec, Slovakia`, kn: 10, gust: 1.2, chop: .5, hills: .1, about: tr`The youth cup that opens the season at Jachtársky klub Tatran in March. One lap of a small triangle, the shortest race here.`, water: tr`Flat lake`,
       marks: { 1: [0, -135], 2: [-84, -52], 3: [0, 36] }, order: ['1', '2', '3'], shape: tr`Small triangle` },
@@ -27,13 +27,13 @@
       marks: { 1: [0, -195], 2: [-118, -82], 3: [0, 42] }, order: ['1', '2', '3', '1', '3'], shape: tr`Triangle, then up and down` },
     { id: 'memorial', area: 'Piešťany, Sĺňava', name: 'Orviský – Čulen memoriál', place: tr`Yacht Club Sĺňava, Piešťany, Slovakia`, kn: 8, gust: 1.25, chop: .6, hills: .45, about: tr`The September memorial regatta at Sĺňava. Light early autumn wind, so keep the boat moving. Inner trapezoid course.`, water: tr`Nearly flat`,
       marks: trapezoid(165), order: ['1', '4g', '1', '2', '3'], shape: tr`Inner trapezoid (I2)` },
-    { id: 'attersee', area: tr`Abroad`, name: 'EurILCA Europa Cup Austria', place: tr`Union Yacht Club Attersee, Austria`, kn: 11, gust: .8, chop: .75, hills: 1.5, about: tr`The Austrian round of the Europa Cup, in the steady Rosenwind the lake is known for. Outer trapezoid course.`, water: tr`Short lake chop`,
+    { id: 'attersee', area: tr`Abroad`, name: 'EurILCA Europa Cup Austria', place: tr`Union Yacht Club Attersee, Austria`, kn: 11, gust: .8, chop: .75, hills: 1.5, wind: { kind: 'swing' }, about: tr`The Austrian round of the Europa Cup, in the steady Rosenwind the lake is known for. Outer trapezoid course.`, water: tr`Short lake chop`,
       marks: trapezoid(205), order: ['1', '2', '3g', '2', '3'], shape: tr`Outer trapezoid (O2)` },
-    { id: 'garda', area: tr`Abroad`, name: 'EurILCA Europa Cup Italy', place: tr`Riva del Garda, Italy`, kn: 16, gust: .7, chop: .8, hills: 2.3, about: tr`The afternoon Ora blowing up the lake between the cliffs. Strong and steady: hike hard. Inner trapezoid course.`, water: tr`Lake waves`,
+    { id: 'garda', area: tr`Abroad`, name: 'EurILCA Europa Cup Italy', place: tr`Riva del Garda, Italy`, kn: 16, gust: .7, chop: .8, hills: 2.3, wind: { kind: 'side', dir: 1 }, about: tr`The afternoon Ora blowing up the lake between the cliffs. Strong and steady, with the most wind under the western cliffs. Inner trapezoid course.`, water: tr`Lake waves`,
       marks: trapezoid(230), order: ['1', '4g', '1', '2', '3'], shape: tr`Inner trapezoid (I2)` },
     { id: 'kiel', area: tr`Abroad`, name: 'Kieler Woche', place: tr`Kiel-Schilksee, Germany`, kn: 14, gust: 1.2, chop: 1.15, hills: .16, light: true, about: tr`Open Baltic water with changeable wind and a real sea running. Outer trapezoid course.`, water: tr`Baltic waves`,
       marks: trapezoid(250), order: ['1', '2', '3g', '2', '3'], shape: tr`Outer trapezoid (O2)` },
-    { id: 'hyeres', area: tr`Abroad`, name: 'Semaine Olympique Française', place: tr`Hyères, France`, kn: 19, gust: 1.25, chop: 1.1, hills: .9, light: true, about: tr`Mistral. The hardest race here: big gusts and steep waves. Inner trapezoid course.`, water: tr`Steep sea`,
+    { id: 'hyeres', area: tr`Abroad`, name: 'Semaine Olympique Française', place: tr`Hyères, France`, kn: 19, gust: 1.25, chop: 1.1, hills: .9, light: true, wind: { kind: 'turn' }, about: tr`Mistral. The hardest race here: big gusts and steep waves. Inner trapezoid course.`, water: tr`Steep sea`,
       marks: trapezoid(260), order: ['1', '4g', '1', '2', '3'], shape: tr`Inner trapezoid (I2)` }
   ];
 
@@ -95,21 +95,21 @@
     return [at(5, -10), ...turn];
   }
   /** A way that can be sailed from p to q: straight, or tack by tack when q lies upwind. side: +1 heads right of the wind first. */
-  function sail(p, q, up, side, out, wide = WIDE) {
+  function sail(p, q, up, side, out, wide = WIDE, mid = 0) {
     let [x, z] = p; const ux = Math.sin(up), uz = -Math.cos(up);
     for (let n = 0; n < 9; n++) {
       const dx = q[0] - x, dz = q[1] - z, rel = wrap(Math.atan2(dx, -dz) - up); if (Math.abs(rel) >= CLOSE - .01 || hyp(dx, dz) < 1.5) break;
       /* a: how far on this tack to the layline. Turn earlier at the edge of the corridor */
-      const fwd = dx * ux + dz * uz, lat = (dx * -uz + dz * ux) * side, a = (fwd / Math.cos(CLOSE) + lat / Math.sin(CLOSE)) / 2, go = Math.min(a, Math.max(0, (wide + lat) / Math.sin(CLOSE)));
+      const fwd = dx * ux + dz * uz, lat = (dx * -uz + dz * ux) * side, a = (fwd / Math.cos(CLOSE) + lat / Math.sin(CLOSE)) / 2, go = Math.min(a, Math.max(0, (wide + mid * side + lat) / Math.sin(CLOSE)));
       if (go > (n ? .5 : 3)) { x += Math.sin(up + side * CLOSE) * go; z -= Math.cos(up + side * CLOSE) * go; out.push([x, z, 'tack']); } side = -side;
     }
     out.push([q[0], q[1]]); return side;
   }
-  /** The way from the boat to the next mark, round it, and a little on. o as in track(). */
-  function route(C, o, b, up, before, wide) {
-    const out = [[b.x, b.z]]; let side = Math.sign(wrap(b.heading - up)) || 1; if (o.done) return out;
+  /** The way from the boat to the next mark, round it, and a little on. o as in track(). wide, mid: the lane to keep to on a beat, in metres right of the mark. flip: tack first. */
+  function route(C, o, b, up, before, wide, mid = 0, flip = false) {
+    const out = [[b.x, b.z]]; let side = (Math.sign(wrap(b.heading - up)) || 1) * (flip ? -1 : 1); if (o.done) return out;
     const legs = o.ok && !before ? C.legs.slice(o.leg, o.leg + 2) : [C.start, C.legs[0]];
-    legs.forEach((s, i) => { const p = out[out.length - 1], pts = points(s, p[0], p[1], !i && o.thru); (i ? pts.slice(0, 1) : pts).forEach(q => { const a = out[out.length - 1]; if (i) side = Math.sign(a[0] - (out[out.length - 2] || a)[0]) || side; side = sail(a, q, up, side, out, wide); }); });
+    legs.forEach((s, i) => { const p = out[out.length - 1], pts = points(s, p[0], p[1], !i && o.thru); (i ? pts.slice(0, 1) : pts).forEach(q => { const a = out[out.length - 1]; if (i) side = Math.sign(a[0] - (out[out.length - 2] || a)[0]) || side; side = sail(a, q, up, side, out, wide, mid); }); });
     return out;
   }
   /** The whole course as one sailable line, for the preview. */

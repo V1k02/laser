@@ -19,7 +19,7 @@
     return venues === window.RACES.length ? tr`Master` : wins.length >= 5 ? 'I.' : G.length >= 5 && G.some(L => place(L) < 3) ? 'II.' : G.length ? 'III.' : tr`None yet`;
   }
   const table = (head, rows, empty) => rows.length ? `<table><thead><tr>${head.map(([t, c]) => `<th${c ? ` class="${c}"` : ''}>${t}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>` : `<p>${empty}</p>`;
-  const resultRow = (L, i) => `<tr><td class="n w">${i}.</td><td class="n">${day(L.d)}</td><td>${esc((raceOf(L.r) || { name: L.r }).name)}${L.b ? ` <span class="new">${tr`BEST`}</span>` : ''}</td><td class="n w">${L.c || 7}</td><td class="n w">${tr`${L.k} kn`}</td><td class="n">${nth(place(L))}</td><td class="n">${time(L.t)}</td></tr>`;
+  const resultRow = (L, i) => `<tr><td class="n w">${i}.</td><td class="n">${day(L.d)}</td><td>${esc((raceOf(L.r) || { name: L.r }).name)}${L.b ? ` <span class="new">${tr`BEST`}</span>` : ''}</td><td class="n w">${L.c || 7}</td><td class="n w">${tr`${L.k} kn`}</td><td class="n">${L.q ? `<abbr title="${tr`Disqualified`}">DSQ</abbr>` : nth(place(L))}</td><td class="n">${time(L.t)}</td></tr>`;
   const RESULTS = [[tr`No.`, 'n w'], [tr`Date`, 'n'], [tr`Regatta`, ''], ['ILCA', 'n w'], [tr`Wind`, 'n w'], [tr`Place`, 'n'], [tr`Time`, 'n']];
   const VIEW = {
     card() {
@@ -84,7 +84,7 @@
     if (!rows || Date.now() - O.rowsAt > 5 * 60e3) { if (!online.busy) online.busy = O.list().catch(e => { failed = O.say(e); }).then(() => { online.busy = null; fill(); }); if (!rows) return `<p>${tr`Opening the register...`}</p>`; }
     return view(rows);
   }
-  function news() { const G = game.log, L = G[G.length - 1]; return L ? tr`${esc(name())} finished ${nth(place(L))} at ${esc((raceOf(L.r) || { name: L.r }).name)} in ${time(L.t)}` : tr`Welcome aboard! Entries are open for all regattas`; }
+  function news() { const G = game.log, L = G[G.length - 1]; return L && !L.q ? tr`${esc(name())} finished ${nth(place(L))} at ${esc((raceOf(L.r) || { name: L.r }).name)} in ${time(L.t)}` : tr`Welcome aboard! Entries are open for all regattas`; }
   function title() { return page === 'player' ? ((O.table() || []).find(p => p.uid === arg) || { name: tr`Sailor` }).name : page === 'club' ? (O.clubs(O.table() || []).find(c => c.id === arg) || { name: tr`Club` }).name : page === 'account' ? (O.user ? tr`My account` : form === 'join' ? tr`Create an account` : tr`Log in`) : PAGES.find(q => q[0] === page)[1]; }
   const menu = () => PAGES.map(([k, n]) => `<button data-page="${k}"${k === (SUB[page] || page) ? ' aria-current="page"' : ''}>${k === 'account' && O.user ? tr`My account` : n}</button>`).join('') + `<button data-do="races">${tr`Enter a regatta`}</button><button data-do="close">${tr`Main menu`}</button>`;
   /** Draws the current page again in place, when something arrived from the register. */

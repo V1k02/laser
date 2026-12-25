@@ -44,7 +44,7 @@
 
   /* ---------- wind ---------- */
   class Wind {
-    constructor(kn = 12, fromDeg = 0) { this.set(kn); this.from = fromDeg * D; this.t = 0; this.gust = 1; this.drift = [0, 0]; }
+    constructor(kn = 12, fromDeg = 0) { this.set(kn); this.from = fromDeg * D; this.t = 0; this.gust = 1; this.drift = [0, 0]; this.plan = null; }
     set(kn) { this.mean = kn / KN; }
     step(dt) {
       this.t += dt;                          // gust pattern is carried downwind
@@ -53,13 +53,23 @@
     }
     puff(x, z) {                             // -1 .. 1, what you see as dark patches on the water
       const px = x - this.drift[0], pz = z - this.drift[1];
-      return clamp((.68 * noise(px / 420, pz / 420) + .32 * noise(px / 150 + .37, pz / 150 + .11) - .5) * 2.6, -1, 1);
+      return clamp((.68 * noise(px / 420, pz / 420) + .32 * noise(px / 150 + .37, pz / 150 + .11) - .5) * 2.6, -1, 1) + this.side(x);
     }
-    shift() { return this.gust * (5 * sin(this.t / 47) + 3 * sin(this.t / 19 + 1.3)) * D; }
+    /** How far the wind has swung from its average, the same for everyone. A race brings a plan of its own (js/tactics.js); gun: this.t at the starting signal. */
+    shift(t = this.t) {
+      const q = this.plan; if (!q) return this.gust * (5 * sin(t / 47) + 3 * sin(t / 19 + 1.3)) * D;
+      const s = t - q.gun; return (q.osc * sin(2 * PI * (s / q.per + q.ph)) + q.turn * smooth(q.t0, q.t1, s)) * D;
+    }
+    /** More wind on one side of the course, on the scale of puff(); + is the right, looking upwind. */
+    side(x) { const q = this.plan; return q && q.side ? q.side * Math.tanh(x / 65) : 0; }
+    /** The wind bends round the land on one side. */
+    bend(x) { const q = this.plan; return q && q.bend ? q.bend * smooth(0, 110, x * sign(q.bend)) * D : 0; }
+    /** Direction at x without the wobble of single gusts. */
+    dir(x = 0, t = this.t) { return this.from + this.shift(t) + this.bend(x); }
     at(x, z, out = {}) {
       const p = this.puff(x, z);
       out.speed = this.mean * (1 + .32 * this.gust * p) * (this.hit || 1);     // hit: a gust sent by a training level
-      out.from = this.from + this.shift() + 4 * D * this.gust * p;
+      out.from = this.dir(x) + 4 * D * this.gust * (p - this.side(x));
       out.vx = -sin(out.from) * out.speed; out.vz = cos(out.from) * out.speed;
       out.puff = this.hit > 1.1 ? 1 : p;
       return out;

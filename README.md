@@ -32,6 +32,14 @@ On a phone or tablet the mainsheet stays out for one thumb while the other steer
 
 To tack or gybe, hold the turn until the boat passes through the wind and let go. It settles on the new side by itself.
 
+## Penalties, wind and the replay
+
+An umpire watches every race. Breaking a right-of-way rule costs two penalty turns and touching a mark costs one; a turn is a tack and a gybe, both turning the same way. A boat that finishes with turns still to do is disqualified, unless it does them within 45 seconds and crosses the line again. Settings can switch the penalties off, except online, where every player's game judges that player's own boat.
+
+Every race also has a wind to read. It swings back and forth, keeps turning one way, or is stronger on one side of the course. The preview gives the forecast, and with the coach on, the arrows and hints follow it.
+
+After the finish, Replay shows every track on a map, with your own coloured by where it gained or lost on the boat you compare with, the gap to the leader over time, and the moments that decided it. The gap is counted in seconds to go; on a beat it is measured on lines square to the wind of that moment, so the parts add up to the difference between the finishing times.
+
 ## Online races
 
 Races, Race online. One player makes a room and sends the others its code or link. Up to six boats can race, and the player who made the room picks the regatta, the wind and the class. Everyone gets the same wind, waves and start. There is no pause, and online races give no ranking points.
@@ -55,6 +63,9 @@ Boats take each other's wind everywhere, in races too. The shadow lies opposite 
 - `js/i18n.js`: the two languages. Any text shown to the player is written as ``tr`Gust in ${n}` `` and looked up in `js/sk.js`; a word that needs two translations carries a note, as in ``tr`Tack#corner` ``. EN / SK on the main menu switches, and the choice is remembered in the browser.
 - `js/sk.js`: all of it in Slovak, with the sailing glossary it follows at the top. Correct a translation here.
 - `js/races.js`: the regattas, their courses, mark rounding, the route shown to the player, and the course map.
+- `js/tactics.js`: the wind plan of each race, the forecast, and how the coach and the rivals read it.
+- `js/rules.js`: the umpire, penalty turns, and how rivals keep clear.
+- `js/replay.js`: the recording of a race, the analysis of gains and losses, and the replay page.
 - `js/school.js`: the training levels, the boats sailing in them, demonstrations and scoring.
 - `js/parts.js`: Boat parts, at the top of Training. The boat on its own, every part tappable, with its name, purpose and use. A part is a set of triangles of the model, picked by material and position in the `PARTS` list, so changing `blender/models.glb` can move a part out of its rule; the console then warns.
 - `js/club.js`: the profile pages.
@@ -84,6 +95,7 @@ node tests/helm.js               # tacks and gybes as a player does them
 node tests/school.js              # sails every training level
 node tests/race.js garda         # one regatta: three rivals, and a boat that only follows the arrows (no name runs all)
 RIG=7 node tests/helm.js         # the same with another sail: 4, 6 (default) or 7; works for every test above
+node tests/replay.js             # a recorded race: the gains and losses add up to the gap at the finish
 node tests/lang.js               # every text has a Slovak translation, and none is left over
 node tests/rooms.js              # online races: a room and a whole race over slow links, with clocks that disagree
 node tests/register.js           # accounts: merging two devices, points, clubs

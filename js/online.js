@@ -23,7 +23,7 @@
     return pack({ profile: newer, log: [...log.values()], stars, bests });
   }
   /** The best place at each regatta counts. The club race does not: everyone picks their own wind there. */
-  function points(log) { const best = {}; for (const L of log) if (L.r !== 'club' && window.RACES.some(R => R.id === L.r)) best[L.r] = Math.max(best[L.r] || 0, POINTS[place(L)] || 0); return Object.values(best).reduce((s, n) => s + n, 0); }
+  function points(log) { const best = {}; for (const L of log) if (!L.q && L.r !== 'club' && window.RACES.some(R => R.id === L.r)) best[L.r] = Math.max(best[L.r] || 0, POINTS[place(L)] || 0); return Object.values(best).reduce((s, n) => s + n, 0); }
   /* 3 stars for each of 29 levels. Rules published before there were 29 refuse more than 54, see write() */
   const STARS = 87, OLD = 54;
   function card(g, most = STARS) {
