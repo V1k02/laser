@@ -164,10 +164,16 @@
   /* ---------- camera: turns around the chosen part, clear of the panel ---------- */
   const HOME = { size: [7.6, 5.4], at: () => V(-.35, 2.62, 0) };
   const REACH = [[-2.5, 2.3], [-.7, 5.6], [-1.6, 1.6]]; // how far the view can be moved from the middle of the boat, in metres
+  const CLOSE = .6;                                     // how near a pinch can bring the camera, in metres
+  /** A pinch begins: turn and zoom around what is between the fingers from now on, not the middle of the boat. The picture does not move. */
+  function hold(x, y) {
+    if (!cam.T) return; cam.to = null; cam.home = wander = false; const q = toRay(x, y).intersectObjects(S.meshes, false)[0]; if (!q) return;
+    const f = S.eye.getWorldDirection(V()), deep = Math.max(.3, q.point.sub(S.eye.position).dot(f)), by = deep - cam.d * cam.zoom; cam.zoom = deep / cam.d; cam.pan = cam.pan.map((c, i) => c + f.getComponent(i) * by);
+  }
   /** Moves the view by pixels, so the boat follows the fingers, and zooms around the point (x, y) between them. */
   function slide(dx, dy, x, y, s = 1) {
-    if (!cam.T) return; const z = clamp(cam.zoom * s, .3, 1.8), m = S.eye.matrixWorld.elements, px = 2 * Math.tan(15 * D) * cam.d / G.h, by = px * (cam.zoom - z), u = (x - G.w / 2 + cam.off[0]) * by - dx * px * z, v = (y - G.h / 2 + cam.off[1]) * by - dy * px * z;
-    cam.zoom = z; cam.home = wander = false; for (const i of [0, 1, 2]) { const c = cam.T.getComponent(i); cam.pan[i] = clamp(c + cam.pan[i] + m[i] * u - m[4 + i] * v, ...REACH[i]) - c; }
+    if (!cam.T) return; const z = clamp(cam.zoom * s, Math.min(.3, CLOSE / cam.d, cam.zoom), Math.max(1.8, cam.zoom)), m = S.eye.matrixWorld.elements, px = 2 * Math.tan(15 * D) * cam.d / G.h, by = px * (cam.zoom - z), u = (x - G.w / 2 + cam.off[0]) * by - dx * px * z, v = (y - G.h / 2 + cam.off[1]) * by - dy * px * z;
+    cam.zoom = z; cam.home = wander = false; for (const i of [0, 1, 2]) { const c = cam.T.getComponent(i); const at = c + cam.pan[i]; cam.pan[i] = clamp(at + m[i] * u - m[4 + i] * v, Math.min(REACH[i][0], at), Math.max(REACH[i][1], at)) - c; }
   }
   function look(dt) {
     const e = S.eye, w = G.w, h = G.h, box = $('ppanel').getBoundingClientRect(), side = box.width < w * .7, k = RM || cam.jump ? 1 : 1 - Math.exp(-dt * 5), top = side ? 0 : $('phead').offsetHeight * .7; cam.jump = false;
@@ -213,7 +219,7 @@
 
   function hands() {
     const v = $('pview'), F = new Map(); let moved = 0, wide = 0, shift = false; const gap = () => { const [a, b] = [...F.values()]; return Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])); };
-    v.onpointerdown = e => { v.setPointerCapture(e.pointerId); F.set(e.pointerId, [e.clientX, e.clientY]); shift = e.pointerType === 'mouse' && (e.button > 0 || e.shiftKey); if (F.size === 1) moved = 0; else { moved = 99; wide = F.size === 2 ? gap() : 0; } };
+    v.onpointerdown = e => { v.setPointerCapture(e.pointerId); F.set(e.pointerId, [e.clientX, e.clientY]); shift = e.pointerType === 'mouse' && (e.button > 0 || e.shiftKey); if (F.size === 1) moved = 0; else { moved = 99; wide = F.size === 2 ? gap() : 0; if (wide) { const [a, b] = [...F.values()]; hold((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } } };
     v.onpointermove = e => {
       const f = F.get(e.pointerId); if (!f) { if (e.pointerType === 'mouse') S.mouse = [e.clientX, e.clientY]; return; }
       const dx = e.clientX - f[0], dy = e.clientY - f[1]; moved += Math.abs(dx) + Math.abs(dy); F.set(e.pointerId, [e.clientX, e.clientY]);
@@ -224,7 +230,7 @@
     v.onpointerup = e => { if (F.has(e.pointerId) && F.size === 1 && !shift && moved <= (e.pointerType === 'mouse' ? 6 : 12)) { const p = find(e.clientX, e.clientY, e.pointerType !== 'mouse'); if (p) choose(p); else if (pick) choose(null); } F.delete(e.pointerId); wide = 0; };
     v.onpointercancel = e => { F.delete(e.pointerId); wide = 0; }; v.onpointerleave = () => { S.mouse = null; if (over) { over = null; light(); } };
     v.oncontextmenu = e => e.preventDefault();
-    v.addEventListener('wheel', e => { e.preventDefault(); wander = false; cam.zoom = clamp(cam.zoom * Math.exp(e.deltaY * .0012), .3, 1.8); }, { passive: false });
+    v.addEventListener('wheel', e => { e.preventDefault(); wander = false; cam.zoom = clamp(cam.zoom * Math.exp(e.deltaY * .0012), Math.min(.3, cam.zoom), Math.max(1.8, cam.zoom)); }, { passive: false });
     $('pbody').onclick = e => { const b = e.target.closest('[data-part]'); if (b) { choose(LIST.find(p => p.id === b.dataset.part)); $('pbody').querySelector('h3').focus({ preventScroll: true }); } };
     $('pprev').onclick = () => step(-1); $('pnext').onclick = () => step(1); $('pall').onclick = () => choose(null); $('pback').onclick = () => window.Parts.close();
   }
