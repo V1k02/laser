@@ -32,6 +32,12 @@ On a phone or tablet the mainsheet stays out for one thumb while the other steer
 
 To tack or gybe, hold the turn until the boat passes through the wind and let go. It settles on the new side by itself.
 
+## Online races
+
+Races, Race online. One player makes a room and sends the others its code or link. Up to six boats can race, and the player who made the room picks the regatta, the wind and the class. Everyone gets the same wind, waves and start. There is no pause, and online races give no ranking points.
+
+The browsers connect to each other with [PeerJS](https://peerjs.com). Its free public server only introduces them; the race itself goes directly between the players, through the browser that made the room. When that player leaves, the room closes. People in a room could find out each other's internet address. To use your own PeerJS server, set `window.PEER_SERVER = { host, port, path }` in `js/firebase-config.js`.
+
 ## Training
 
 Eighteen levels, from finding the wind to roll tacks. Each one explains a skill, shows it being sailed, then hands you the boat and scores your attempt. The demonstrations are not recordings: a virtual player sails them through the same controls and physics as you.
@@ -48,6 +54,7 @@ Eighteen levels, from finding the wind to roll tacks. Each one explains a skill,
 - `js/school.js`: the training levels, their demonstrations and scoring.
 - `js/parts.js`: Boat parts, at the top of Training. The boat on its own, every part tappable, with its name, purpose and use. A part is a set of triangles of the model, picked by material and position in the `PARTS` list, so changing `blender/models.glb` can move a part out of its rule; the console then warns.
 - `js/club.js`: the profile pages.
+- `js/rooms.js`: online races: the room, the messages between browsers, the shared clock and the other players' boats.
 - `js/online.js`: accounts, saving to the account, players and clubs. `js/firebase-config.js` names the Firebase project; `firestore.rules` decides who may read and write what.
 - `blender/build_models.py`: builds every model and exports `models.glb`.
 
@@ -74,6 +81,7 @@ node tests/school.js              # sails every training level
 node tests/race.js garda         # one regatta: three rivals, and a boat that only follows the arrows (no name runs all)
 RIG=7 node tests/helm.js         # the same with another sail: 4, 6 (default) or 7; works for every test above
 node tests/lang.js               # every text has a Slovak translation, and none is left over
+node tests/rooms.js              # online races: a room and a whole race over slow links, with clocks that disagree
 node tests/register.js           # accounts: merging two devices, points, clubs
 npx firebase-tools emulators:exec --project demo-catspaw "node tests/register.js"   # the same, and attacks on firestore.rules (needs Java)
 node tests/make_targets.js > js/targets.js   # after changing the physics: target speeds for each sail

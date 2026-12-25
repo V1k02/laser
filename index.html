@@ -229,6 +229,21 @@ body.lesson :is(#air,#right,#say,#top){visibility:hidden}
 #nav{display:flex;align-items:center;gap:12px;text-align:left;background:#ff5a24!important;color:#2a0d02!important;padding:7px 16px 7px 10px!important}#nav svg{width:38px;height:38px;flex:none;fill:#fff}#nav b{display:block;font:700 21px/1.1 var(--head);font-variant-numeric:tabular-nums}#nav span{font-size:15px}
 #over{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 32px));padding:24px;z-index:6;font-size:17px}#over h2{font-size:36px}#over p{margin:8px 0 14px}#overl{list-style:none;counter-reset:p;margin:0 0 18px;padding:0}#overl li{counter-increment:p;display:grid;grid-template-columns:26px 1fr auto;padding:8px 10px;border-radius:4px;font-variant-numeric:tabular-nums}#overl li::before{content:counter(p);font-weight:700}#overl .me{background:var(--sea);color:#fff;font-weight:600}
 #over button{width:100%;min-height:48px;background:#e3e7e0}#over #again{background:var(--red);color:#fff;font-size:18px}#over div{display:flex;gap:8px;margin-top:8px}
+/* online: the way in, the door, the room, and the names on the water */
+#toroom{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;width:100%;max-width:1180px;margin:0 auto 22px;padding:12px 20px;text-align:left;white-space:normal;background:var(--sea);border-radius:8px}#regattas #toroom{color:#fff}#toroom:hover{background:#12697a}#toroom svg{width:104px;height:78px}#toroom .s{fill:#f3f1ea}#toroom .h{fill:#fff}#toroom .m{fill:none;stroke:#b9d3d6;stroke-width:2.4;stroke-linecap:round}#toroom b{display:block;font:700 28px/1.1 var(--head)}#toroom small{display:block;margin-top:4px;font-size:16px;font-weight:500}
+#room{max-width:1180px;margin:0 auto}#room h3{font:700 22px/1.1 var(--head);margin:0}#rerr{margin:0 0 16px;padding:12px 16px;border-radius:6px;background:#ffe3d8;color:#6b1a05;font-weight:600}#regattas :is(#rgo,#rmake,#rjoin){background:var(--red);color:#fff;font-weight:600}#regattas :is(#rgo,#rmake,#rjoin):hover{background:#ad2f10}#regattas #room button:disabled{opacity:.55;cursor:default}
+#room label{display:grid;gap:6px;font-size:15px;font-weight:600}#room :is(input,select){width:100%;min-height:48px;padding:0 12px;border:0;border-radius:5px;background:#fff;color:var(--ink);font:500 17px/1 inherit;font-family:inherit}#room select:disabled{opacity:1;background:#dfe8e6;-webkit-appearance:none;appearance:none}
+#rdoor{display:grid;gap:18px;max-width:760px}#rdoor>label{max-width:360px}#rdoor>div{display:grid;grid-template-columns:1fr 1fr;gap:14px}#rdoor section{display:grid;gap:12px;align-content:space-between;padding:18px;border-radius:8px;background:rgba(255,255,255,.09)}#rdoor section p{margin:0;line-height:1.45}#rdoor>p{margin:0;font-size:15px;line-height:1.45;color:#b9d2d5;max-width:62ch}#rdoor button{min-height:50px;font-size:17px}#rcode{text-transform:uppercase;letter-spacing:.16em}
+#rin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px 28px}#rcard{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 14px;padding:14px 18px;margin-bottom:18px;border-radius:8px;background:var(--cloth);color:var(--ink)}#rcard span{font-size:15px;font-weight:600;color:var(--dim)}#rkey{grid-row:2;font:700 44px/1 var(--head);letter-spacing:.1em;user-select:all}#regattas #rshare{grid-row:1/3;grid-column:2;min-height:48px;background:var(--sea);color:#fff}
+#rlist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}#rlist li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:9px 14px;border-radius:5px;background:rgba(255,255,255,.09)}#rlist .me{background:var(--cloth);color:var(--ink)}#rlist b{font-size:17px;overflow-wrap:anywhere}#rlist span{font-size:14px}#rlist small{grid-column:1/-1;font-size:14px;opacity:.85}
+#rrace{display:grid;gap:12px;align-content:start}#rrace>div{display:grid;grid-template-columns:1fr 1fr;gap:12px}#rmap{display:block;width:100%;height:min(38vh,360px);border-radius:8px;background:#8fc0c6}#rabout{margin:0;line-height:1.45}
+#rin footer{grid-column:1/-1;position:sticky;bottom:0;display:flex;align-items:center;gap:18px;padding:12px 0;background:#052a35}#rin footer:has(#rgo[hidden]){position:static}#rgo{min-height:56px;width:min(360px,100%);font:700 22px/1 var(--head)!important}#rnote{font-size:16px}
+#tags{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}#tags b{position:absolute;left:0;top:0;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 9px;border-left:5px solid;border-radius:3px;background:rgba(243,241,234,.9);color:var(--ink);font-size:14px;font-weight:600}body.home #tags{display:none}
+.versus :is(#pause,#gohome,#toschool,#others){display:none}
+@media(max-width:760px){#rin{grid-template-columns:1fr}#rdoor>div{grid-template-columns:1fr}#rin footer{flex-wrap:wrap;gap:8px 18px;padding-bottom:max(12px,env(safe-area-inset-bottom))}#rgo{width:100%}#rmap{height:34vh}}
+@media(max-width:600px){#toroom{padding:10px 14px;gap:12px;margin-bottom:18px}#toroom svg{width:78px;height:60px}#toroom b{font-size:24px}#toroom small{font-size:15px}#tags b{font-size:12px;padding:2px 6px;max-width:120px}}
+@media(max-height:500px){#rin{padding-bottom:4px}#rgo{min-height:46px}#rmap{height:150px}#rkey{font-size:34px}}
+
 /* the course chart is on every screen during a race */
 .racing #top{right:calc(var(--r) + 210px)}.racing #air{width:200px}.racing #chart{display:block!important;height:196px}.racing:not(.home).no-air #air{display:block;padding:6px}.racing.no-air #air>:not(#chart){display:none}.racing.no-air #chart{margin:0}
 @media(pointer:coarse) and (max-height:760px){.racing #chart{height:150px}}
@@ -344,7 +359,16 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
   <section id="ppanel" class="pan"><div id="pbody" aria-live="polite"></div><div id="pwork" hidden><span></span><input type="range" id="pslide" min="0" max="100"><span></span></div><footer id="pfoot" hidden><button id="pprev" >Previous</button><button id="pall">All parts</button><button id="pnext">Next</button></footer></section></main>
 
 <main id="regattas" hidden aria-label="Races">
-  <div id="racepick"><header><h2>Races</h2><p>Pick a regatta. You see the course before you start.</p><button id="racehome">Main menu</button></header><div id="racelist"></div></div>
+  <div id="racepick"><header><h2>Races</h2><p>Pick a regatta. You see the course before you start.</p><button id="racehome">Main menu</button></header><button id="toroom"><svg viewBox="0 0 120 92" aria-hidden="true"><path class="s" d="M45 8C32 24 19 43 13 62l32-2zM103 24C94 36 85 50 81 64l22-2z"/><path class="m" d="M46 6v64M104 22v48"/><path class="h" d="M4 70h62c-4 6-9 9-17 9H9c-4 0-5-3-5-9zM74 70h43c-3 5-7 7-12 7H78c-3 0-4-3-4-7z"/></svg><span><b>Race online</b><small>Make a room, send your friends the code and race each other.</small></span></button><div id="racelist"></div></div>
+  <div id="room" hidden><header><h2>Race online</h2><p id="rsay">Sail against friends, everyone on their own device.</p><button id="rback">All races</button></header>
+    <p id="rerr" role="alert" hidden></p>
+    <form id="rdoor" autocomplete="off"><label>Your name<input id="rname" maxlength="24"></label>
+      <div><section><h3>Join a room</h3><label>Room code<input id="rcode" maxlength="7" autocapitalize="characters" spellcheck="false"></label><button id="rjoin">Join</button></section>
+        <section><h3>Make a room</h3><p>You get a code to send to the others. Up to six boats can race.</p><button id="rmake" type="button">Make a room</button></section></div>
+      <p>The players' devices connect to each other directly, so people in the room could find out your internet address. Share the code only with people you know.</p></form>
+    <div id="rin" hidden><div id="rleft"><div id="rcard"><span>Room code</span><strong id="rkey"></strong><button id="rshare"></button></div><h3 id="rcount" aria-live="polite"></h3><ul id="rlist"></ul></div>
+      <div id="rrace"><label>Regatta<select id="r-race"></select></label><div><label>Wind<select id="r-kn"></select></label><label>Boat class<select id="r-rig"></select></label></div><canvas id="rmap" aria-label="Map of the course. Wind blows from the top."></canvas><p id="rabout"></p></div>
+      <footer><button id="rgo">Start race</button><span id="rnote" aria-live="polite"></span></footer></div></div>
   <div id="brief" hidden><header><h2></h2><p id="bplace"></p><button id="bback">All races</button></header>
     <div id="bbody"><canvas id="bmap" aria-label="Map of the course. Wind blows from the top."></canvas>
       <div id="binfo"><p id="babout"></p><dl id="bfacts"></dl><h3 id="border"></h3><ol id="blegs"></ol></div></div>
@@ -352,6 +376,8 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
 </main>
 
 <main id="site" hidden aria-label="Profile"></main>
+
+<div id="tags" aria-hidden="true"></div>
 
 <section id="over" class="pan" hidden role="dialog" aria-label="Race result"><h2></h2><p id="overt"></p><ol id="overl"></ol><button id="again">Race again</button><div><button id="others">All races</button><button id="sailon">Keep sailing</button></div></section>
 
@@ -377,6 +403,7 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
 <script src="js/firebase-config.js"></script>
 <script src="js/online.js"></script>
 <script src="js/club.js"></script>
+<script src="js/rooms.js"></script>
 <script type="module">
 const stage = document.getElementById('stage');
 try {
@@ -387,7 +414,7 @@ try {
   const gltf = await new GLTFLoader().parseAsync(bytes.buffer, ''), models = { cloneSkinned: clone };
   for (const o of [...gltf.scene.children]) models[o.name] = o;
   try { await Promise.race([document.fonts.load('700 40px "Barlow Semi Condensed"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) { /* fallback font is fine */ }
-  window.game = new Game(models); Online.boot(window.game); if (!window.claude?.hot?.data?.pos) game.goHome(); else document.body.classList.remove('home');
+  window.game = new Game(models); Online.boot(window.game); if (!window.claude?.hot?.data?.pos) game.goHome(); else document.body.classList.remove('home'); Rooms.boot(window.game);
   document.getElementById('load').remove();
 } catch (e) {
   console.error(e);
