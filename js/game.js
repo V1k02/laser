@@ -250,10 +250,10 @@
     }
     leaveLevel() {
       if (!this.level) return; const K = this.keep, m = this.me; for (const f of this.floats) f.o.visible = false; this.floats = K.floats; for (const f of this.floats) f.o.visible = true; [this.launch.x, this.launch.z] = K.launch; this.launch.o.visible = true; this.pointer.visible = false;
-      document.body.classList.remove('level'); this.level = null; this.wind.hit = this.wind.gust = 1; this.lessonPanel(false); $('result').hidden = $('recap').hidden = true; $('race').textContent = tr`Race`; m.reset(30, 60, this.wind.from - 46 * D); m.settle(this.wind.from); m.u = 2; Object.assign(m.ctl, K.ctl); this.keep = null; this.setWind(K.kn); this.view.wake.clear(); if (TOUCH) this.openRope('sheet', true);
+      document.body.classList.remove('level'); this.level = null; this.traffic([]); this.wind.hit = this.wind.gust = 1; this.lessonPanel(false); $('result').hidden = $('recap').hidden = true; $('race').textContent = tr`Race`; m.reset(30, 60, this.wind.from - 46 * D); m.settle(this.wind.from); m.u = 2; Object.assign(m.ctl, K.ctl); this.keep = null; this.setWind(K.kn); this.view.wake.clear(); if (TOUCH) this.openRope('sheet', true);
     }
     lessonPanel(open, watching) { $('lesson').hidden = !open; document.body.classList.toggle('lesson', open); $('lesson').classList.toggle('watching', !!watching); $('watch').textContent = watching ? tr`From the start` : this.level && this.level.seen ? tr`Watch again` : tr`Watch it`; $('watch').classList.toggle('main', !(this.level && this.level.seen)); $('tryit').classList.toggle('main', !!(this.level && this.level.seen)); }
-    fresh() { this.acc = 0; this.keys = {}; this.pad = undefined; this.touched = false; this.msgT = 0; this.view.wake.clear(); const c = this.cams; c.h = this.me.heading; c.mode = 0; c.az = c.el = 0; c.zoom = !$('lesson').hidden && this.w <= 600 ? 1.6 : 1; c.jump = 1; c.blend = 0; $('cam').textContent = tr`Chase view`; }
+    fresh() { this.acc = 0; this.keys = {}; this.pad = undefined; this.touched = false; this.msgT = 0; this.view.wake.clear(); const c = this.cams; c.h = this.me.heading; c.mode = 0; c.az = c.el = 0; const look = this.level && this.level.L.view; c.zoom = (!$('lesson').hidden && this.w <= 600 ? 1.6 : 1) * (look ? look.zoom : this.rivals.length ? 1.35 : 1); if (this.rivals.length) c.el = look ? look.el : .12; c.jump = 1; c.blend = 0; $('cam').textContent = tr`Chase view`; }
     watchLevel() { const V = this.level; V.mode = 'watch'; V.end = 0; V.run = new window.LevelRun(this, V.L, true); this.lessonPanel(true, true); $('lbody').scrollTop = 0; this.fresh(); }
     tryLevel() { const V = this.level; V.mode = 'try'; V.end = 0; V.run = new window.LevelRun(this, V.L, false); this.body(false); this.lessonPanel(false); $('result').hidden = true; this.setPause(false); this.fresh(); const m = V.L.manual || []; if (m.length && m[0] !== 'board') this.openRope(m[0], true); else { if (this.line) this.line.id = 'sheet'; this.stowRope(true); } document.activeElement?.blur?.(); }
     levelFrame(run) {                                                // before the physics: who has the helm
@@ -271,12 +271,18 @@
     }
     /** The manoeuvre from above, wind from the top, boat drawn oversize. */
     plan() {
-      const q = this.ctx('plan'), V = this.level; if (!q) return; const [g, w, h] = q, R = V.run, L = V.L, b = this.me, s = Math.min(w, h * 1.25) / (L.span || 46), c = L.mid || [b.x, b.z], X = x => w / 2 + (x - c[0]) * s, Z = z => h / 2 + (z - c[1]) * s;
+      const q = this.ctx('plan'), V = this.level; if (!q) return; const [g, w, h] = q, R = V.run, L = V.L, b = this.me, O = this.nearest();
+      if (O && !L.span) { const d = Math.hypot(O.x - b.x, O.z - b.z), to = [(b.x + O.x) / 2, (b.z + O.z) / 2, clamp(d * 1.5 + 14, 34, 110)], v = R.pan || (R.pan = to); to.forEach((x, k) => { v[k] += (x - v[k]) * .12; }); }
+      const s = Math.min(w, h * 1.25) / (L.span || (O ? R.pan[2] : 46)), c = L.mid || (O ? R.pan : [b.x, b.z]), X = x => w / 2 + (x - c[0]) * s, Z = z => h / 2 + (z - c[1]) * s;
       g.strokeStyle = 'rgba(16,45,56,.16)'; g.lineWidth = 1; const st = 10 * s; for (let y = ((h / 2 - c[1] * s) % st + st) % st; y < h; y += st) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } for (let x = ((w / 2 - c[0] * s) % st + st) % st; x < w; x += st) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
       if (L.line_) { g.strokeStyle = '#102d38'; g.setLineDash([6, 4]); g.lineWidth = 2; g.beginPath(); g.moveTo(X(-38), Z(0)); g.lineTo(X(40), Z(0)); g.stroke(); g.setLineDash([]); }
       g.lineJoin = g.lineCap = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); R.trail.forEach(([x, z], k) => k ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))); g.stroke();
       for (const [x, z] of L.marks || []) { g.fillStyle = '#e2571b'; g.beginPath(); g.arc(X(x), Z(z), 7, 0, 7); g.fill(); }
-      const k = L.marks || L.line_ ? clamp(h * .085, 11, 16) : clamp(h * .13, 17, 25); g.save(); g.translate(X(b.x), Z(b.z)); g.rotate(b.heading);
+      if (L.zone) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.setLineDash([5, 4]); g.beginPath(); g.arc(X(L.marks[0][0]), Z(L.marks[0][1]), L.zone * s, 0, 7); g.stroke(); g.setLineDash([]); }
+      const k = O ? clamp(s * 1.75, 7, 16) : L.marks || L.line_ ? clamp(h * .085, 11, 16) : clamp(h * .13, 17, 25);
+      if (O && L.shade) { const q = L.shade === 'me' ? b : R.o.b, S = P.shadow(q), G = g.createLinearGradient(X(q.x), Z(q.z), X(q.x + S.dx * S.len), Z(q.z + S.dz * S.len)), at = (d, c) => [X(q.x + S.dx * d + S.dz * c), Z(q.z + S.dz * d - S.dx * c)]; G.addColorStop(0, 'rgba(214,40,24,.5)'); G.addColorStop(1, 'rgba(214,40,24,0)'); g.fillStyle = G; g.beginPath(); g.moveTo(...at(1, 1.2)); g.lineTo(...at(S.len, S.half(S.len) * 1.2)); g.lineTo(...at(S.len, -S.half(S.len) * 1.2)); g.lineTo(...at(1, -1.2)); g.fill(); }
+      this.rivals.forEach((r, i) => { const o = r.b; g.save(); g.translate(X(o.x), Z(o.z)); g.rotate(o.heading); g.fillStyle = this.pool[i][2]; g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -k * 1.5); g.bezierCurveTo(k * .5, -k * .8, k * .55, k * .2, k * .4, k * 1.1); g.lineTo(-k * .4, k * 1.1); g.bezierCurveTo(-k * .55, k * .2, -k * .5, -k * .8, 0, -k * 1.5); g.fill(); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -k * .85); g.lineTo(Math.sin(o.boom) * k * 1.7, -k * .85 + Math.cos(o.boom) * k * 1.7); g.stroke(); g.restore(); });
+      g.save(); g.translate(X(b.x), Z(b.z)); g.rotate(b.heading);
       const tilt = Math.sin(b.heel); g.save(); g.translate(-tilt * k * .5, 0); g.scale(Math.max(.45, Math.cos(b.heel)), 1); g.fillStyle = '#fbfaf6'; g.strokeStyle = '#102d38'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(0, -k * 1.5); g.bezierCurveTo(k * .5, -k * .8, k * .55, k * .2, k * .4, k * 1.1); g.lineTo(-k * .4, k * 1.1); g.bezierCurveTo(-k * .55, k * .2, -k * .5, -k * .8, 0, -k * 1.5); g.fill(); g.stroke(); g.restore();
       g.strokeStyle = '#102d38'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, k * 1.1); g.lineTo(Math.sin(b.rudder) * k * .7, k * 1.1 + Math.cos(b.rudder) * k * .7); g.stroke();
       const y0 = -k * .85, x0 = b.capsized ? -tilt * k * .35 : tilt * k * .5, len = k * 1.9, dir = b.st[2].dir || 1; g.strokeStyle = '#c93a16'; g.lineWidth = 3.4; g.beginPath(); for (let t = 0; t <= 1.001; t += .1) { const f = .6 * t * (1 - t) * len * dir * b.st[2].fill; g.lineTo(x0 + Math.sin(b.boom) * len * t + Math.cos(b.boom) * f, y0 + Math.cos(b.boom) * len * t - Math.sin(b.boom) * f); } g.stroke();
@@ -510,11 +516,19 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       else if (beat) { const c = way[1], near = c[2] && Math.hypot(c[0] - b.x, c[1] - b.z) < 14; sub = near ? tr`Tack now` : this.ui && this.ui.hide.includes('route') ? tr`Upwind: zigzag towards it` : tr`Upwind: follow the arrows`; } else sub = s.k === 'finish' ? tr`Cross between the ends of the line` : rel > 2.3 ? tr`Downwind: sail straight for it` : tr`Reach: sail straight for it`;
       return { s, d, sub, way: wait ? null : way, dir: wait ? null : a && a[2] };
     }
+    /** Who had to keep clear (Racing Rules of Sailing 10 to 13), for the message after a contact. */
+    blame(a, b) {
+      const T = q => (Math.abs(q.twa) > 120 * D ? -Math.sign(q.boom) : Math.sign(q.twa)) || 1, fore = (p, q) => (p.x - q.x) * Math.sin(q.heading) - (p.z - q.z) * Math.cos(q.heading), who = q => q === a, me = this.turn && this.turn.kind === 'tack' && this.turn.over;
+      if (me) return tr`Contact. While tacking you keep clear of everybody`;
+      if (T(a) !== T(b)) return T(a) < 0 ? tr`Contact. You were on port tack, so you had to keep clear` : tr`Contact. She was on port tack and had to keep clear`;
+      if (fore(a, b) < -3.9) return tr`Contact. The boat behind keeps clear, and that was you`; if (fore(b, a) < -3.9) return tr`Contact. The boat behind keeps clear, and that was her`;
+      return ((a.x - b.x) * Math.cos(b.heading) + (a.z - b.z) * Math.sin(b.heading)) * T(b) > 0 ? tr`Contact. The windward boat keeps clear, and that was you` : tr`Contact. The windward boat keeps clear, and that was her`;
+    }
     collide(dt) {
       const all = [this.me, ...this.others()];
       for (let i = 0; i < all.length; i++) {
         const a = all[i];
-        for (let j = i + 1; j < all.length; j++) { const b = all[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || .01; if (d < 2.7) { const k = (2.7 - d) * .5, ux = dx / d, uz = dz / d; a.x -= ux * k; a.z -= uz * k; b.x += ux * k; b.z += uz * k; a.u *= 1 - dt * 1.5; b.u *= 1 - dt * 1.5; if (!i) this.say(tr`Contact. Starboard tack has right of way`, 2); } }
+        for (let j = i + 1; j < all.length; j++) { const b = all[j]; if (Math.hypot(b.x - a.x, b.z - a.z) > 5) continue; const [g, ux, uz] = P.hulls(a, b); if (g < 0) { const k = Math.min(-g * .5, 1.5 * dt + .01); a.x -= ux * k; a.z -= uz * k; b.x += ux * k; b.z += uz * k; a.u *= 1 - dt * 1.5; b.u *= 1 - dt * 1.5; if (!i) this.say(this.blame(a, b), 3); } }
         for (const f of [...this.floats, this.launch]) { const big = f === this.launch, R = big ? 3.9 : 1.45, dx = a.x - f.x, dz = a.z - f.z, d = Math.hypot(dx, dz) || .01; if (d < R) { a.x += dx / d * (R - d); a.z += dz / d * (R - d); a.u *= 1 - dt * 3; if (!i) { this.touched = true; this.say(big ? tr`You hit the launch` : tr`You touched the mark`, 2); } } }
         const rr = Math.hypot(a.x, a.z); if (rr > 820) { a.x *= 820 / rr; a.z *= 820 / rr; if (!i) this.say(tr`Shoal water. Turn back toward the course`, 2); }
       }
@@ -571,6 +585,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const b = this.me, c = b.ctl, A = Math.abs(b.awa) / D, T = Math.abs(b.twa) / D, st = b.st, sh = b.shape, g = P.rigGuide(b.tws * KN, b.twa, b.rig), lee = -b.windward * b.heel / D;
       if (b.capsized) return b.righting ? tr`Coming up. Keep the sheet loose` : TOUCH ? tr`Capsized. Press the button to right the boat` : tr`Capsized. Climb on the daggerboard and press Space`;
       if (T < 26 && b.u < .9) return tr`In irons. Hold the helm over and ease the sheet to fall off`;
+      if (this.race && b.dirty > .13) return T < 75 ? tr`Dirty wind from another boat. Tack for clear air` : T > 110 ? tr`Somebody is taking your wind. Turn up or gybe` : tr`You are in somebody’s wind shadow. Turn up and get out of it`;
       if (b.flap > .5) return T < 38 ? tr`Pinching. Bear away until the sail fills` : tr`Sail is luffing. Sheet in`;
       if (lee > 13) return c.cunningham < .7 || c.vang < .6 ? tr`Overpowered. Cunningham and vang on, dump some sheet` : tr`Overpowered. Ease the sheet and feather up`;
       if (A < 112 && st[2].sep > .55 && st[3].sep > .5) return tr`Stalled low down. Ease the mainsheet`;
@@ -599,14 +614,16 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     }
     /** Moves everything on the water by so many seconds. */
     advance(run) {
-      const V = this.level; this.time += run; this.ran = run;
+      const V = this.level, m0 = this.me; this.time += run; this.ran = run;
       if (run) {
-        if (V) this.levelFrame(run); this.home ? this.demo(run) : this.input(run); this.autoTrim(run); this.acc += run; const h = 1 / 120;
+        const still = V && this.rivals.length && (V.mode === 'read' || V.mode === 'shown') ? [m0, ...this.others()].map(b => [b, b.x, b.z]) : null;      // while the player reads, the boats sail on the spot
+        if (V) this.levelFrame(run); this.home ? this.demo(run) : this.input(run); this.autoTrim(run); this.acc += run; const h = 1 / 120; this.wind.boats = this.rivals.length ? [this.me, ...this.others()] : null;
         while (this.acc >= h) {
           this.acc -= h; this.wind.step(h); this.sea.step(h); this.me.step(h, this.wind, this.sea);
-          for (const r of this.rivals) if (!r.gone) { r.act(h, this.wind, this.race.t, this.race); r.b.step(h, this.wind, this.sea); }
+          for (const r of this.rivals) if (!r.gone) { r.act(h, this.wind, this.race && this.race.t, this.race); r.b.step(h, this.wind, this.sea); }
           if (this.race) this.raceStep(h);
         }
+        if (still) for (const [b, x, z] of still) { b.x = x; b.z = z; }
         this.collide(run); if (V && this.level === V) this.levelAfter(run); this.effects(run);
       }
     }
@@ -622,16 +639,28 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       for (const f of this.floats) { f.o.position.set(f.x, this.sea.height(f.x, f.z) - .05, f.z); f.o.rotation.set((this.sea.height(f.x, f.z + .6) - this.sea.height(f.x, f.z - .6)) * -.5, 0, .05 * Math.sin(this.time * 1.1 + f.x)); }
       const L = this.launch, hy = (d, e) => this.sea.height(L.x + d, L.z + e); L.o.position.set(L.x, (hy(0, -2.6) + hy(0, 2.6) + hy(0, 0)) / 3, L.z); L.o.rotation.set(Math.atan2(hy(-1, 0) - hy(1, 0), 3), Math.PI / 2 - this.wind.from, Math.atan2(hy(0, -2.6) - hy(0, 2.6), 5.2) * .7);
       this.camera(dt); if (!$('brief').hidden) this.brief(dt); const N = this.nav = this.race ? this.guidance() : null; if (this.race) this.guide.update(this.ui.hide.includes('route') ? null : N && N.s, N && N.way, this.sea, this.time, this.race.t >= 0, this.w < this.h, N && N.d); this.world.sync(run, this.wind, this.sea, m, boats);
+      if (this.level && this.rivals.length) this.levelWater();
       this.renderer.shadowMap.needsUpdate = true;
-      const buf = this.renderer.getDrawingBufferSize(this._sz || (this._sz = new THREE.Vector2())); this.world.renderReflection(this.cam, buf.x, buf.y, [this.view.wake.mesh, this.guide.g, ...this.rivals.map(r => r.view.wake.mesh)]);
-      this.renderer.render(this.scene, this.cam); if (this.race && this.race.net) this.tags(); this.sound.update(m, this.time);
+      const buf = this.renderer.getDrawingBufferSize(this._sz || (this._sz = new THREE.Vector2())); this.world.renderReflection(this.cam, buf.x, buf.y, [this.view.wake.mesh, this.guide.g, ...(this.water ? [this.water.g] : []), ...this.rivals.map(r => r.view.wake.mesh)]);
+      this.renderer.render(this.scene, this.cam); if (this.race && this.race.net || this.level && this.rivals.length) this.tags(); this.sound.update(m, this.time);
       this.drawRope(dt); if ((this.uiN = (this.uiN || 0) + 1) % 3 === 0) this.hud(dt * 3);
     }
-    /** The players' names over their boats. */
+    /** The other boats of a level (js/school.js). */
+    traffic(boats, L) {
+      this.rivals.forEach(r => { r.view.g.visible = r.view.wake.mesh.visible = false; }); this.rivals = boats;
+      boats.forEach((r, i) => { const [n, a, c, v] = this.pool[i]; r.view = this['rv' + i] || (this['rv' + i] = new BoatView(this.world, this.models, { number: n, rig: r.b.rig.id, accent: a, accentCss: c, vest: v, panel: a })); r.view.setNumber(n, ''); r.view.g.visible = r.view.wake.mesh.visible = true; r.view.wake.clear(); });
+      $('tags').innerHTML = boats.map((r, i) => `<b style="border-color:${this.pool[i][2]}">${r.q.tag}<span></span></b>`).join('');
+      if (!this.water && boats.length) this.water = new window.SchoolWater(this.scene); if (this.water) this.water.update(null, null);
+    }
+    /** The boat to watch: the nearest one that still matters. */
+    nearest() { const b = this.me, d = o => Math.hypot(o.x - b.x, o.z - b.z), L = this.rivals.filter(r => !r.passed); return (L.length ? L : this.rivals).map(r => r.b).sort((p, q) => d(p) - d(q))[0]; }
+    levelWater() { const { L, run } = this.level, z = L.zone; this.water.update(L.shade === 'me' ? this.me : L.shade ? run.o.b : null, z ? [...L.marks[0], z] : null, this.sea); }
+    /** The names of the other boats over them. In a level a boat outside the picture gets its label at the edge. */
     tags() {
-      const v = this.tagV || (this.tagV = new THREE.Vector3()), T = $('tags').children; this.rivals.forEach((r, i) => {
-        const e = T[i]; if (!e) return; const high = m => { v.set(r.b.x + Math.cos(r.b.heading) * Math.sin(r.b.heel) * m, r.b.y + m * Math.cos(r.b.heel), r.b.z + Math.sin(r.b.heading) * Math.sin(r.b.heel) * m); far = v.distanceTo(this.cam.position); v.project(this.cam); return (1 - v.y) / 2 * this.h; }; let far, y = high(6.1); if (y < 110 || v.z > 1) y = high(2.6);      // over the masthead, or on the sail when that is off the screen
-        const on = !r.gone && v.z < 1 && Math.abs(v.x) < 1 && y > 60 && y < this.h && far < 320; e.hidden = !on; if (on) e.style.transform = `translate(${((v.x + 1) / 2 * this.w).toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
+      const v = this.tagV || (this.tagV = new THREE.Vector3()), T = $('tags').children; let x0 = 0, x1 = this.w; const low = this.level && this.w <= 600; if (low && $('lesson').hidden) x0 = Math.min($('lines').getBoundingClientRect().right, this.w * .3); else if (this.level && !low) { const L = $('left').getBoundingClientRect(), R = $('lesson').getBoundingClientRect(); if (getComputedStyle($('left')).visibility !== 'hidden') x0 = Math.min(L.right, this.w * .4); if (R.width) x1 = R.left; } this.rivals.forEach((r, i) => {
+        const e = T[i]; if (!e) return; if (this.level) { const d = Math.round(Math.hypot(r.b.x - this.me.x, r.b.z - this.me.z)), t = `${d}\u00a0m`; if (e.lastChild.textContent !== t) e.lastChild.textContent = t; } const high = m => { v.set(r.b.x + Math.cos(r.b.heading) * Math.sin(r.b.heel) * m, r.b.y + m * Math.cos(r.b.heel), r.b.z + Math.sin(r.b.heading) * Math.sin(r.b.heel) * m); far = v.distanceTo(this.cam.position); v.project(this.cam); return (1 - v.y) / 2 * this.h; }; let far, y = high(6.1); if (y < (low ? 205 : 110) || v.z > 1) y = high(2.6); if (low) y = Math.max(y, 215);      // over the masthead, or on the sail when that is off the screen
+        const X = (v.x + 1) / 2 * this.w, on = !r.gone && v.z < 1 && X > x0 && X < x1 && y > 60 && y < this.h && far < 320, side = this.level && !r.passed && !on && far < 200 ? Math.sign(v.set(r.b.x, r.b.y, r.b.z).applyMatrix4(this.cam.matrixWorldInverse).x) || 1 : 0; e.classList.toggle('l', side < 0); e.classList.toggle('r', side > 0);
+        e.hidden = !on && !side; if (side) e.style.transform = `translate(${side < 0 ? x0 + 8 : x1 - 8}px,${(this.h * .3 + i * 36).toFixed(0)}px) translate(${side < 0 ? 0 : -100}%,0)`; else if (on) e.style.transform = `translate(${(this.level ? clamp(X, x0 + 80, x1 - 80) : X).toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
       });
     }
     /** Somebody else's boat, for their card. */
@@ -657,7 +686,10 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
         this.eye.y = Math.max(this.eye.y, this.sea.height(this.eye.x, this.eye.z) + .4); this.cam.up.set(0, 1, 0); this.cam.position.copy(this.eye); this.cam.lookAt(this.look);
         this.cam.setViewOffset(this.w, this.h, ox, wide ? 0 : this.h * .10, this.w, this.h); this.cam.updateMatrixWorld(); this.cam.matrixWorldInverse.copy(this.cam.matrixWorld).invert(); this.homeCam = [this.eye.clone(), this.look.clone(), ox]; return;
       }
-      if (c.mode === 0) set(-w * .52, .15, 9.4 * narrow, 2.05, .2);
+      let az = -w * .52; if (this.level && this.rivals.length) {      // turn toward the other boat, unless she is behind
+        const o = this.nearest(), rel = wrap(Math.atan2(o.x - b.x, b.z - o.z) - c.h), to = Math.abs(rel) < 2.1 ? clamp(rel * .62, -.85, .85) : az; c.turn = lerp(c.turn ?? to, to, 1 - Math.exp(-dt * 1.2)); az = c.turn;
+      } else c.turn = undefined;
+      if (c.mode === 0) set(az, .15, 9.4 * narrow, 2.05, .2);
       else if (c.mode === 2) set(w * .34, -.02, 6.6 * narrow, 2.9, -.1);
       else if (c.mode === 3) set(0, 1.28, 34, 0, 6);
       else {

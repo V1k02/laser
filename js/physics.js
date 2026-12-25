@@ -158,6 +158,36 @@
     return CW[CW.length - 1];
   }
 
+  /* ---------- one boat in another's wind ---------- */
+  const LENGTH = 4.2;
+  /** The wind shadow of a boat. It lies opposite her apparent wind, not the true wind: about ten boat lengths long in light air, five in a strong wind.
+   * Sources: D. Dellenbaugh, Speed & Smarts (7 knots become 5 in the shadow, and light air makes it bigger and worse); four mast heights in a breeze, eight or more in light air. */
+  function shadow(o) {
+    const a = o.heading + o.awa, light = 1 - smooth(6, 18, o.tws * KN), size = Math.sqrt(o.rig.area / 7.06);
+    return { dx: -sin(a), dz: cos(a), len: LENGTH * lerp(5, 10, light) * size, loss: lerp(.22, .30, light), half: d => 1.5 + .11 * max(0, d) };
+  }
+  /** Changes the wind w at boat b for what the others take from it, and returns how spoiled it is (0 clear). */
+  function spoil(b, boats, w) {
+    let bad = 0, worst = 0; b.dirtyBy = null;
+    for (const o of boats) {
+      if (o === b || o.capsized || !o.tws) continue; const x = b.x - o.x, z = b.z - o.z; if (x * x + z * z > 2600) continue;
+      const S = shadow(o), d = x * S.dx + z * S.dz, c = (x * S.dz - z * S.dx) / S.half(d); let k = d > 0 && d < S.len ? S.loss * smooth(.2, 2, d) * Math.pow(1 - d / S.len, .7) * exp(-c * c) : 0;
+      /* close-hauled, the air leaves her sail bent aft: a boat astern or on her windward quarter is headed and slowed. That is what a lee bow does */
+      const sh = sin(o.heading), ch = cos(o.heading), fore = x * sh - z * ch, up = (x * ch + z * sh) * sign(o.awa), near = abs(o.awa) < 70 * D ? smooth(3, -1.5, fore) * smooth(-19, -6, fore) * exp(-pow2((up - 2.5) / 4.2)) : 0;
+      if (near > .01) { w.from += sign(wrap(o.heading - w.from)) * 6 * D * near; k = 1 - (1 - k) * (1 - .1 * near); }
+      const felt = max(k, near * .22); if (felt > worst) { worst = felt; b.dirtyBy = o; } bad = 1 - (1 - bad) * (1 - felt); w.speed *= 1 - k;
+    }
+    if (bad) { w.vx = -sin(w.from) * w.speed; w.vz = cos(w.from) * w.speed; } return bad;
+  }
+  /** Water between two hulls in metres (below 0 they touch), and the direction from a to b. */
+  function hulls(a, b) {
+    const L = 1.75, B = 1.25, seg = q => [q.x, q.z, sin(q.heading), -cos(q.heading)], A = seg(a), C = seg(b); let best = [1e9, 0, 0];
+    const end = (P, Q, s) => { for (const e of [-L, L]) { const x = P[0] + P[2] * e, z = P[1] + P[3] * e, t = clamp((x - Q[0]) * Q[2] + (z - Q[1]) * Q[3], -L, L), dx = (Q[0] + Q[2] * t - x) * s, dz = (Q[1] + Q[3] * t - z) * s, d = hypot(dx, dz); if (d < best[0]) best = [d, dx, dz]; } };
+    end(A, C, 1); end(C, A, -1);
+    const X = C[0] - A[0], Z = C[1] - A[1], det = A[2] * C[3] - A[3] * C[2]; if (abs(det) > .02) { const t = (X * C[3] - Z * C[2]) / det, u = (X * A[3] - Z * A[2]) / det; if (abs(t) < L && abs(u) < L) best = [0, X, Z]; }
+    const n = hypot(best[1], best[2]) || 1; return [best[0] - B, best[1] / n, best[2] / n];
+  }
+
   /* ---------- the boat ---------- */
   const HULL = 59, RIG = 14, CREW = 80, MASS = HULL + RIG + CREW + 6, REACH = 1.16;
   const BOARD = { x: .22, s: .245, z: -.47 }, RUD = { x: -2.19, s: .125, z: -.40 };
@@ -171,7 +201,7 @@
     setRig(id) { this.rig = RIGS[id] || RIGS['7']; }
     reset(x, z, heading) {
       Object.assign(this, { x, z, heading, u: .8, v: 0, r: 0, heel: 0, p: 0, y: 0, pitch: 0, windward: 1, sog: 0, puff: 0, flap: 0, righting: 0, boom: 0, boomV: 0, rudder: 0, crewY: 0,
-        capsized: 0, side: 1, slam: 0, body: 0, bodyT: 0, bodySide: 1, squeeze: 0, way: .8, push: 0, stuck: 0, assist: 0, face: 1, aws: 0, awa: 0, tws: 0, twa: 0, vmg: 0, drive: 0, sideForce: 0, leeway: 0, load: .3, crewM: 0, waveSlope: 0, spray: 0 });
+        capsized: 0, side: 1, slam: 0, body: 0, bodyT: 0, bodySide: 1, squeeze: 0, way: .8, push: 0, stuck: 0, assist: 0, face: 1, aws: 0, awa: 0, tws: 0, twa: 0, vmg: 0, drive: 0, sideForce: 0, leeway: 0, load: .3, crewM: 0, waveSlope: 0, spray: 0, dirty: 0, dirtyBy: null });
       this.shape = sailShape(this.ctl, .3);
       this.st = this.rig.strips.map(() => ({ cl: 0, cd: 0, fill: 1, sep: 0, alpha: 0 }));
       this._w = {};
@@ -198,6 +228,7 @@
 
     step(dt, wind, sea) {
       const c = this.ctl, w = wind.at(this.x, this.z, this._w), sh = sin(this.heading), ch = cos(this.heading);
+      this.dirty += ((wind.boats ? spoil(this, wind.boats, w) : 0) - this.dirty) * min(1, dt * 2);          // felt a moment later
       const cphi = cos(this.heel), sphi = sin(this.heel);
       /* true wind in boat axes */
       const wf = w.vx * sh - w.vz * ch, ws = w.vx * ch + w.vz * sh;
@@ -373,7 +404,7 @@
     boat.ctl.tiller = clamp(gain * (2.6 * e - 1.1 * boat.r) * 2 / (sp + .6), -.85, .85);
   }
 
-  const api = { Wind, Sea, Boat, RIGS, sailShape, camberAt, twistAt, sheetLimit, section, rigGuide, helm, noise, noiseData, NOISE_N, D, KN, clamp, lerp, smooth, wrap };
+  const api = { Wind, Sea, Boat, RIGS, sailShape, camberAt, twistAt, sheetLimit, section, rigGuide, helm, shadow, hulls, LENGTH, noise, noiseData, NOISE_N, D, KN, clamp, lerp, smooth, wrap };
   root.Phys = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

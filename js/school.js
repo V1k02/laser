@@ -9,6 +9,57 @@
   const turned = (kind, a, b) => r => { const k = r.mans.filter(m => m.kind === kind).slice(-2), v = k.reduce((s, m) => s + m.kept, 0) / (k.length || 1); return [over(v, a, b), kind === 'tack' ? tr`You kept ${pct(Math.min(v, 1))} of your speed through each tack.` : tr`You kept ${pct(Math.min(v, 1))} of your speed through each gybe.`]; };
   const upwind = r => r.A > 37 && r.A < 57 && r.kn > .75 * r.target;
 
+  /* ---------- the other boats: same physics, sailing a part ---------- */
+  /* Rules: Racing Rules of Sailing 2025-2028. A part steers o.want (degrees off the wind) and may ask for o.pace, m/s, so that the boats meet whatever the player's speed is. */
+  const near = (o, r) => Math.hypot(o.b.x - r.b.x, o.b.z - r.b.z);
+  /** On a collision course until close by, then steady: she stays level with the player, seen across the wind. */
+  function rung(o, r) { if (near(o, r) > 24 && !o.off) o.pace = clamp(r.b.sog + .16 * (o.b.z - r.b.z), 1, 2.9); else o.off = true; }
+  /** On port: goes behind the player in good time. */
+  function ducks(o, r) { const [f, u] = r.see(o.b, r.b); if (!o.duck) { rung(o, r); if (near(o, r) < 27) o.duck = true; } else if (!o.passed) { const b = r.b, t = clamp(near(o, r) / 3.6, 0, 6), x = b.x + Math.sin(b.cog) * b.sog * t - Math.sin(b.heading) * 5.5, z = b.z - Math.cos(b.cog) * b.sog * t + Math.cos(b.heading) * 5.5; o.want = clamp(wrap(Math.atan2(x - o.b.x, -(z - o.b.z)) - o.b.windFrom) / D, 46, 120); if (o.b.x > b.x + 1.5 && near(o, r) > 4) { o.passed = true; o.want = 46; } } }
+  /** Sails level with the player to leeward, comes up slowly, holds it, goes back down. o.luff runs from 0 to 1. */
+  function luffs(o, r, h) { const [f] = r.see(r.b, o.b); o.pace = clamp(r.b.sog + .35 * f, 1.2, 3.6); o.luff = o.luff || 0; if (r.i > 0 && !r.idle) { o.T = (o.T || 0) + h; o.want = o.T < 9 ? -95 + 43 * smooth(1, 9, o.T) : o.T < 13 ? -52 : Math.max(-95, -52 - 5 * (o.T - 13)); o.luff = Math.min(1, o.T / 13); } }
+  function plods(o, r) { o.pace = Math.min(2.4, .77 * r.target / KN); }
+  /** To the buoy, round it close, away upwind. */
+  function rounds(o, r) { const b = o.b, d = Math.hypot(b.x, b.z); if (d < 12.6 || Math.hypot(r.b.x, r.b.z) < 12.6) o.zone = true; const to = (x, z) => wrap(Math.atan2(x - b.x, -(z - b.z)) - b.windFrom) / D; o.leg = o.leg || 0; if (!o.leg && b.z > -3) o.leg = 1; if (o.leg === 1 && b.z > 1.5) o.leg = 2; if (o.leg === 2 && b.x > -1) o.leg = 3; o.want = [clamp(Math.abs(to(-4.6, -1)), 120, 179), 110, 62, 46][o.leg]; o.pace = o.leg ? undefined : 2.2; }
+  /** Close-hauled for the end of the line, over it just after the gun. */
+  function starts(o, r) { const c = r.clock ?? -24, d = Math.hypot(o.b.x - 32, o.b.z + 1), t = Math.max(.6, 1.2 - c); if (c < 1 && o.b.z > -1) o.pace = clamp(d / t, .5, 2.7); else o.pace = undefined; o.want = o.b.z > 0 ? clamp(wrap(Math.atan2(32 - o.b.x, 1 + o.b.z) - o.b.windFrom) / D, -56, -43) : -46; }
+  /** Keeps her shadow on the player until the player does something about it. */
+  function covers(o, r) { if (o.out || r.i > 0 && !r.idle && (abs(r.A - abs(o.q.a)) > 13 || sign(r.b.twa) === sign(o.q.a))) { o.out = true; o.pace = undefined; o.want = abs(o.q.a) > 90 && near(o, r) < 18 ? sign(o.q.a) * 179 : o.q.a; return; } /* she is behind, so she keeps clear */ const S = P.shadow(o.b), up = Math.abs(o.q.a) < 90 ? 12 : 13.5, x = r.b.x - S.dx * up, z = r.b.z - S.dz * up, sh = Math.sin(o.b.heading), ch = Math.cos(o.b.heading), f = (x - o.b.x) * sh - (z - o.b.z) * ch, s = (x - o.b.x) * ch + (z - o.b.z) * sh; o.pace = clamp(r.b.sog + .5 * f, .8, 3.4); o.want = o.q.a + clamp(s * 4, -9, 9); }
+  /** Comes on port and tacks close to leeward, ahead of the player. */
+  function leebows(o, r) {
+    const [f, u] = r.see(o.b, r.b); if (!o.tack) { if (r.b.x - o.b.x > 15) o.pace = clamp(r.b.sog + .22 * (o.b.z - r.b.z + 3), 1, 3); if (r.b.x - o.b.x < 14.5) { o.tack = true; o.want = -46; o.pace = undefined; } return; }
+    if (!o.done && o.b.twa > 34 * D && Math.abs(o.b.r) < .3) o.done = true; if (o.done && r.i < 1) { o.pace = clamp(r.b.sog + .5 * (5 - f), .8, 3.3); o.want = -46 + clamp((u + 5) * -3, -7, 7); } else if (o.done) o.pace = undefined;
+  }
+  function runs(o, r) { const v = Math.min(2.6, .9 * r.target / KN); o.cap = v * (1 - 1.5 * o.b.dirty); o.pace = Math.min(o.cap, 3); }
+
+  class Traffic {
+    constructor(run, q, i, rig, from) { this.run = run; this.q = q; this.i = i; this.name = ['Tern', 'Dunlin', 'Plover'][i]; this.b = new P.Boat({ x: q.at[0], z: q.at[1], heading: wrap(from + q.a * D), rig }); this.b.settle(from); this.b.windFrom = from; this.b.u = this.b.sog = q.u; this.b.cog = this.b.heading; this.b.twa = wrap(from - this.b.heading); this.b.awa = this.b.twa * .7; this.want = q.a; }
+    get A() { return abs(this.b.twa) / D; }
+    act(h, wind) {
+      const b = this.b, c = b.ctl, R = this.run; Object.assign(c, P.rigGuide(wind.mean * KN, b.twa, b.rig)); c.autoSheet = true; if (b.capsized) { if (b.capsized > 3) b.rightUp(); return; }
+      this.q.act(this, R, h); const to = b.windFrom + this.want * D; b.assist = abs(b.twa) < 42 * D && sign(b.twa) !== -sign(this.want) ? 1 : 0; P.helm(b, to);
+      if (this.pace !== undefined) b.u += clamp(this.pace - b.u, -.7 * h, .5 * h);
+    }
+  }
+
+  /** Drawn on the water in training only: a boat's wind shadow, and the zone around a buoy. */
+  class Water {
+    constructor(scene) {
+      const T = window.THREE, mat = o => new T.MeshBasicMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -300, ...o }), N = this.N = 22, M = this.M = 8; this.g = new T.Group(); scene.add(this.g);
+      const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = 64; c.height = 128; const I = q.createImageData(64, 128);
+      for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const u = (x / 63 - .5) * 3.4, d = y / 127, k = (y * 64 + x) * 4; I.data.set([214, 40, 24, 255 * .62 * Math.exp(-u * u) * smooth(0, .07, d) * Math.pow(1 - d, .6)], k); } q.putImageData(I, 0, 0);
+      const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.flipY = false; tex.premultiplyAlpha = false;
+      const grid = (n, m) => { const g = new T.BufferGeometry(), uv = [], ix = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { uv.push(j / m, i / n); if (i < n && j < m) { const a = i * (m + 1) + j; ix.push(a, a + 1, a + m + 1, a + 1, a + m + 2, a + m + 1); } } g.setAttribute('position', new T.BufferAttribute(new Float32Array((n + 1) * (m + 1) * 3), 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); return g; };
+      this.shade = new T.Mesh(grid(N, M), mat({ map: tex })); this.ring = new T.Mesh(grid(72, 1), mat({ color: 0xffffff, opacity: .8 })); for (const m of [this.shade, this.ring]) { m.frustumCulled = false; m.renderOrder = 3; this.g.add(m); }
+    }
+    /** from: the boat whose shadow to show. zone: [x, z, radius] */
+    update(from, zone, sea) {
+      this.shade.visible = !!from && !from.capsized; this.ring.visible = !!zone;
+      if (this.shade.visible) { const S = P.shadow(from), p = this.shade.geometry.attributes.position; let k = 0; for (let i = 0; i <= this.N; i++) { const d = S.len * i / this.N, w = S.half(d) * 1.7; for (let j = 0; j <= this.M; j++) { const c = (j / this.M * 2 - 1) * w, x = from.x + S.dx * d + S.dz * c, z = from.z + S.dz * d - S.dx * c; p.setXYZ(k++, x, sea.height(x, z) + .1, z); } } p.needsUpdate = true; }
+      if (zone) { const p = this.ring.geometry.attributes.position; let k = 0; for (let i = 0; i <= 72; i++) for (const r of [zone[2] - .16, zone[2] + .16]) { const a = i / 72 * Math.PI * 2, x = zone[0] + Math.sin(a) * r, z = zone[1] + Math.cos(a) * r; p.setXYZ(k++, x, sea.height(x, z) + .1, z); } p.needsUpdate = true; }
+    }
+  }
+
   const LEVELS = [
     { group: tr`First steps`, id: 'find-the-wind', name: tr`Find the wind`, line: tr`The no-go zone and sailing close-hauled`, kn: 9, a: -90,
       why: tr`No boat can sail straight into the wind. Inside about 40° either side of it the sail only flaps: that is the no-go zone. The closest course that still works is called close-hauled.`,
@@ -88,6 +139,85 @@
       goals: [{ t: tr`Turn a full circle without changing direction`, bar: r => abs(r.spin) / 325, ok: r => abs(r.spin) > 325 && r.count('any') > 1, tip: r => abs(r.spin) < 30 ? tr`Pick a side and hold the turn` : tr`Keep turning the same way` }, { t: tr`Back to close-hauled`, hold: 1.5, ok: r => r.A > 36 && r.A < 62, tip: r => r.A >= 62 ? tr`Turn toward the wind` : tr`Bear away a little` }],
       *demo(d) { d.step(0); yield* d.sail(-46, 3); d.step(1); yield* d.turn(1, r => r.s < 0 && r.A > 40); d.step(2); yield* d.turn(1, r => r.s > 0, .85); yield* d.turn(1, r => r.A < 100, .85, 9); d.step(3); yield* d.sail(-48, r => r.done > 1, .9, 14); yield* d.sail(-46, 1.5); }, score: inTime(32, 50) },
 
+    { group: tr`Right of way`, id: 'port-gives-way', name: tr`Port gives way`, line: tr`Rule 10: pass behind a starboard boat`, kn: 10, a: 46, at: [0, 0], give: true,
+      fleet: [{ at: [80, 0], a: -46, u: 2, tag: tr`Has right of way`, act: rung }],
+      foul: tr`She had to avoid you. On port tack you keep clear of starboard. Press Restart and turn away sooner`, lost: r => r.i < 2 && r.s > 0 ? tr`Tacking away keeps clear too. But here, pass behind her. Press Restart` : r.i < 2 && r.rel()[0] > 5 && r.gap() > 6 && r.b.x > r.o.b.x ? tr`You went too far ahead to practise this. Press Restart` : '',
+      why: tr`Wind over the left side means you are on port tack, over the right side means starboard tack. When the two meet, port keeps clear: she must not have to change course because of you. The cheapest way is often to pass just behind her. Boats call this a duck.`,
+      steps: [tr`Sail close-hauled on port tack and keep looking to the right, under the sail too.`, tr`Is she staying at the same angle and getting bigger? Then you will collide.`, tr`Turn away early and gently, easing the sheet. Aim just behind her stern. A late, sharp turn costs much more.`, tr`As her stern goes past, turn back up to close-hauled.`],
+      goals: [{ t: tr`Sail on until the other boat is close`, ok: r => r.away() < 30, tip: r => r.A > 57 ? tr`Turn toward the wind` : tr`She is on starboard tack. You are the one who keeps clear` }, { t: tr`Turn away and pass behind her`, ok: r => { const [f, u] = r.rel(); return f < -2 && u < 1.5; }, tip: r => r.A < 55 ? tr`Turn away from the wind now, and aim behind her stern` : tr`Good. Keep aiming just behind her stern` }, { t: tr`Back up to close-hauled`, hold: 1.5, ok: r => upwind(r) && r.s < 0, tip: r => r.A >= 57 ? tr`Turn back toward the wind` : tr`Build speed` }],
+      *demo(d) { d.step(0); yield* d.sail(46, r => r.away() < 38, 1, 40); d.step(1); yield* d.sail(46, r => r.away() < 25, 1, 20); d.step(2); yield* d.sail(r => clamp(r.to(r.behind(2.6)), 46, 125), r => r.done > 1, .8, 20); d.step(3); yield* d.sail(47, r => r.done > 2, .8, 14); yield* d.sail(47, 1.5); }, score: r => { const g = r.closest[0]; return [by(g, 4, 8), tr`You passed ${num(g, 1)} m from her. One boat length is 4.2 m.`]; } },
+
+    { group: tr`Right of way`, id: 'hold-your-course', name: tr`Hold your course`, line: tr`Rules 14 and 16: having right of way has duties`, kn: 10, a: -46, at: [0, 0],
+      fleet: [{ at: [-74, 0], a: 46, u: 2, tag: tr`Must keep clear`, act: ducks }, { at: [-150, 0], a: 46, u: 2, tag: tr`Must keep clear`, act: rung }],
+      foul: tr`You touched. Even with right of way you must avoid contact if you can. Press Restart`, lost: r => r.i === 0 && r.wander > 1 ? tr`You turned while she was keeping clear. Then she cannot get out of your way. Press Restart` : '',
+      why: tr`On starboard tack you have right of way over port. In return you must be predictable: if you change course, you have to leave the other boat room to keep clear. And if it becomes clear that she is not going to, you must do what you can to avoid the crash.`,
+      steps: [tr`You are on starboard tack. The first boat on port has to keep clear of you.`, tr`Call “Starboard!” early, so she knows you are there. Then hold your course.`, tr`The second boat is not looking. Hold on until it is clear that she will not turn.`, tr`Now avoid her: turn away and pass behind her stern, or tack.`, tr`Then carry on. She broke the rule and owes a Two-Turns Penalty.`],
+      goals: [{ t: tr`Hold your course while the first boat keeps clear`, ok: r => r.boats[0].passed, tip: r => r.away(0) > 40 ? tr`Close-hauled, and steady` : tr`Steady. Do not turn. She is going behind you` }, { t: tr`The second boat is not looking. Avoid her`, ok: r => r.close1 && r.gap(1) > .5 && (r.rel(1)[0] < -2.5 && r.rel(1)[1] < 1.5 || r.count('tack') > 0 && r.away(1) > r.closest[1] + 3), tip: r => r.away(1) > 23 ? tr`Hold your course for now` : tr`She is not turning. Turn away now and aim behind her stern` }, { t: tr`Sail on close-hauled`, hold: 2, ok: r => r.A > 36 && r.A < 60 && r.kn > .6 * r.target, tip: r => r.A < 37 ? tr`Turn away from the wind until the sail fills` : r.A >= 60 ? tr`Turn toward the wind` : tr`Build speed` }],
+      *demo(d) { d.step(0); yield* d.sail(-46, r => r.away(0) < 45, 1, 40); d.step(1); yield* d.sail(-46, r => r.done > 0, 1, 40); d.step(2); yield* d.sail(-46, r => r.away(1) < 22, 1, 60); d.step(3); yield* d.sail(r => clamp(r.to(r.behind(4, 1)), -125, -46), r => r.done > 1, 1, 14); d.step(4); yield* d.sail(-52, r => r.done > 2, .8, 20); yield* d.sail(-47, 1.5); }, score: r => { const g = r.closest[1]; return [over(g, .6, .3), tr`The second boat passed ${num(g, 1)} m from you.`]; } },
+
+    { group: tr`Right of way`, id: 'windward-keeps-clear', name: tr`Windward keeps clear`, line: tr`Rule 11: side by side on the same tack`, kn: 10, a: -95, at: [0, 0], give: true,
+      fleet: [{ at: [0, 9], a: -95, u: 2.6, tag: tr`Has right of way`, act: luffs }], foul: tr`Too close. The windward boat keeps clear of the leeward one. Press Restart and turn up as soon as she does`, lost: r => r.away() > 34 ? tr`Too far away now. Press Restart and stay beside her` : '',
+      why: tr`Two boats on the same tack, side by side: the one nearer the wind keeps clear. The leeward boat may turn up toward the wind and push you up. That is called luffing. She has to do it in a way that leaves you room, but you have to answer at once.`,
+      steps: [tr`You are the windward boat. She is to leeward, on the same tack.`, tr`Leave space between you, at least a boat length.`, tr`She turns up. Turn up with her straight away, and sheet in.`, tr`When she turns back down, you may follow. A boat that catches up from behind to leeward, within two boat lengths, may not luff above her proper course.`],
+      goals: [{ t: tr`Sail beside her`, hold: 4, ok: r => abs(r.rel()[0]) < 5 && r.gap() > 2 && r.away() < 20, tip: r => r.gap() <= 2 ? tr`Too close. Turn toward the wind` : tr`Stay beside her. Leave a boat length` }, { t: tr`She luffs. Turn up with her and keep clear`, bar: r => r.o.luff, ok: r => r.o.luff >= 1, tip: r => r.gap() < 3.2 ? tr`Too close. Turn up more` : r.A > r.o.A + 9 ? tr`Turn up with her` : tr`Good. Stay clear of her` }, { t: tr`She turns back down. Sail on beside her`, hold: 3, ok: r => r.o.A > 82 && r.A > 72 && r.gap() > 2, tip: r => r.A < 72 ? tr`You can turn back down now` : tr`Steady` }],
+      *demo(d) { const by = (r, k = 0) => clamp(-r.o.A - k + (7.5 - r.away()) * 3, -100, -44); d.step(0); yield* d.sail(-95, 2); d.step(1); yield* d.sail(r => by(r), r => r.done > 0, 1, 20); d.step(2); yield* d.sail(r => by(r), r => r.done > 1, 1, 40); d.step(3); yield* d.sail(r => by(r), r => r.done > 2, 1, 25); yield* d.sail(r => by(r), 1.5); }, score: r => { const g = r.closest[0]; return [over(g, 2.5, 1.3), tr`At the closest there were ${num(g, 1)} m of water between you.`]; } },
+
+    { group: tr`Right of way`, id: 'overtake', name: tr`Overtake#level`, line: tr`Rule 12: the boat behind keeps clear`, kn: 10, a: -95, at: [0, 0], give: true,
+      fleet: [{ at: [-27, 2], a: -95, u: 1.9, tag: tr`Has right of way`, act: plods }], foul: tr`Too close. A boat that catches up from behind keeps clear. Press Restart and leave more room`,
+      why: tr`The boat that catches up from behind keeps clear of the one in front. Once you are level, the windward rule takes over. Pass on the windward side with room to spare. To leeward you would sail into her wind shadow and stop there.`,
+      steps: [tr`You are faster and coming up behind her.`, tr`Decide early, and turn up a little to pass on the windward side.`, tr`Stay a good boat length away. You are the windward boat now, so you still keep clear.`, tr`Do not turn back in front of her until you are well ahead.`],
+      goals: [{ t: tr`Catch up without touching her`, ok: r => r.rel()[0] > -4, tip: r => r.dirty > .1 ? tr`You are in her wind shadow. Turn toward the wind` : r.away() < 16 && abs(r.rel()[1]) < 4 ? tr`Turn toward the wind and go round her` : tr`Aim to pass on the windward side` }, { t: tr`Pass her and get clear ahead`, ok: r => r.rel()[0] > 7, tip: r => r.dirty > .1 ? tr`You are in her wind shadow. That is why it is slow` : r.gap() < 2 ? tr`Too close. Turn toward the wind` : tr`Good. Keep your distance` }],
+      *demo(d) { d.step(0); yield* d.sail(-95, 2.5); d.step(1); yield* d.sail(-78, r => r.rel()[1] > 6.5, .8, 14); d.step(2); yield* d.sail(r => clamp(-94 + (6.5 - r.rel()[1]) * 3, -100, -75), r => r.done > 0, 1, 40); yield* d.sail(r => clamp(-94 + (6.5 - r.rel()[1]) * 3, -100, -75), r => r.rel()[0] > 5, 1, 40); d.step(3); yield* d.sail(-93, r => r.done > 1, 1, 20); yield* d.sail(-95, 2); }, score: inTime(68, 95) },
+
+    { group: tr`Right of way`, id: 'tack-clear', name: tr`Tack clear of others`, line: tr`Rule 13: while tacking you have no rights`, kn: 10, a: 46, at: [0, 0], give: true,
+      fleet: [{ at: [84, 0], a: -46, u: 2, tag: tr`Has right of way`, act: rung }], foul: tr`Too close. She had to avoid you before your tack was finished. Press Restart and tack sooner`, lost: r => r.i < 2 && r.gap() > 5 && r.s < 0 && r.b.x > r.o.b.x ? tr`You passed behind her. That is fine too, but here you should tack. Press Restart` : '',
+      why: tr`From the moment your bow passes the wind until you are close-hauled on the new tack, you keep clear of everybody. Only then do the normal rules start again, and even then you must first give the others room to react. So tack early, not under somebody’s bow.`,
+      steps: [tr`You are on port tack, and a starboard boat is coming.`, tr`Tack while she is still well away: you need four or five seconds to finish it.`, tr`Come out close-hauled. Now you are on the same tack, ahead of her and to leeward.`, tr`Build speed and hold your course.`],
+      goals: [{ t: tr`Sail on until you can judge her course`, ok: r => r.away() < 44, tip: r => r.A > 57 ? tr`Turn toward the wind` : tr`She stays at the same angle, so you would meet` }, { t: tr`Tack before she gets near`, ok: r => r.count('tack') > 0, tip: r => r.turning ? tr`Keep turning until the sail fills, then let go` : tr`Tack now` }, { t: tr`Build speed and stay clear`, hold: 4, ok: r => r.A > 36 && r.A < 60 && r.gap() > 1 && r.s > 0, tip: r => r.A >= 60 ? tr`Turn toward the wind` : tr`Hold close-hauled` }],
+      *demo(d) { d.step(0); yield* d.sail(46, r => r.away() < 42, 1, 40); d.step(1); yield* d.turn(-1, r => r.s > 0 && r.A > 20); yield* d.settle(); d.step(2); yield* d.sail(-47, r => r.held > 1.5 || r.done > 2, 1, 10); d.step(3); yield* d.sail(-47, r => r.done > 2, 1, 14); yield* d.sail(-47, 1.5); }, score: r => { const g = r.tackGap ?? 0; return [over(g, 9, 4), tr`When your tack was finished she was ${num(g, 0)} m away.`]; } },
+
+    { group: tr`Right of way`, id: 'room-at-the-buoy', name: tr`Room at the buoy`, line: tr`Rule 18: the inside boat gets room`, kn: 10, a: 171, at: [-21, -48], marks: [[0, 0]], zone: 12.6, span: 82, mid: [-4, -10], give: true,
+      fleet: [{ at: [-13, -47], a: 173, u: 2.2, tag: tr`Inside: gets room`, act: rounds }], foul: tr`Too close. The outside boat gives the inside boat room to round. Press Restart and go wider`, lost: r => r.b.x > 2 && r.b.z < 0 && r.near[0] < 30 && r.i < 2 ? tr`You cut inside the buoy. Press Restart and go wider` : r.i < 3 && (r.b.z > 48 || r.b.x < -66) ? tr`Too far away now. Press Restart` : '',
+      why: tr`Around every buoy there is an imaginary circle, the zone, three boat lengths wide. Look at the moment the first boat reaches it. If you overlap, the outside boat gives the inside boat room to sail to the buoy, round it and leave it behind. If not, the boat behind gives it.`,
+      steps: [tr`You are side by side, and she is nearer the buoy: she is the inside boat.`, tr`She reaches the zone overlapped with you, so she gets room, even if the overlap breaks later.`, tr`Do not go round outside her. Slow down, or swing wide, and let her go first.`, tr`Then turn in close behind her, tight round the buoy. From there you can sail where you like.`],
+      goals: [{ t: tr`Stay outside until she reaches the zone`, mark: 0, ok: r => r.o.zone, tip: r => r.gap() < 1.5 ? tr`Too close. Give her more room` : tr`Drop back a little, and swing wide` }, { t: tr`Give her room to round first`, mark: 0, ok: r => r.o.b.x > 0 && r.o.b.z > 0, tip: r => r.rel()[0] > -4 ? tr`Go wider, so that she gets ahead` : tr`Good. Follow her round` }, { t: tr`Turn in close behind her`, mark: 0, ok: r => r.b.x > 0 && r.b.z > 0 && r.A < 66 && r.s < 0, tip: r => r.b.z < -2 ? tr`Good line. Start turning as the buoy comes level` : tr`Keep turning, up to close-hauled` }, { t: tr`Hold close-hauled and leave the buoy behind`, hold: 2.5, ok: r => r.A > 36 && r.A < 66 && r.s < 0, tip: r => tr`Hike and go` }],
+      *demo(d) { d.step(0); yield* d.sail(174, 2); yield* d.sail(-166, r => r.o.zone || r.b.z > -26, .7, 20); d.step(1); yield* d.sail(r => clamp(wrap(r.to([-19, -9]) * D) / D, 120, 179), r => r.o.b.z > -5, .8, 14); d.step(2); yield* d.sail(r => clamp(r.to([-11.5, -2.5]), 70, 178), r => r.b.z > -4.5, .8, 25); d.step(3); yield* d.sail(105, r => r.b.z > 1 || r.b.x > -3, .7, 8); yield* d.sail(50, r => r.A < 60, .7, 12); yield* d.sail(47, r => r.done > 3, 1, 12); yield* d.sail(47, 1.5); }, score: r => { const e = r.exit || 20; return r.touched ? [1, tr`You touched the buoy. In a race that costs a One-Turn Penalty.`] : [by(e, 8, 13), tr`You came out ${num(e, 1)} m from the buoy. One boat length is 4.2 m.`]; } },
+
+    { group: tr`Right of way`, id: 'no-room-at-the-start', name: tr`No room at the start`, line: tr`Do not squeeze in at the launch`, kn: 10, a: -78, at: [73, 15], line_: true, span: 100, mid: [38, 4], manual: ['sheet'], ctl: { sheet: 0 }, u: .3, count: 24, give: true,
+      fleet: [{ at: [68, 38], a: -46, u: 1.6, tag: tr`Has right of way`, act: starts }], foul: tr`No room there. The leeward boat has right of way and may close the gap. Press Restart and go behind her`,
+      why: tr`At a starting mark nobody gets room. If you come in high and try to slip between the launch and a boat to leeward, she may keep her course and shut you out. You are the windward boat and must keep clear. This mistake is called barging.`,
+      steps: [tr`She is close-hauled and heading for the end of the line. The gap beside the launch will close.`, tr`Do not go for it. Wait with the sail eased until she has gone past.`, tr`Turn down behind her stern and build speed.`, tr`Come up to close-hauled and cross just behind her, clear of the launch.`],
+      goals: [{ t: tr`Hold back until she has gone past`, ok: r => r.o.b.x < r.b.x - 2 && r.o.b.z < r.b.z, tip: r => r.b.x < 58 ? tr`Too near. Sheet right out and wait` : tr`Wait here with the sail flapping` }, { t: tr`Go behind her and cross the line`, ok: r => r.crossed !== undefined, tip: r => r.b.z < 0 ? tr`You are over the line outside the end. Go back below it` : r.off < -.2 ? tr`Sheet in and follow her` : tr`Follow her, and stay clear of the launch` }],
+      *demo(d) { d.step(0); yield* d.sail(-72, r => r.clock > -17); d.step(1); yield* d.sail(-72, r => r.done > 0 && r.o.b.x < r.b.x - 5, 1, 30); d.step(2); d.trim(.6); yield* d.sail(r => clamp(r.to([36, 5]), -120, -46), r => r.b.x < 40, 1, 40); d.step(3); yield* d.sail(-47, r => r.done > 1, 1, 20); yield* d.sail(-47, 2); }, score: r => [by(r.crossed, 17, 26), tr`Crossed ${num(r.crossed, 1)} seconds after the gun, with clear water around you.`] },
+
+    { group: tr`Race situations`, id: 'dirty-wind', name: tr`Dirty wind`, line: tr`Tack out of a wind shadow`, kn: 8, a: -46, at: [0, 0], shade: 'them',
+      fleet: [{ at: [-4.3, -11.5], a: -46, u: 1.9, tag: tr`Takes your wind`, act: covers }],
+      why: tr`Every sail leaves slower, disturbed wind behind it. It reaches five to ten boat lengths, furthest in light wind, and lies opposite the wind that boat feels: to leeward and a little behind her. In 7 knots you may get only 5. The boats around you sail away while you sit in it.`,
+      steps: [tr`A boat ahead and to windward covers you. The red patch is her wind shadow. On real water you cannot see it.`, tr`Notice the signs: less speed, less heel, a softer sail.`, tr`Tack at once. Every second in dirty wind costs distance.`, tr`Sail on in clear wind until your speed is back. In a strong wind dirty air hurts less, so there it can pay to stay.`],
+      goals: [{ t: tr`Feel it: sail on in her shadow`, hold: 6, ok: r => r.dirty > .1, tip: r => tr`Watch your speed drop` }, { t: tr`Tack out into clear wind`, ok: r => r.count('tack') > 0 && r.dirty < .05, tip: r => r.turning ? tr`Keep turning until the sail fills, then let go` : r.s < 0 ? tr`Sail on until you are out of it` : tr`Tack now` }, { t: tr`Get your speed back in clear wind`, hold: 2, ok: r => upwind(r) && r.kn > .9 * r.target && r.dirty < .05, tip: r => r.A >= 57 ? tr`Turn toward the wind` : tr`Build speed` }],
+      *demo(d) { d.step(0); yield* d.sail(-46, r => r.held > 2 || r.done > 0, 1, 12); d.step(1); yield* d.sail(-46, r => r.done > 0, 1, 14); yield* d.sail(-46, 1); d.step(2); yield* d.turn(1, r => r.s < 0 && r.A > 20); yield* d.settle(); d.step(3); yield* d.sail(46, r => r.done > 2, 1, 20); yield* d.sail(46, 1.5); }, score: r => [by(r.t, 32, 55), tr`In her shadow you made ${num(r.slow, 1)} knots, in clear wind ${num(r.kn, 1)}.`] },
+
+    { group: tr`Race situations`, id: 'lee-bow', name: tr`Lee bow`, line: tr`Somebody tacks right under your bow`, kn: 10, a: -46, at: [0, 0], shade: 'them',
+      fleet: [{ at: [-62, -4], a: 46, u: 2, tag: tr`Must keep clear`, act: leebows }],
+      why: tr`A boat close ahead and just to leeward also spoils your wind. Her sail bends the air toward its own stern, so it reaches you from further ahead: you point lower and go slower, and slide back into her wake. Waiting only makes it worse.`,
+      steps: [tr`A port boat comes and tacks close to leeward, just ahead of you. If she finishes the tack in time, that is allowed.`, tr`The wind now comes from further ahead. You have to turn away, and you lose speed.`, tr`Tack away at once, before you fall behind her.`, tr`Build speed, then tack back when you are clear. Next time, wave her across or go behind her before it comes to this.`],
+      goals: [{ t: tr`Hold your course until she has tacked`, ok: r => r.o.done && r.dirty > .05, tip: r => r.A > 57 ? tr`Turn toward the wind` : tr`Watch what she does` }, { t: tr`Tack away from her`, ok: r => r.count('tack') > 0, tip: r => r.turning ? tr`Keep turning until the sail fills, then let go` : tr`Tack now` }, { t: tr`Build speed and get clear`, hold: 3, ok: r => upwind(r) && r.s < 0 && r.dirty < .04, tip: r => tr`Build speed` }, { t: tr`Tack back into clear wind`, ok: r => r.count('tack') > 1 && r.dirty < .04, tip: r => r.turning ? tr`Keep turning until the sail fills, then let go` : tr`Now tack back` }],
+      *demo(d) { d.step(0); yield* d.sail(-46, r => r.o.done, 1, 40); d.step(1); yield* d.sail(r => -46, r => r.done > 0, 1, 14); yield* d.sail(-46, .6); d.step(2); yield* d.turn(1, r => r.s < 0 && r.A > 20); yield* d.settle(); d.step(3); yield* d.sail(46, r => r.done > 2, 1, 20); yield* d.turn(-1, r => r.s > 0 && r.A > 20); yield* d.settle(); yield* d.sail(-46, r => r.done > 3, 1, 8); yield* d.sail(-46, 1); }, score: turned('tack', .6, .48) },
+
+    { group: tr`Race situations`, id: 'take-their-wind', name: tr`Take their wind`, line: tr`Attack from behind on a run`, kn: 9, a: -165, at: [0, 0], shade: 'me',
+      fleet: [{ at: [-7, 18], a: -165, u: 2, tag: tr`Has right of way`, act: runs }], foul: tr`Too close. A boat that catches up from behind keeps clear. Press Restart and leave more room`, give: true, lost: r => r.away() > 60 ? tr`Too far away now. Press Restart` : '',
+      why: tr`Downwind the boats behind are the dangerous ones, because their shadow falls forward. Put yours on the boat ahead and she slows down, while you keep coming. Line it up with the wind she feels, which her flag shows, not with the true wind.`,
+      steps: [tr`Your own shadow is the red patch in front of you.`, tr`Steer so that it covers her sail. She slows down.`, tr`Stay on her wind and close in.`, tr`About two boat lengths away, turn out to the windward side and pass with room to spare. You are the one who keeps clear.`],
+      goals: [{ t: tr`Put your wind shadow on her`, hold: 3, ok: r => r.o.b.dirty > .08, tip: r => r.shadeSide() > 0 ? tr`Your shadow is to the left of her. Steer right` : tr`Your shadow is to the right of her. Steer left` }, { t: tr`Keep it on her and close in`, ok: r => r.away() < 10.5, tip: r => r.o.b.dirty > .08 ? tr`She is slowing down. Keep it there` : r.shadeSide() > 0 ? tr`Your shadow is to the left of her. Steer right` : tr`Your shadow is to the right of her. Steer left` }, { t: tr`Turn out to one side and pass her`, ok: r => r.rel()[0] > 4.5, tip: r => r.gap() < 1.8 ? tr`Too close. Give her more room` : r.away() > 26 ? tr`Come back closer to her` : tr`Go past beside her, not over her` }],
+      *demo(d) { const on = r => clamp(wrap((r.toward(r.cover())) * D) / D, -179, -140); d.step(0); yield* d.sail(-165, 2.5); d.step(1); yield* d.sail(on, r => r.done > 0, .7, 40); d.step(2); yield* d.sail(on, r => r.done > 1, .7, 60); d.step(3); yield* d.sail(-138, r => r.rel()[1] > 5.5, .8, 14); yield* d.sail(r => clamp(-163 + (6 - r.rel()[1]) * 4, -172, -140), r => r.done > 2, .8, 60); yield* d.sail(-163, 2); }, score: inTime(100, 135) },
+
+    { group: tr`Race situations`, id: 'keep-your-wind-clear', name: tr`Keep your wind clear`, line: tr`Somebody sits on your wind downwind`, kn: 9, a: -160, at: [0, 0], shade: 'them', view: { zoom: 2.3, el: .3 },
+      fleet: [{ at: [4, -13], a: -160, u: 2, tag: tr`Takes your wind`, act: covers }],
+      why: tr`On a run the boat behind can park her shadow on you, and you feel it before you see it: the sail goes light and the boat slows. Do not wait for her to roll over you. Change your angle, so her shadow falls beside you.`,
+      steps: [tr`Look behind you often. She is behind you, on your wind.`, tr`The pull in the sheet fades and you slow down.`, tr`Turn up toward the wind a little, or gybe and go the other way.`, tr`Hold the new course until the wind is clear, then turn back down.`],
+      goals: [{ t: tr`Feel it: sail on in her shadow`, hold: 4, ok: r => r.dirty > .08, tip: r => tr`Watch your speed drop` }, { t: tr`Turn up or gybe, until your wind is clear`, ok: r => r.dirty < .04 && (r.A < 148 || r.count('gybe') > 0), tip: r => r.turning ? tr`Boom across. Let go and straighten up` : r.A > 140 ? tr`Turn up toward the wind, or gybe` : tr`Good. Hold this until you are out of it` }, { t: tr`Get your speed back in clear wind`, hold: 4, ok: r => r.dirty < .05 && r.A > 100 && r.kn > .75 * r.target, tip: r => r.A <= 100 ? tr`Turn away from the wind` : tr`Build speed` }],
+      *demo(d) { d.step(0); yield* d.sail(-160, r => r.held > 1.5, 1, 12); d.step(1); yield* d.sail(-160, r => r.done > 0, 1, 14); yield* d.sail(-160, 1); d.step(2); yield* d.sail(-122, r => r.done > 1, .8, 25); d.step(3); yield* d.sail(-125, r => r.done > 2, .8, 20); yield* d.sail(-145, 2); }, score: r => [by(r.t, 36, 60), tr`In her shadow you made ${num(r.slow, 1)} knots, in clear wind ${num(r.kn, 1)}.`] },
+
     { group: tr`Advanced`, id: 'handle-a-gust', name: tr`Handle a gust`, line: tr`Ease, hike, trim`, kn: 12, a: -46, manual: ['sheet', 'hike'], ctl: { hike: .55 }, gusts: true,
       why: tr`A gust shows as a dark patch on the water before it arrives. Heel is slow, so the aim is to turn the extra wind into speed instead. The order is always the same: ease, hike, trim. Ease as it hits, lean out hard, and pull back in as the boat takes off.`,
       steps: [tr`Watch the water. Dark ripples mean more wind is coming.`, tr`Ease the sheet the moment it hits.`, tr`Hike out hard to keep the boat flat.`, tr`As the boat speeds up, trim back in. When the gust goes, lean in again.`],
@@ -131,6 +261,7 @@
       for (const [id, f] of Object.entries(window.AUTO_LINES)) c[f] = !man.includes(id); Object.assign(c, L.ctl); if (L.stuck) b.stuck = 1;
       if (L.over) { b.u = 0; b.capsized = 5; b.heel = -94 * D * sign(b.twa || wrap(w.from - b.heading)); }
       Object.assign(this, { t: 0, i: 0, held: 0, mans: [], man: null, s: sign(wrap(w.from - b.heading)) || 1, sgn: 0, spin: 0, lastH: b.heading, buf: [], near: (L.marks || []).map(() => 99), touched: false, dunked: 0, finished: false, clock: L.count ? -L.count : 0, crossed: undefined, early: false, gustT: -6, gustN: 0, gustP: 0, gustOn: false, gustHeel: 0, worst: 0, gustSay: tr`Hold close-hauled. A gust is on its way`, stepN: 0, wants: {}, face: b.face, flipT: 9, trail: [], px: b.x, pz: b.z });
+      this.boats = (L.fleet || []).map((q, i) => new Traffic(this, q, i, b.rig.id, w.from)); g.traffic(this.boats, L); this.o = this.boats[0]; this.closest = this.boats.map(() => 99); this.foul = ''; this.wander = 0; this.slow = 0; this.tackGap = undefined; this.exit = undefined; this.close1 = false; this.idle = true;
       this.sense(0); if (this.show) this.script = L.demo(this.hands());
     }
     get goal() { return this.i; } get done() { return this.i; }
@@ -147,6 +278,27 @@
     /** Course to a point as an angle off the wind; positive is wind from port. */
     to(m) { const p = this.pt(m); return wrap(Math.atan2(p[0] - this.b.x, -(p[1] - this.b.z)) - this.b.windFrom) / D; }
     passed(m) { const p = this.pt(m); return this.px > p[0] && this.b.x <= p[0] && this.b.z < p[1] && this.b.z > p[1] - 20; }
+
+    /* The other boats. rel: how far the player is ahead of boat i, and how far to her windward side, in metres */
+    see(b, o) { const x = b.x - o.x, z = b.z - o.z, sh = Math.sin(o.heading), ch = Math.cos(o.heading); return [x * sh - z * ch, (x * ch + z * sh) * (o.twa >= 0 ? 1 : -1)]; }
+    rel(i = 0) { return this.see(this.b, this.boats[i].b); }
+    gap(i = 0) { return P.hulls(this.b, this.boats[i].b)[0]; }
+    away(i = 0) { return near(this.boats[i], this); }
+    get dirty() { return this.b.dirty; }
+    /** The spot to steer for to pass close behind her. */
+    behind(m, i = 0) { const o = this.boats[i].b, t = clamp(this.away(i) / 3.4, 0, 6), k = 3.6 + m; return [o.x + Math.sin(o.cog) * o.sog * t - Math.sin(o.heading) * k, o.z - Math.cos(o.cog) * o.sog * t + Math.cos(o.heading) * k]; }
+    /** Where the player has to be for the shadow to fall on her, and which side of her it falls now (1 left as the player looks). */
+    cover() { const S = P.shadow(this.b), d = Math.max(6, this.away() - 6); return [this.o.b.x - S.dx * d, this.o.b.z - S.dz * d]; }
+    toward([x, z]) { const S = P.shadow(this.b), o = this.o.b, d = (o.x - this.b.x) * S.dz - (o.z - this.b.z) * S.dx; return -165 - clamp(d * 5, -25, 14) * (this.o.b.z > this.b.z ? 1 : -1); }
+    shadeSide() { const S = P.shadow(this.b), o = this.o.b; return (o.x - this.b.x) * S.dz - (o.z - this.b.z) * S.dx < 0 ? 1 : -1; }
+    /** Who had to keep clear and did not: contact, or a boat with right of way that would hit the player within a second. */
+    referee(dt) {
+      const L = this.L, b = this.b; this.boats.forEach((o, i) => {
+        const g = this.gap(i), q = o.b, at = (s, t) => ({ x: s.x + Math.sin(s.cog ?? s.heading) * s.sog * t, z: s.z - Math.cos(s.cog ?? s.heading) * s.sog * t, heading: s.heading }); this.closest[i] = Math.min(this.closest[i], Math.max(0, g));
+        if (!L.foul || this.foul) return; if (g < .1 || L.give && this.away(i) < 14 && [.35, .7, 1].some(t => P.hulls(at(b, t), at(q, t))[0] < 0)) this.foul = L.foul;
+      });
+      if (this.boats.length && this.i === 0 && this.away(0) < 26 && this.away(0) > 5 && (this.A > 62 || this.A < 30)) this.wander += dt; if (this.boats[1] && this.away(1) < 26) this.close1 = true; if (this.i === 0 && this.dirty > .05) this.slow = this.kn;
+    }
 
     /** What the level's goals and tips look at. */
     sense(dt) {
@@ -166,14 +318,14 @@
       if (m) {
         m.age += dt; if (m.age < 5) { m.sum += b.sog * dt; m.n += dt; } m.heel = Math.max(m.heel, abs(b.heel) / D); if (b.body === 1) m.used = true; if (m.used && b.squeeze > .35) m.rolled = true;
         const set = b.capsized ? false : abs(b.r) < .16 && abs(b.heel) < 12 * D && !b.body && (m.kind === 'tack' ? this.A > 35 : this.A < 174); m.ok = set ? m.ok + dt : 0;
-        if (m.ok > .5 && m.age > 2.5) { m.kept = m.sum / Math.max(.1, m.n) / m.inn; if (this.kn > .4) this.mans.push(m); this.man = null; } else if (b.capsized) this.man = null;
+        if (m.ok > .5 && m.age > 2.5) { m.kept = m.sum / Math.max(.1, m.n) / m.inn; if (this.kn > .4) this.mans.push(m); this.man = null; if (this.boats.length) this.tackGap = Math.max(0, this.gap()); } else if (b.capsized) this.man = null;
       }
       (L.marks || []).forEach((p, i) => { this.near[i] = Math.min(this.near[i], this.dist(i)); });
       if (b.capsized && !L.over && !this.wet) this.dunked++; this.wet = !!b.capsized;
     }
     /** Advance the level. Returns true when it is complete. */
     step(dt) {
-      if (this.finished) return true; const { b, L, g } = this; this.t += dt; if (L.count) this.clock += dt; this.sense(dt);
+      if (this.finished) return true; const { b, L, g } = this; this.t += dt; this.idle = false; if (L.count) this.clock += dt; this.sense(dt); if (this.boats.length) this.referee(dt);
       if (g.touched) { this.touched = true; g.touched = false; }
       if (L.gusts) this.gust(dt);
       if (L.count) {                                                                                // the start line runs along z = 0
@@ -181,15 +333,15 @@
         if (this.clock < 0 ? false : b.z < 0 && this.clock - dt < 0) this.early = true;
         if (cross && this.clock >= 0 && this.crossed === undefined) { this.crossed = this.clock; this.speed = this.kn / this.target; }
       }
-      if (L.id === 'round-the-leeward-buoy' && this.i > 1 && this.exit === undefined && this.pz > -99 && b.x > 0 && b.z > -30 && this.A < 70) this.exit = this.dist(0);
-      const G = L.goals[this.i], ok = !!G.ok(this); this.px = b.x; this.pz = b.z;
+      if ((L.id === 'round-the-leeward-buoy' || L.id === 'room-at-the-buoy') && this.i > 1 && this.exit === undefined && this.pz > -99 && b.x > 0 && b.z > -30 && this.A < 70) this.exit = this.dist(0);
+      const G = L.goals[this.i], ok = !this.foul && !!G.ok(this); this.px = b.x; this.pz = b.z;
       this.held = ok ? this.held + dt : Math.max(0, this.held - dt * 2);
       if (ok && this.held >= (G.hold || 0)) { this.i++; this.held = 0; if (this.i >= L.goals.length) { this.finished = true; return true; } }
       if ((this.trailT = (this.trailT || 0) + dt) > .25) { this.trailT = 0; this.trail.push([b.x, b.z]); if (this.trail.length > 700) this.trail.shift(); }
       return false;
     }
     get progress() { const G = this.L.goals[Math.min(this.i, this.L.goals.length - 1)]; return clamp(G.bar ? G.bar(this) : G.hold ? this.held / G.hold : 0, 0, 1); }
-    get tip() { const no = this.L.lost && this.L.lost(this); if (no) return no; const G = this.L.goals[this.i]; return G && G.tip ? G.tip(this) : ''; }
+    get tip() { if (this.foul) return this.foul; const no = this.L.lost && this.L.lost(this); if (no) return no; const G = this.L.goals[this.i]; return G && G.tip ? G.tip(this) : ''; }
     /** Gusts by appointment: a warning, seven seconds of wind, then a rest. */
     gust(dt) {
       const w = this.g.wind; if (this.b.capsized) { this.gustT = -7; w.hit = 1; this.gustOn = false; return; }
@@ -222,5 +374,5 @@
       return false;
     }
   }
-  window.LEVELS = LEVELS; window.LevelRun = Run;
+  window.LEVELS = LEVELS; window.LevelRun = Run; window.SchoolWater = Water;
 })();

@@ -40,7 +40,11 @@ The browsers connect to each other with [PeerJS](https://peerjs.com). Its free p
 
 ## Training
 
-Eighteen levels, from finding the wind to roll tacks. Each one explains a skill, shows it being sailed, then hands you the boat and scores your attempt. The demonstrations are not recordings: a virtual player sails them through the same controls and physics as you.
+Twenty-nine levels, from finding the wind to roll tacks. Each one explains a skill, shows it being sailed, then hands you the boat and scores your attempt. The demonstrations are not recordings: a virtual player sails them through the same controls and physics as you.
+
+Two groups are sailed among other boats. Right of way covers the Racing Rules of Sailing 2025-2028: port and starboard (10), windward and leeward (11), clear astern (12), tacking (13), avoiding contact and changing course (14, 16), room at a mark (18) and no room at the start. Race situations covers dirty wind, the lee bow, and attack and defence downwind. A boat that should have kept clear, but made the other one avoid her, has to start again.
+
+Boats take each other's wind everywhere, in races too. The shadow lies opposite the *apparent* wind of the boat that makes it, ten boat lengths long in light air and five in a strong wind, and a boat close ahead to leeward heads you. In training the shadow is drawn on the water in red. See `shadow` and `spoil` in `js/physics.js`.
 
 ## Code
 
@@ -51,7 +55,7 @@ Eighteen levels, from finding the wind to roll tacks. Each one explains a skill,
 - `js/i18n.js`: the two languages. Any text shown to the player is written as ``tr`Gust in ${n}` `` and looked up in `js/sk.js`; a word that needs two translations carries a note, as in ``tr`Tack#corner` ``. EN / SK on the main menu switches, and the choice is remembered in the browser.
 - `js/sk.js`: all of it in Slovak, with the sailing glossary it follows at the top. Correct a translation here.
 - `js/races.js`: the regattas, their courses, mark rounding, the route shown to the player, and the course map.
-- `js/school.js`: the training levels, their demonstrations and scoring.
+- `js/school.js`: the training levels, the boats sailing in them, demonstrations and scoring.
 - `js/parts.js`: Boat parts, at the top of Training. The boat on its own, every part tappable, with its name, purpose and use. A part is a set of triangles of the model, picked by material and position in the `PARTS` list, so changing `blender/models.glb` can move a part out of its rule; the console then warns.
 - `js/club.js`: the profile pages.
 - `js/rooms.js`: online races: the room, the messages between browsers, the shared clock and the other players' boats.

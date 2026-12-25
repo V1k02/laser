@@ -24,10 +24,12 @@
   }
   /** The best place at each regatta counts. The club race does not: everyone picks their own wind there. */
   function points(log) { const best = {}; for (const L of log) if (L.r !== 'club' && window.RACES.some(R => R.id === L.r)) best[L.r] = Math.max(best[L.r] || 0, POINTS[place(L)] || 0); return Object.values(best).reduce((s, n) => s + n, 0); }
-  function card(g) {
+  /* 3 stars for each of 29 levels. Rules published before there were 29 refuse more than 54, see write() */
+  const STARS = 87, OLD = 54;
+  function card(g, most = STARS) {
     const s = pack(g), p = s.profile, G = s.log, n = k => G.filter(L => place(L) === k).length, club = clubId(p.club) ? tidy(p.club, 40) : '';
     return { name: tidy(p.name, 40) || 'Unnamed sailor', nat: String(p.nat || '').replace(/[^A-Z]/g, '').slice(0, 3), num: String(p.num || '').replace(/\D/g, '').slice(0, 6), club, clubId: clubId(club), motto: tidy(p.motto, 120), rig: ['4', '6', '7'].includes(p.rig) ? p.rig : '6',
-      races: G.length, wins: n(1), seconds: n(2), thirds: n(3), points: points(G), stars: Math.min(54, window.LEVELS.reduce((t, L) => t + (s.stars[L.id] || 0), 0)), bests: s.bests, last: G.slice(-5).reverse().map(L => ({ r: L.r, c: L.c || '7', d: L.d, t: L.t, k: L.k, p: place(L) })) };
+      races: G.length, wins: n(1), seconds: n(2), thirds: n(3), points: points(G), stars: Math.min(most, window.LEVELS.reduce((t, L) => t + (s.stars[L.id] || 0), 0)), bests: s.bests, last: G.slice(-5).reverse().map(L => ({ r: L.r, c: L.c || '7', d: L.d, t: L.t, k: L.k, p: place(L) })) };
   }
   /** Other people's data: only the types expected here come through. */
   function read(uid, d) {
@@ -83,10 +85,11 @@
         const all = await F.runTransaction(db, async t => {
           const ref = F.doc(db, 'saves', user.uid), was = await t.get(ref); let cloud = {}; if (was.exists()) try { cloud = JSON.parse(was.data().data); } catch (e) { /* unreadable: this copy replaces it */ }
           if (!was.exists() && store.get() === user.uid) throw { code: 'gone' };   // deleted from another device: do not bring it back
-          const m = fresh ? pack(cloud) : merge(game, cloud); t.set(ref, { data: JSON.stringify(m), updated: F.serverTimestamp() }); t.set(F.doc(db, 'players', user.uid), { ...card(m), updated: F.serverTimestamp() }); return m;
+          const m = fresh ? pack(cloud) : merge(game, cloud); t.set(ref, { data: JSON.stringify(m), updated: F.serverTimestamp() }); t.set(F.doc(db, 'players', user.uid), { ...card(m, this.most), updated: F.serverTimestamp() }); return m;
         });
         if (this.user !== user) return; const now = fresh ? all : merge(game, all); this.fresh = false; this.last = JSON.stringify(all); if (fresh || JSON.stringify(now) !== JSON.stringify(pack(game))) game.adopt(now); this.state = 'saved'; this.at = Date.now(); this.trouble = '';
       } catch (e) {
+        if (e && e.code === 'permission-denied' && !this.most && this.user === user && card(game).stars > OLD) { this.most = OLD; return this.write(); }
         if (e && e.code === 'gone' && this.user === user) { this.user = null; this.state = ''; this.rows = null; store.set(null); this.U.signOut(this.auth).catch(() => {}); this.changed(); }
         this.state = 'error'; this.trouble = this.say(e); throw e; }
     },

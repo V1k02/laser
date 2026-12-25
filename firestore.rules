@@ -13,7 +13,7 @@ service cloud.firestore {
           && text(d.name, 1, 40) && text(d.club, 0, 40) && text(d.clubId, 0, 40) && (d.club == '') == (d.clubId == '')
           && text(d.get('motto', ''), 0, 120) && d.get('nat', '').matches('[A-Z]{0,3}') && d.get('num', '').matches('[0-9]{0,6}')
           && d.rig in ['4', '6', '7'] && count(d.races, 1000) && count(d.wins, d.races) && count(d.get('seconds', 0), d.races) && count(d.get('thirds', 0), d.races)
-          && count(d.points, 10 * d.races) && d.points <= 120 && count(d.get('stars', 0), 54)
+          && count(d.points, 10 * d.races) && d.points <= 120 && count(d.get('stars', 0), 87)
           && d.get('bests', {}) is map && d.get('bests', {}).size() <= 60 && d.get('last', []) is list && d.get('last', []).size() <= 5
           && d.updated == request.time;
       }
