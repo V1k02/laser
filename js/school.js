@@ -30,6 +30,19 @@
     const [f, u] = r.see(o.b, r.b); if (!o.tack) { if (r.b.x - o.b.x > 15) o.pace = clamp(r.b.sog + .22 * (o.b.z - r.b.z + 5.5), 1, 3); if (r.b.x - o.b.x < 13) { o.tack = true; o.want = -46; o.pace = undefined; } return; }
     if (!o.done && o.b.twa > 34 * D && Math.abs(o.b.r) < .3) o.done = true; if (o.done && r.i < 1) { o.pace = clamp(r.b.sog + .5 * (6.5 - f), .8, 3.3); o.want = -46 + clamp((u - 1.5) * -3, -7, 7); } else if (o.done) o.pace = undefined;
   }
+  /** Close-hauled away from the scene. */
+  function leaves(o) { o.want = o.q.a; }
+  /** Overtakes to windward, keeping her distance. */
+  function passes(o, r) { o.want = 46; o.pace = 2.9; }
+  /** Always on the tack the wind is against. */
+  function headed(o, r) { const L = wrap(o.b.windFrom - r.g.wind.from) / D; if (abs(L) > 1.5) o.want = L > 0 ? 46 : -46; }
+  /** One long board to the wrong side, then a tack for the buoy. */
+  function corner(o, r) { const p = r.L.marks[0], to = wrap(Math.atan2(p[0] - o.b.x, -(p[1] - o.b.z)) - o.b.windFrom) / D * r.k; if (to > 49) o.home = true; o.want = r.k * (o.home ? clamp(to, 45, 120) : -46); }
+  const lifted = r => r.A > 60 ? tr`Turn toward the wind` : r.lift > 1 ? tr`Lifted ${Math.round(r.lift)}°. Stay on this tack` : r.lift < -3 ? tr`Headed ${Math.round(-r.lift)}°. Tack now` : tr`Watch the wind. It is swinging back`;
+  /** How far the player is ahead of the other boat, straight into the wind. */
+  const ahead = (r, a, b, up) => { const m = r.lead(up); return [over(m, a, b), m >= 1 ? tr`You were ${num(m, 0)} m ahead of the other boat, measured straight into the wind.` : tr`The other boat was ahead this time. Choose your side sooner.`]; };
+  /** Out to one side, back at the right moment, to the buoy. */
+  const board = (t, tip, x) => [{ t, ok: r => r.k * r.b.x > x, tip: r => r.A > 60 ? tr`Turn toward the wind` : tip(r) }, { t: tr`Tack when you can point at the buoy`, mark: 0, fresh: true, ok: r => r.count('tack') > 0 && r.s === r.k, tip: r => r.turning ? tr`Keep turning until the sail fills, then let go` : r.fetch() > 46 ? tr`The buoy is square to your side. Tack now` : tr`Not yet. Hold on until the buoy is square to your side` }, { t: tr`Reach the buoy`, mark: 0, ok: r => r.dist(0) < 9, tip: r => abs(r.to(0)) < 43 ? tr`You can’t quite reach it. Two short tacks will do it` : abs(r.bearing(0)) > 25 ? tr`Point at the buoy` : tr`You are pointing at it. Hold this course` }];
   function runs(o, r) { const v = Math.min(2.6, .84 * r.target / KN); o.cap = v * (1 - 1.5 * o.b.dirty); o.pace = Math.min(o.cap, 3); }
 
   class Traffic {
@@ -50,10 +63,12 @@
       for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const u = (x / 63 - .5) * 3.4, d = y / 127, k = (y * 64 + x) * 4; I.data.set([214, 40, 24, 255 * .62 * Math.exp(-u * u) * smooth(0, .07, d) * Math.pow(1 - d, .6)], k); } q.putImageData(I, 0, 0);
       const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.flipY = false; tex.premultiplyAlpha = false;
       const grid = (n, m) => { const g = new T.BufferGeometry(), uv = [], ix = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { uv.push(j / m, i / n); if (i < n && j < m) { const a = i * (m + 1) + j; ix.push(a, a + 1, a + m + 1, a + 1, a + m + 2, a + m + 1); } } g.setAttribute('position', new T.BufferAttribute(new Float32Array((n + 1) * (m + 1) * 3), 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); return g; };
+      this.lines = [0x0b5f9e, 0xffffff].map(color => { const m = new T.Mesh(grid(40, 1), mat({ color, opacity: .85 })); m.frustumCulled = false; m.renderOrder = 3; this.g.add(m); return m; });
       this.shade = new T.Mesh(grid(N, M), mat({ map: tex })); this.ring = new T.Mesh(grid(72, 1), mat({ color: 0xffffff, opacity: .8 })); for (const m of [this.shade, this.ring]) { m.frustumCulled = false; m.renderOrder = 3; this.g.add(m); }
     }
-    /** from: the boat whose shadow to show. zone: [x, z, radius] */
-    update(from, zone, sea) {
+    /** from: the boat whose shadow to show. zone: [x, z, radius]. rungs: lines square to the wind, { up: where it comes from, at: two points } */
+    update(from, zone, sea, rungs) {
+      this.lines.forEach((m, n) => { m.visible = !!rungs; if (!rungs) return; const [px, pz] = rungs.at[n], sx = Math.cos(rungs.up), sz = Math.sin(rungs.up), p = m.geometry.attributes.position; let k = 0; for (let i = 0; i <= 40; i++) for (const w of [-.11, .11]) { const c = (i / 40 - .5) * 110, x = px + sx * c + sz * w, z = pz + sz * c - sx * w; p.setXYZ(k++, x, sea.height(x, z) + .1, z); } p.needsUpdate = true; });
       this.shade.visible = !!from && !from.capsized; this.ring.visible = !!zone;
       if (this.shade.visible) { const S = P.shadow(from), p = this.shade.geometry.attributes.position; let k = 0; for (let i = 0; i <= this.N; i++) { const d = S.len * i / this.N, w = S.half(d) * 1.7; for (let j = 0; j <= this.M; j++) { const c = (j / this.M * 2 - 1) * w, x = from.x + S.dx * d + S.dz * c, z = from.z + S.dz * d - S.dx * c; p.setXYZ(k++, x, sea.height(x, z) + .1, z); } } p.needsUpdate = true; }
       if (zone) { const p = this.ring.geometry.attributes.position; let k = 0; for (let i = 0; i <= 72; i++) for (const r of [zone[2] - .16, zone[2] + .16]) { const a = i / 72 * Math.PI * 2, x = zone[0] + Math.sin(a) * r, z = zone[1] + Math.cos(a) * r; p.setXYZ(k++, x, sea.height(x, z) + .1, z); } p.needsUpdate = true; }
@@ -133,12 +148,6 @@
       goals: [{ t: tr`Cross the line just after the gun`, ok: r => r.crossed !== undefined, tip: r => r.clock < -11 ? (r.b.z < 9 ? tr`Very close to the line. Sheet right out` : r.b.z > 30 ? tr`Drifting back. A little sheet to creep forward` : tr`Hold here with the sail flapping`) : r.clock < 0 ? (r.b.z < 4 ? tr`Careful. Not over yet` : tr`Sheet in and go`) : r.b.z < 0 ? tr`Over early. Go back below the line and start again` : tr`Go, go` }],
       *demo(d) { d.step(0); const pace = r => window.targetSpeed(10, 47 * D, r.b.rig) / window.targetSpeed(10, 47 * D); yield* d.sail(-58, r => r.clock > -22 / pace(r)); d.step(1); yield* d.sail(-58, r => { d.set('sheet', r.b.z > 24 ? .4 : 0); const v = pace(r); return r.clock > -r.b.z / 1.55 / v - 5.4 / v - .5; }   /* a smaller sail needs a longer run */); d.step(2); d.trim(.5); yield* d.sail(-56, 3); d.step(3); yield* d.sail(-47, r => r.done > 0, 1, 20); yield* d.sail(-47, 2.5); }, score: r => { if (r.early) return [1, tr`You were over early and had to restart. Crossed ${num(r.crossed, 1)} seconds after the gun.`]; const s = Math.min(by(r.crossed, 2, 5), over(r.speed, .75, .55)); return [s, tr`Crossed ${num(r.crossed, 1)} seconds after the gun at ${pct(Math.min(1, r.speed))} of full speed.`]; } },
 
-    { group: tr`Around the buoys`, id: 'penalty-turn', name: tr`Penalty turn`, line: tr`One tack and one gybe, same direction`, kn: 10, a: -46,
-      why: tr`Touch a buoy and you owe a One-Turn Penalty: one tack and one gybe, turning the same way all through. Break a right-of-way rule and you owe two turns. Get clear of other boats first, then spin promptly.`,
-      steps: [tr`Sail clear, with speed on.`, tr`Tack, and keep the helm over.`, tr`Turn on down away from the wind, straight into the gybe.`, tr`Keep turning until you are close-hauled again.`],
-      goals: [{ t: tr`Turn a full circle without changing direction`, bar: r => abs(r.spin) / 325, ok: r => abs(r.spin) > 325 && r.count('any') > 1, tip: r => abs(r.spin) < 30 ? tr`Pick a side and hold the turn` : tr`Keep turning the same way` }, { t: tr`Back to close-hauled`, hold: 1.5, ok: r => r.A > 36 && r.A < 62, tip: r => r.A >= 62 ? tr`Turn toward the wind` : tr`Bear away a little` }],
-      *demo(d) { d.step(0); yield* d.sail(-46, 3); d.step(1); yield* d.turn(1, r => r.s < 0 && r.A > 40); d.step(2); yield* d.turn(1, r => r.s > 0, .85); yield* d.turn(1, r => r.A < 100, .85, 9); d.step(3); yield* d.sail(-48, r => r.done > 1, .9, 14); yield* d.sail(-46, 1.5); }, score: inTime(32, 50) },
-
     { group: tr`Right of way`, id: 'port-gives-way', name: tr`Port gives way`, line: tr`Rule 10: pass behind a starboard boat`, kn: 10, a: 46, at: [0, 0], give: true,
       fleet: [{ at: [60, 0], a: -46, u: 2, tag: tr`Has right of way`, act: rung }],
       foul: tr`She had to avoid you. On port tack you keep clear of starboard. Press Restart and turn away sooner`, lost: r => r.i < 2 && r.s > 0 ? tr`Tacking away keeps clear too. But here, pass behind her. Press Restart` : r.i < 2 && r.rel()[0] > 5 && r.gap() > 6 && r.b.x > r.o.b.x ? tr`You went too far ahead to practise this. Press Restart` : '',
@@ -190,6 +199,25 @@
       goals: [{ t: tr`Hold back until she has gone past`, ok: r => r.o.b.x < r.b.x - 2 && r.o.b.z < r.b.z, tip: r => r.b.x < 58 ? tr`Too near. Sheet right out and wait` : tr`Wait here with the sail flapping` }, { t: tr`Go behind her and cross the line`, ok: r => r.crossed !== undefined, tip: r => r.b.z < 0 ? tr`You are over the line outside the end. Go back below it` : r.off < -.2 ? tr`Sheet in and follow her` : tr`Follow her, and stay clear of the launch` }],
       *demo(d) { d.step(0); yield* d.sail(-72, r => r.clock > -14.5); d.step(1); yield* d.sail(-72, r => r.done > 0 && r.o.b.x < r.b.x - 5, 1, 30); d.step(2); d.trim(.6); yield* d.sail(r => clamp(r.to([36, 5]), -120, -46), r => r.b.x < 40, 1, 40); d.step(3); yield* d.sail(-47, r => r.done > 1, 1, 20); yield* d.sail(-47, 2); }, score: r => [by(r.crossed, 17, 26), tr`Crossed ${num(r.crossed, 1)} seconds after the gun, with clear water around you.`] },
 
+    { group: tr`Penalties`, id: 'penalty-turn', name: tr`Penalty turn`, line: tr`One tack and one gybe, same direction`, kn: 10, a: -46,
+      why: tr`Touch a buoy and you owe a One-Turn Penalty: one tack and one gybe, turning the same way all through. Break a right-of-way rule and you owe two turns. Get clear of other boats first, then spin promptly.`,
+      steps: [tr`Sail clear, with speed on.`, tr`Tack, and keep the helm over.`, tr`Turn on down away from the wind, straight into the gybe.`, tr`Keep turning until you are close-hauled again.`],
+      goals: [{ t: tr`Turn a full circle without changing direction`, bar: r => abs(r.spin) / 325, ok: r => abs(r.spin) > 325 && r.count('any') > 1, tip: r => abs(r.spin) < 30 ? tr`Pick a side and hold the turn` : tr`Keep turning the same way` }, { t: tr`Back to close-hauled`, hold: 1.5, ok: r => r.A > 36 && r.A < 62, tip: r => r.A >= 62 ? tr`Turn toward the wind` : tr`Bear away a little` }],
+      *demo(d) { d.step(0); yield* d.sail(-46, 3); d.step(1); yield* d.turn(1, r => r.s < 0 && r.A > 40); d.step(2); yield* d.turn(1, r => r.s > 0, .85); yield* d.turn(1, r => r.A < 100, .85, 9); d.step(3); yield* d.sail(-48, r => r.done > 1, .9, 14); yield* d.sail(-46, 1.5); }, score: inTime(32, 50) },
+
+    { group: tr`Penalties`, id: 'two-turns', name: tr`Two turns after a foul`, line: tr`Get clear, then two tacks and two gybes`, kn: 10, a: 46, at: [0, 0], give: true, turns: true, view: { zoom: 1.9, el: .3 },
+      fleet: [{ at: [-9, -8], a: -46, u: 2.1, tag: tr`You fouled her`, act: leaves }, { at: [-8.5, .5], a: 46, u: 2.6, tag: tr`Coming past`, act: passes }], foul: tr`Too close. While you do your turns you keep clear of everybody. Press Restart and get further away first`,
+      why: tr`Break a rule against another boat and you owe a Two-Turns Penalty: two tacks and two gybes, all turning the same way. First you must get well clear, then turn at once. While you turn you have no rights, so you keep clear of everybody. Wait too long and the penalty no longer counts.`,
+      steps: [tr`You were on port tack and a starboard boat had to dodge you. Now you owe two turns.`, tr`Another boat is coming past, so do not turn here. Bear away from her into open water.`, tr`Clear by three boat lengths? Turn at once. Sailing across the wind, the gybe comes first, then the tack.`, tr`Keep the tiller over for the second gybe and the second tack. Do not stop or turn back.`, tr`After the last tack the penalty is done. Close-hauled and race on.`],
+      goals: [{ t: tr`Get well clear of the others`, hold: .4, ok: r => r.clear() > 12.6, tip: r => r.A < 65 ? tr`Turn away from the wind, away from her` : tr`Good. Hold this until there is room` }, { t: tr`Two full turns, all one way`, fresh: true, bar: r => abs(r.spin) / 640, ok: r => abs(r.spin) > 585 && r.count('any') > 3, tip: r => abs(r.spin) < 30 ? tr`Clear. Pick a side and hold the turn` : abs(r.spin) > 340 ? tr`One turn done. Keep turning the same way` : tr`Keep turning the same way` }, { t: tr`Back to close-hauled`, hold: 1.5, ok: r => r.A > 36 && r.A < 62, tip: r => r.A >= 62 ? tr`Turn toward the wind` : tr`Bear away a little` }],
+      *demo(d) { d.step(0); yield* d.sail(46, 1.2); d.step(1); yield* d.sail(92, r => r.done > 0, 1, 25); d.step(2); yield* d.turn(1, r => abs(r.spin) > 330, .85, 30); d.step(3); yield* d.turn(1, r => abs(r.spin) > 655, .85, 30); d.step(4); yield* d.sail(48, r => r.done > 2, .9, 16); yield* d.sail(46, 1.5); }, score: inTime(48, 75) },
+
+    { group: tr`Penalties`, id: 'penalty-at-the-finish', name: tr`Penalty at the finish`, line: tr`Turn first, then finish from the course side`, kn: 10, a: 46, at: [-32.5, 5], line_: true, span: 80, mid: [-10, 3], turns: true,
+      why: tr`You can touch a mark at the finish too, and you owe the turn before you finish. Do it straight away. Then your whole boat must be back on the course side of the line before you cross it. In a race here you have 45 seconds to put it right after crossing with a penalty. After that you are disqualified.`,
+      steps: [tr`You have just touched the buoy at the end of the finishing line. You owe one turn.`, tr`Do not cross the line yet. It would not count.`, tr`One tack and one gybe, turning the same way.`, tr`Check that the whole boat is below the line.`, tr`Now cross it, close-hauled and at speed.`],
+      goals: [{ t: tr`Do your turn before you finish`, bar: r => abs(r.spin) / 325, ok: r => abs(r.spin) > 325 && r.count('any') > 1, tip: r => abs(r.spin) < 30 ? r.b.z < 0 ? tr`Crossing now does not count. Do your turn` : tr`Pick a side and hold the turn` : tr`Keep turning the same way` }, { t: tr`Whole boat below the line`, ok: r => r.b.z > 2.3, tip: r => tr`Go back below the line` }, { t: tr`Cross the line and finish`, ok: r => r.pz > 0 && r.b.z <= 0 && r.b.x > -37.5 && r.b.x < 39.5, tip: r => r.b.z < 0 ? tr`Go back below the line and cross between the buoy and the launch` : r.A > 60 ? tr`Turn toward the wind` : tr`Go, go` }],
+      *demo(d) { d.step(0); yield* d.sail(60, 1); d.step(1); yield* d.sail(80, .6); d.step(2); yield* d.turn(1, r => abs(r.spin) > 300, .85, 25); d.step(3); yield* d.sail(r => r.b.z < 3 ? 100 : 50, r => r.done > 1, 1, 14); d.step(4); yield* d.sail(48, r => r.done > 2, 1, 25); yield* d.sail(47, 2); }, score: inTime(34, 52) },
+
     { group: tr`Race situations`, id: 'dirty-wind', name: tr`Dirty wind`, line: tr`Tack out of a wind shadow`, kn: 8, a: -46, at: [0, 0], shade: 'them',
       fleet: [{ at: [-4.3, -11.5], a: -46, u: 1.9, tag: tr`Takes your wind`, act: covers }],
       why: tr`Every sail leaves slower, disturbed wind behind it. It reaches five to ten boat lengths, furthest in light wind, and lies opposite the wind that boat feels: to leeward and a little behind her. In 7 knots you may get only 5. The boats around you sail away while you sit in it.`,
@@ -217,6 +245,34 @@
       steps: [tr`Look behind you often. She is behind you, on your wind.`, tr`The pull in the sheet fades and you slow down.`, tr`Turn up toward the wind a little, or gybe and go the other way.`, tr`Hold the new course until the wind is clear, then turn back down.`],
       goals: [{ t: tr`Feel it: sail on in her shadow`, hold: 4, ok: r => r.dirty > .08, tip: r => tr`Watch your speed drop` }, { t: tr`Turn up or gybe, until your wind is clear`, ok: r => r.dirty < .04 && (r.A < 148 || r.count('gybe') > 0), tip: r => r.turning ? tr`Boom across. Let go and straighten up` : r.A > 140 ? tr`Turn up toward the wind, or gybe` : tr`Good. Hold this until you are out of it` }, { t: tr`Get your speed back in clear wind`, hold: 4, ok: r => r.dirty < .05 && r.A > 100 && r.kn > .75 * r.target, tip: r => r.A <= 100 ? tr`Turn away from the wind` : tr`Build speed` }],
       *demo(d) { d.step(0); yield* d.sail(-160, r => r.held > 1.5, 1, 12); d.step(1); yield* d.sail(-160, r => r.done > 0, 1, 14); yield* d.sail(-160, 1); d.step(2); yield* d.sail(-122, r => r.done > 1, .8, 25); d.step(3); yield* d.sail(-125, r => r.done > 2, .8, 20); yield* d.sail(-145, 2); }, score: r => [by(r.t, 36, 60), tr`In her shadow you made ${num(r.slow, 1)} knots, in clear wind ${num(r.kn, 1)}.`] },
+
+    { group: tr`Wind and tactics`, id: 'tack-on-the-shifts', name: tr`Tack on the shifts`, line: tr`Lifted, stay. Headed, tack`, kn: 10, a: -46, at: [0, 0], rungs: 'boats', wind: { osc: 10, per: 46, ph: .05 },
+      fleet: [{ at: [9, 1], a: 46, u: 2, tag: tr`Ignores the wind`, act: headed }],
+      why: tr`The wind is never quite steady. It swings to one side and back again. When it lets you point higher, you are lifted. When it pushes your bow down, you are headed, and at that moment the other tack is lifted. Sail the lifted tack, and tack when the wind heads you.`,
+      steps: [tr`The lines on the water are square to the wind. The boat whose line is further up is ahead. Now you are level.`, tr`The wind has swung to the right and lifts you on starboard tack. Stay on it. The other boat sails the headed tack.`, tr`The wind swings back past the middle, and your bow is pushed down. That is a header.`, tr`Tack. The same wind now lifts you on the other tack.`, tr`Do it again on the next swing. Ignore small flickers: every tack costs a boat length or two.`],
+      goals: [{ t: tr`Sail the lifted tack until the wind heads you`, ok: r => r.t > 5 && r.s > 0 && r.lift < -2, tip: r => lifted(r) }, { t: tr`Tack onto the lifted side`, fresh: true, ok: r => r.count('tack') > 0 && r.lift > 0, tip: r => r.turning ? tr`Keep turning until the sail fills, then let go` : r.lift < 0 ? tr`Headed ${Math.round(-r.lift)}°. Tack now` : lifted(r) }, { t: tr`Stay on it until you are headed again`, ok: r => r.s < 0 && r.lift < -2, tip: r => lifted(r) }, { t: tr`Tack again`, fresh: true, ok: r => r.count('tack') > 0 && r.lift > 0, tip: r => r.turning ? tr`Keep turning until the sail fills, then let go` : r.lift < 0 ? tr`Headed ${Math.round(-r.lift)}°. Tack now` : lifted(r) }, { t: tr`Hold close-hauled`, hold: 4, ok: r => r.A > 36 && r.A < 60, tip: r => lifted(r) }],
+      *demo(d) { d.step(0); yield* d.sail(-46, 2.5); d.step(1); yield* d.sail(-45, r => r.done > 0, 1, 40); d.step(2); yield* d.sail(-46, .8); d.step(3); yield* d.turn(1, r => r.s < 0 && r.A > 20); yield* d.settle(); yield* d.sail(45, r => r.done > 2, 1, 40); d.step(4); yield* d.turn(-1, r => r.s > 0 && r.A > 20); yield* d.settle(); yield* d.sail(-45, r => r.done > 4, 1, 20); yield* d.sail(-45, 1.5); }, score: r => ahead(r, 18, 10, r.g.wind.from) },
+
+    { group: tr`Wind and tactics`, id: 'sail-to-the-new-wind', name: tr`Sail to the new wind`, line: tr`When the wind keeps turning one way`, kn: 10, a: -46, at: [0, 0], marks: [[0, -92]], span: 126, mid: [2, -42], rungs: 'boats', wind: { turn: 22, t0: 2, t1: 34 },
+      fleet: [{ at: [-9, 1], a: -46, u: 2, tag: tr`Goes left`, act: corner }], lost: r => r.i < 1 && r.b.x < -24 ? tr`You went left, away from the new wind. Press Restart and go right first` : '',
+      why: tr`Sometimes the wind does not swing back. A front or a sea breeze turns it steadily one way. Then waiting for the next swing does not work. Sail toward the side it is turning to first, even though the other tack looks better now. When it has turned, you tack and point almost straight at the buoy.`,
+      steps: [tr`The forecast says: the wind will keep turning right. The other boat stays left, where she is lifted at first.`, tr`Tack and go right, toward the new wind.`, tr`You are being headed. Hold on: this is the price, and you pay it early.`, tr`When the buoy is square to your side, tack. In the new wind you point straight at it.`, tr`The boat on the left is lifted too, but on the outside of the turn. She has much further to sail.`],
+      goals: board(tr`Go right first, toward the new wind`, r => r.s > 0 ? tr`The wind is turning right. Tack and go right` : tr`Good. Hold on, although it heads you`, 20),
+      *demo(d) { d.step(0); yield* d.sail(-46, 2.5); d.step(1); yield* d.turn(1, r => r.s < 0 && r.A > 20); yield* d.settle(); d.step(2); yield* d.sail(45, r => r.fetch() > 48, 1, 45); d.step(3); yield* d.turn(-1, r => r.s > 0 && r.A > 20); yield* d.settle(); yield* d.sail(r => Math.min(-44, r.to(0)), r => r.dist(0) < 45, 1, 40); d.step(4); yield* d.sail(r => Math.min(-44, r.to(0)), r => r.done > 2, 1, 40); }, score: r => ahead(r, 16, 7) },
+
+    { group: tr`Wind and tactics`, id: 'the-windy-side', name: tr`The windy side`, line: tr`Look for the darker water`, kn: 7, a: -46, at: [0, 0], marks: [[0, -74]], span: 108, mid: [0, -34], rungs: 'boats', view: { zoom: 2.1, el: .3, az: 32 }, flip: true, wind: { side: 1.15, edge: 9, force: .75, tell: 1 },
+      fleet: [{ at: [-9, 1], a: -46, u: 1.5, tag: tr`Goes to the calm side`, act: corner }], lost: r => r.i < 1 && r.k * r.b.x < -24 ? tr`This is the calm side: the water is smooth and light. Press Restart and look for the dark water` : '',
+      why: tr`One side of the course often has more wind, near a headland, under a cliff or away from tall trees. More wind makes small ripples, and rippled water looks darker. In light wind a few knots more are worth a lot. The favoured side is the one you should choose before the start. In this level it changes from one try to the next.`,
+      steps: [tr`Before you choose, look up the course. One side is darker: there is more wind there.`, tr`You are heading for the light, smooth side. Tack and go to the dark water.`, tr`Feel it: more pressure and more speed.`, tr`Do not go too far. When the buoy is square to your side, tack. Every metre beyond that is wasted.`, tr`Sail back to the buoy. The boat on the calm side is still on her way.`],
+      goals: board(tr`Sail to the side with more wind`, r => r.s === r.k ? tr`Look for the darker water, then tack toward it` : tr`Good. More wind here, more speed`, 15),
+      *demo(d) { d.step(0); yield* d.sail(-46, 2.5); d.step(1); yield* d.turn(1, r => r.s < 0 && r.A > 20); yield* d.settle(); d.step(2); yield* d.sail(45, r => r.fetch() > 50, 1, 60); d.step(3); yield* d.turn(-1, r => r.s > 0 && r.A > 20); yield* d.settle(); yield* d.sail(r => Math.min(-44, r.to(0)), r => r.dist(0) < 45, 1, 50); d.step(4); yield* d.sail(r => Math.min(-44, r.to(0)), r => r.done > 2, 1, 50); }, score: r => ahead(r, 11, 5) },
+
+    { group: tr`Wind and tactics`, id: 'better-end-of-the-line', name: tr`The better end of the line`, line: tr`Start where the wind comes from`, kn: 10, a: -75, at: [22, 14], line_: true, span: 104, mid: [6, 4], manual: ['sheet'], ctl: { sheet: 0 }, u: .3, count: 36, rungs: 'ends', wind: { turn: -9, t0: -10, t1: -9 },
+      fleet: [{ at: [62, 19], a: -46, u: 1.6, tag: tr`Starts at the launch`, act: starts }], lost: r => r.crossed === undefined && r.b.x < -45 ? tr`You passed outside the buoy. Press Restart and stay closer to the line` : '',
+      why: tr`A starting line is almost never square to the wind. One end is nearer to it, and a boat that starts there is ahead at once. To find it, stop on the line and point straight into the wind: your bow points nearer to the better end. Check again shortly before the gun, because the wind may shift.`,
+      steps: [tr`The wind has swung to the left. The lines on the water are square to it, and the one at the buoy is further up.`, tr`So the buoy end is better. Go there early, below the line.`, tr`Slow down if you are too soon, but leave room to build speed.`, tr`Cross close to the buoy, just after the gun.`, tr`Both boats started well, and yet you are ahead. The line gave you that.`],
+      goals: [{ t: tr`Go to the better end, below the line`, ok: r => r.b.x < 5 && r.b.z > 0, tip: r => r.b.z < 1.5 ? tr`Too close. Drop back below the line` : r.off < -.35 ? tr`The buoy end is nearer the wind. Sheet in and go there` : tr`Good. On to the buoy end` }, { t: tr`Cross near the buoy after the gun`, ok: r => r.crossed !== undefined, tip: r => r.b.z < 0 ? r.clock < 0 || r.early ? tr`Over early. Go back below the line and start again` : tr`Go back below the line and cross between the buoy and the launch` : r.clock < 0 ? r.b.z / .95 + 2.5 < -r.clock ? tr`Too soon. Ease the sheet and wait` : tr`Sheet in and go` : tr`Go, go` }, { t: tr`Hold close-hauled`, hold: 5, ok: r => r.A > 36 && r.A < 62, tip: r => r.A >= 62 ? tr`Turn toward the wind` : tr`Hike and go` }],
+      *demo(d) { d.step(0); yield* d.sail(-75, 3); d.step(1); d.trim(.6); const end = r => clamp(r.to([-27, -.5]), -88, -47), left = r => r.dist([-27, -.5]), v = window.targetSpeed(10, 47 * D, d.rig) / KN; yield* d.sail(end, r => r.b.x < 4, 1, 30); d.step(2); d.set('sheet', .12, .9); yield* d.sail(end, r => -r.clock < left(r) / v / .92 + 1.6, 1, 30); d.step(3); d.trim(.6); yield* d.sail(r => { if (r.clock < 0 && left(r) / Math.max(1, r.b.sog) < .4 - r.clock) d.set('sheet', .35, .8); else d.trim(.8); return end(r); }, r => r.done > 1, 1, 24); d.step(4); yield* d.sail(-46, r => r.done > 2, 1, 20); yield* d.sail(-46, 1.5); }, score: r => { const q = ahead(r, 8, 4); return r.early ? [1, tr`You were over early and had to restart. Crossed ${num(r.crossed, 1)} seconds after the gun.`] : q; } },
 
     { group: tr`Advanced`, id: 'handle-a-gust', name: tr`Handle a gust`, line: tr`Ease, hike, trim`, kn: 12, a: -46, manual: ['sheet', 'hike'], ctl: { hike: .55 }, gusts: true,
       why: tr`A gust shows as a dark patch on the water before it arrives. Heel is slow, so the aim is to turn the extra wind into speed instead. The order is always the same: ease, hike, trim. Ease as it hits, lean out hard, and pull back in as the boat takes off.`,
@@ -255,14 +311,15 @@
     /** show: sail the demonstration. brief: a manoeuvre that comes round again is shown once, not on both tacks. */
     constructor(game, L, show, brief) { this.g = game; this.L = L; this.show = show; this.brief = brief; this.begin(); }
     begin() {
-      const { g, L } = this, b = this.b = g.me, w = g.wind, c = this.c = b.ctl, at = L.at || [0, 0], man = L.manual || [];
+      const { g, L } = this, b = this.b = g.me, w = g.wind, c = this.c = b.ctl, k = this.k = L.flip && !this.show && Math.random() < .5 ? -1 : 1, at = L.at ? [L.at[0] * k, L.at[1]] : [0, 0], man = L.manual || [];      // flip: the level comes in mirror image, too
+      w.plan = L.wind ? { kind: '', dir: 0, osc: 0, per: 60, ph: 0, turn: 0, t0: -10, t1: 1, bend: 0, ...L.wind, side: (L.wind.side || 0) * k, gun: w.t } : null; const dir = x => L.wind ? w.dir(x) : w.from, from = dir(at[0]);
       w.hit = 1; w.gust = L.gusts || L.count ? 0 : .25; g.keys = {}; g.pad = undefined; g.turn = undefined; g.course = undefined;
-      b.reset(at[0], at[1], wrap(w.from + L.a * D)); const kn = L.kn, tg = window.targetSpeed(kn, L.a * D, b.rig) / KN;
-      Object.assign(c, P.rigGuide(kn, L.a * D, b.rig), { tiller: 0, hike: .5 }); b.windFrom = w.from; b.twa = wrap(w.from - b.heading); b.tws = w.mean; b.settle(w.from); b.u = b.way = b.sog = L.u ?? tg * .8; if (Math.abs(L.a) > 30) { b.awa = b.twa * .8; b.aws = w.mean; c.sheet = b.idealSheet(); }
+      b.reset(at[0], at[1], wrap(from + L.a * k * D)); const kn = L.kn, tg = window.targetSpeed(kn, L.a * D, b.rig) / KN;
+      Object.assign(c, P.rigGuide(kn, L.a * D, b.rig), { tiller: 0, hike: .5 }); b.windFrom = from; b.twa = wrap(from - b.heading); b.tws = w.mean; b.settle(from); b.u = b.way = b.sog = L.u ?? tg * .8; if (Math.abs(L.a) > 30) { b.awa = b.twa * .8; b.aws = w.mean; c.sheet = b.idealSheet(); }
       for (const [id, f] of Object.entries(window.AUTO_LINES)) c[f] = !man.includes(id); Object.assign(c, L.ctl); if (L.stuck) b.stuck = 1;
-      if (L.over) { b.u = 0; b.capsized = 5; b.heel = -94 * D * sign(b.twa || wrap(w.from - b.heading)); }
-      Object.assign(this, { t: 0, i: 0, held: 0, mans: [], man: null, s: sign(wrap(w.from - b.heading)) || 1, sgn: 0, spin: 0, lastH: b.heading, buf: [], near: (L.marks || []).map(() => 99), touched: false, dunked: 0, finished: false, clock: L.count ? -L.count : 0, crossed: undefined, early: false, gustT: -6, gustN: 0, gustP: 0, gustOn: false, gustHeel: 0, worst: 0, gustSay: tr`Hold close-hauled. A gust is on its way`, stepN: 0, wants: {}, face: b.face, flipT: 9, trail: [], px: b.x, pz: b.z });
-      this.boats = (L.fleet || []).map((q, i) => new Traffic(this, q, i, b.rig.id, w.from)); g.traffic(this.boats, L); this.o = this.boats[0]; this.closest = this.boats.map(() => 99); this.foul = ''; this.wander = 0; this.slow = 0; this.tackGap = undefined; this.exit = undefined; this.close1 = false; this.idle = true;
+      if (L.over) { b.u = 0; b.capsized = 5; b.heel = -94 * D * sign(b.twa || wrap(from - b.heading)); }
+      Object.assign(this, { t: 0, i: 0, held: 0, mans: [], man: null, s: sign(wrap(from - b.heading)) || 1, sgn: 0, spin: 0, lastH: b.heading, buf: [], near: (L.marks || []).map(() => 99), touched: false, dunked: 0, finished: false, clock: L.count ? -L.count : 0, crossed: undefined, early: false, gustT: -6, gustN: 0, gustP: 0, gustOn: false, gustHeel: 0, worst: 0, gustSay: tr`Hold close-hauled. A gust is on its way`, stepN: 0, wants: {}, face: b.face, flipT: 9, trail: [], px: b.x, pz: b.z });
+      this.boats = (L.fleet || []).map((q, i) => new Traffic(this, k > 0 ? q : { ...q, at: [-q.at[0], q.at[1]], a: -q.a }, i, b.rig.id, dir(q.at[0] * k))); g.traffic(this.boats, L); this.o = this.boats[0]; this.closest = this.boats.map(() => 99); this.foul = ''; this.wander = 0; this.slow = 0; this.tackGap = undefined; this.exit = undefined; this.close1 = false; this.idle = true;
       this.sense(0); if (this.show) this.script = L.demo(this.hands());
     }
     get goal() { return this.i; } get done() { return this.i; }
@@ -278,6 +335,14 @@
     bearing(m) { const p = this.pt(m); return wrap(Math.atan2(p[0] - this.b.x, -(p[1] - this.b.z)) - this.b.heading) / D; }
     /** Course to a point as an angle off the wind; positive is wind from port. */
     to(m) { const p = this.pt(m); return wrap(Math.atan2(p[0] - this.b.x, -(p[1] - this.b.z)) - this.b.windFrom) / D; }
+    /** How much the wind helps on this tack, against its average: + lifted, - headed. */
+    get lift() { return wrap(this.g.wind.dir(this.b.x) - this.g.wind.from) / D * this.s; }
+    /** Metres ahead of the other boat, straight into the wind. */
+    lead(u = this.g.wind.dir(this.b.x)) { const o = this.o.b; return (this.b.x - o.x) * Math.sin(u) - (this.b.z - o.z) * Math.cos(u); }
+    /** How far off the wind the buoy lies on the other tack: from 45 or so she can be reached after a tack. */
+    fetch() { return this.to(0) * this.s; }
+    /** Distance to the nearest of the other boats. */
+    clear() { return Math.min(...this.boats.map((o, i) => this.away(i))); }
     passed(m) { const p = this.pt(m); return this.px > p[0] && this.b.x <= p[0] && this.b.z < p[1] && this.b.z > p[1] - 20; }
 
     /* The other boats. rel: how far the player is ahead of boat i, and how far to her windward side, in metres */
@@ -312,7 +377,7 @@
       const s = sign(twa);
       if (s !== this.s && this.A > 2 && this.A < 178) {                                            // through the wind
         this.s = s; const kind = this.A < 90 ? 'tack' : 'gybe', old = this.buf.filter(q => q[0] < this.t - 1.2), inn = Math.max(.4, ...old.map(q => q[1])), w = this.buf.filter(q => q[0] > this.t - 2.5);
-        if (this.man && L.id === 'penalty-turn') this.mans.push(this.man);
+        if (this.man && (L.turns || L.id === 'penalty-turn')) this.mans.push(this.man);
         this.man = { kind, inn, sum: 0, n: 0, age: 0, ok: 0, heel: Math.max(0, ...w.map(q => q[2])), used: w.some(q => q[3]), rolled: false, kept: 0 };
       }
       this.sgn = -s; const m = this.man;                                                            // sgn: side the bow points, +1 starboard of the wind
@@ -337,7 +402,7 @@
       if ((L.id === 'round-the-leeward-buoy' || L.id === 'room-at-the-buoy') && this.i > 1 && this.exit === undefined && this.pz > -99 && b.x > 0 && b.z > -30 && this.A < 70) this.exit = this.dist(0);
       const G = L.goals[this.i], ok = !this.foul && !!G.ok(this); this.px = b.x; this.pz = b.z;
       this.held = ok ? this.held + dt : Math.max(0, this.held - dt * 2);
-      if (ok && this.held >= (G.hold || 0)) { this.i++; this.held = 0; if (this.i >= L.goals.length) { this.finished = true; return true; } }
+      if (ok && this.held >= (G.hold || 0)) { this.i++; this.held = 0; if (L.goals[this.i] && L.goals[this.i].fresh) { this.spin = 0; this.mans = []; } if (this.i >= L.goals.length) { this.finished = true; return true; } }
       if ((this.trailT = (this.trailT || 0) + dt) > .25) { this.trailT = 0; this.trail.push([b.x, b.z]); if (this.trail.length > 700) this.trail.shift(); }
       return false;
     }
@@ -358,7 +423,7 @@
     hands() {
       const R = this, g = this.g, b = this.b, flip = () => g.assist.push ? -1 : 1, until = (u, max) => { let t = 0; const f = typeof u === 'function' ? u : () => t >= u; return () => { t += R.dt; return !f(R) && t < (max || (typeof u === 'function' ? 25 : 1e9)); }; };
       return {
-        brief: this.brief, step(n) { R.stepN = n; }, body(on) { g.body(on); }, right() { b.rightUp(); },
+        brief: this.brief, rig: b.rig, step(n) { R.stepN = n; }, body(on) { g.body(on); }, right() { b.rightUp(); },
         set(id, v, rate = .55) { R.wants[id] = { v, rate }; }, trim(rate = .5) { R.wants.sheet = { v: null, rate }; },
         *wait(u, max) { const more = until(u, max); do { g.pad = undefined; yield; } while (more()); },
         /** Steer to an angle off the wind; negative is starboard tack. */

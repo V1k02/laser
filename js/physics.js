@@ -61,15 +61,15 @@
       const s = t - q.gun; return (q.osc * sin(2 * PI * (s / q.per + q.ph)) + q.turn * smooth(q.t0, q.t1, s)) * D;
     }
     /** More wind on one side of the course, on the scale of puff(); + is the right, looking upwind. */
-    side(x) { const q = this.plan; return q && q.side ? q.side * Math.tanh(x / 65) : 0; }
+    side(x) { const q = this.plan; return q && q.side ? q.side * Math.tanh(x / (q.edge || 65)) : 0; }
     /** The wind bends round the land on one side. */
     bend(x) { const q = this.plan; return q && q.bend ? q.bend * smooth(0, 110, x * sign(q.bend)) * D : 0; }
     /** Direction at x without the wobble of single gusts. */
     dir(x = 0, t = this.t) { return this.from + this.shift(t) + this.bend(x); }
     at(x, z, out = {}) {
       const p = this.puff(x, z);
-      out.speed = this.mean * (1 + .32 * this.gust * p) * (this.hit || 1);     // hit: a gust sent by a training level
-      out.from = this.dir(x) + 4 * D * this.gust * (p - this.side(x));
+      const s = this.side(x), f = this.plan && this.plan.force; out.speed = this.mean * (1 + .32 * (f ? this.gust * (p - s) + f * s : this.gust * p)) * (this.hit || 1);     // hit: a gust sent by a training level
+      out.from = this.dir(x) + 4 * D * this.gust * (p - s);
       out.vx = -sin(out.from) * out.speed; out.vz = cos(out.from) * out.speed;
       out.puff = this.hit > 1.1 ? 1 : p;
       return out;

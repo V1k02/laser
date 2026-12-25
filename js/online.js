@@ -24,8 +24,8 @@
   }
   /** The best place at each regatta counts. The club race does not: everyone picks their own wind there. */
   function points(log) { const best = {}; for (const L of log) if (!L.q && L.r !== 'club' && window.RACES.some(R => R.id === L.r)) best[L.r] = Math.max(best[L.r] || 0, POINTS[place(L)] || 0); return Object.values(best).reduce((s, n) => s + n, 0); }
-  /* 3 stars for each of 29 levels. Rules published before there were 29 refuse more than 54, see write() */
-  const STARS = 87, OLD = 54;
+  /* 3 stars for each level. Published rules may be older than the newest levels and refuse more than 87 or 54, see write() */
+  const STARS = 150, OLD = [87, 54];
   function card(g, most = STARS) {
     const s = pack(g), p = s.profile, G = s.log, n = k => G.filter(L => place(L) === k).length, club = clubId(p.club) ? tidy(p.club, 40) : '';
     return { name: tidy(p.name, 40) || 'Unnamed sailor', nat: String(p.nat || '').replace(/[^A-Z]/g, '').slice(0, 3), num: String(p.num || '').replace(/\D/g, '').slice(0, 6), club, clubId: clubId(club), motto: tidy(p.motto, 120), rig: ['4', '6', '7'].includes(p.rig) ? p.rig : '6',
@@ -89,7 +89,7 @@
         });
         if (this.user !== user) return; const now = fresh ? all : merge(game, all); this.fresh = false; this.last = JSON.stringify(all); if (fresh || JSON.stringify(now) !== JSON.stringify(pack(game))) game.adopt(now); this.state = 'saved'; this.at = Date.now(); this.trouble = '';
       } catch (e) {
-        if (e && e.code === 'permission-denied' && !this.most && this.user === user && card(game).stars > OLD) { this.most = OLD; return this.write(); }
+        const less = OLD.find(n => n < (this.most || STARS) && n < card(game, this.most).stars); if (e && e.code === 'permission-denied' && less && this.user === user) { this.most = less; return this.write(); }
         if (e && e.code === 'gone' && this.user === user) { this.user = null; this.state = ''; this.rows = null; store.set(null); this.U.signOut(this.auth).catch(() => {}); this.changed(); }
         this.state = 'error'; this.trouble = this.say(e); throw e; }
     },

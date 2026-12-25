@@ -83,7 +83,7 @@
         uSun: { value: this.sun }, uDetail: { value: detail }, uGust: { value: gust }, uCloud: { value: new THREE.Vector2(.1, .3) }, uOvercast: { value: 0 },
         uWave: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWave2: { value: Array.from({ length: 8 }, () => new THREE.Vector2()) },
         uT: { value: 0 }, uCenter: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() }, uWindDir: { value: new THREE.Vector2(0, 1) },
-        uWind: { value: 6 }, uHs: { value: .2 }, uRefl: { value: null }, uMirror: { value: 1 }, uReflM: { value: new THREE.Matrix4() }, uGustAmt: { value: 1 }, uSide: { value: 0 },
+        uWind: { value: 6 }, uHs: { value: .2 }, uRefl: { value: null }, uMirror: { value: 1 }, uReflM: { value: new THREE.Matrix4() }, uGustAmt: { value: 1 }, uSide: { value: 0 }, uEdge: { value: 65 }, uTell: { value: 0 },
         uBoat: { value: Array.from({ length: 5 }, () => new THREE.Vector4(1e5, 1e5, 0, 1)) }, uBoatS: { value: [0, 0, 0, 0, 0] }
       };
       this.horizon = new THREE.Color(.56, .72, .85);
@@ -153,8 +153,8 @@
           uniform vec4 uWave[8]; uniform vec2 uWave2[8]; uniform float uMirror; uniform sampler2D uGust, uRefl; uniform mat4 uReflM;
           uniform vec2 uDrift, uWindDir; uniform float uT, uWind, uHs, uGustAmt; uniform vec4 uBoat[5]; uniform float uBoatS[5];
           varying vec2 vP; varying vec3 vW; varying float vH;
-          uniform float uSide;
-          float puffAt(vec2 p) { float side = uSide * tanh(p.x / 65.0); p -= uDrift; return side + clamp((.68 * texture2D(uGust, p / 420.0).r + .32 * texture2D(uGust, p / 150.0 + vec2(.37, .11)).r - .5) * 2.6, -1.0, 1.0) * uGustAmt; }
+          uniform float uSide, uEdge, uTell;
+          float puffAt(vec2 p) { float side = uSide * tanh(p.x / uEdge); p -= uDrift; return side + clamp((.68 * texture2D(uGust, p / 420.0).r + .32 * texture2D(uGust, p / 150.0 + vec2(.37, .11)).r - .5) * 2.6, -1.0, 1.0) * uGustAmt; }
           void main() {
             vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 V = toCam / dist;
             /* keep the sea out of the cockpit, and gather foam along each hull */
@@ -191,7 +191,7 @@
             float crest = clamp(vH / max(uHs, .05) * .9 + .45, 0.0, 1.6), back = pow(max(dot(V, -uSun) * .5 + .5, 0.0), 3.0);
             vec3 body = mix(vec3(.004, .040, .060), vec3(.010, .125, .135), crest * .42 + .12) + vec3(.012, .16, .13) * crest * crest * back * .32;
             body *= 1.0 - .22 * max(puff, 0.0);
-            vec3 col = mix(body, refl, F * (1.0 - .16 * max(puff, 0.0)));
+            vec3 col = mix(body, refl, F * (1.0 - .16 * max(puff, 0.0))); col *= 1.0 - .55 * uTell * sign(uSide) * tanh(vP.x / uEdge);
             float gl = max(dot(R, uSun), 0.0), sharp = mix(900.0, 90.0, smoothstep(0.0, 160.0, dist));
             col += vec3(1.0, .86, .62) * (pow(gl, sharp) * mix(7.0, .35, far) + pow(gl, 40.0) * .10) * (1.0 - uOvercast) * (1.0 - pr.a);
             /* foam: breaking crests, wind streaks, hull */
@@ -250,7 +250,7 @@
     sync(dt, wind, sea, focus, boats) {
       const u = this.u;
       u.uT.value = (u.uT.value + dt) % 3600; u.uCenter.value.set(focus.x, focus.z); u.uDrift.value.set(wind.drift[0] % 63000, wind.drift[1] % 63000);
-      u.uWindDir.value.set(-Math.sin(wind.from), Math.cos(wind.from)); u.uWind.value = wind.mean; u.uHs.value = sea.hs; u.uGustAmt.value = .35 + .65 * wind.gust; u.uSide.value = wind.plan ? wind.plan.side : 0;
+      u.uWindDir.value.set(-Math.sin(wind.from), Math.cos(wind.from)); u.uWind.value = wind.mean; u.uHs.value = sea.hs; u.uGustAmt.value = .35 + .65 * wind.gust; u.uSide.value = wind.plan ? wind.plan.side : 0; u.uEdge.value = wind.plan && wind.plan.edge || 65; u.uTell.value = wind.plan && wind.plan.tell || 0;                // tell: a training level shows the windy side more plainly than real water does
       u.uCloud.value.x += dt * .00035; u.uCloud.value.y += dt * .0006;
       sea.c.forEach((c, i) => { u.uWave.value[i].set(c.dx, c.dz, c.k, c.a); u.uWave2.value[i].set(c.ph, c.q); });
       for (let i = 0; i < 5; i++) {
