@@ -25,10 +25,10 @@
   function starts(o, r) { const c = r.clock ?? -18, d = Math.hypot(o.b.x - 32, o.b.z + 1), t = Math.max(.6, 1.2 - c); if (c < 1 && o.b.z > -1) o.pace = clamp(d / t, .5, 2.7); else o.pace = undefined; o.want = o.b.z > 0 ? clamp(wrap(Math.atan2(32 - o.b.x, 1 + o.b.z) - o.b.windFrom) / D, -56, -43) : -46; }
   /** Keeps her shadow on the player until the player does something about it. */
   function covers(o, r) { if (o.out || r.i > 0 && !r.idle && (abs(r.A - abs(o.q.a)) > 13 || sign(r.b.twa) === sign(o.q.a))) { o.out = true; o.pace = undefined; o.want = abs(o.q.a) > 90 && near(o, r) < 18 ? sign(o.q.a) * 179 : o.q.a; return; } /* she is behind, so she keeps clear */ const S = P.shadow(o.b), up = Math.abs(o.q.a) < 90 ? 12 : 13.5, x = r.b.x - S.dx * up, z = r.b.z - S.dz * up, sh = Math.sin(o.b.heading), ch = Math.cos(o.b.heading), f = (x - o.b.x) * sh - (z - o.b.z) * ch, s = (x - o.b.x) * ch + (z - o.b.z) * sh; o.pace = clamp(r.b.sog + .5 * f, .8, 3.4); o.want = o.q.a + clamp(s * 4, -9, 9); }
-  /** Comes on port and tacks close to leeward, ahead of the player. */
+  /** Comes on port and tacks close ahead, a little to windward of the player's bow. */
   function leebows(o, r) {
-    const [f, u] = r.see(o.b, r.b); if (!o.tack) { if (r.b.x - o.b.x > 15) o.pace = clamp(r.b.sog + .22 * (o.b.z - r.b.z + 3), 1, 3); if (r.b.x - o.b.x < 14.5) { o.tack = true; o.want = -46; o.pace = undefined; } return; }
-    if (!o.done && o.b.twa > 34 * D && Math.abs(o.b.r) < .3) o.done = true; if (o.done && r.i < 1) { o.pace = clamp(r.b.sog + .5 * (5 - f), .8, 3.3); o.want = -46 + clamp((u + 5) * -3, -7, 7); } else if (o.done) o.pace = undefined;
+    const [f, u] = r.see(o.b, r.b); if (!o.tack) { if (r.b.x - o.b.x > 15) o.pace = clamp(r.b.sog + .22 * (o.b.z - r.b.z + 5.5), 1, 3); if (r.b.x - o.b.x < 13) { o.tack = true; o.want = -46; o.pace = undefined; } return; }
+    if (!o.done && o.b.twa > 34 * D && Math.abs(o.b.r) < .3) o.done = true; if (o.done && r.i < 1) { o.pace = clamp(r.b.sog + .5 * (6.5 - f), .8, 3.3); o.want = -46 + clamp((u - 1.5) * -3, -7, 7); } else if (o.done) o.pace = undefined;
   }
   function runs(o, r) { const v = Math.min(2.6, .84 * r.target / KN); o.cap = v * (1 - 1.5 * o.b.dirty); o.pace = Math.min(o.cap, 3); }
 
@@ -197,10 +197,10 @@
       goals: [{ t: tr`Feel it: sail on in her shadow`, hold: 6, ok: r => r.dirty > .1, tip: r => tr`Watch your speed drop` }, { t: tr`Tack out into clear wind`, ok: r => r.count('tack') > 0 && r.dirty < .05, tip: r => r.turning ? tr`Keep turning until the sail fills, then let go` : r.s < 0 ? tr`Sail on until you are out of it` : tr`Tack now` }, { t: tr`Get your speed back in clear wind`, hold: 2, ok: r => upwind(r) && r.kn > .9 * r.target && r.dirty < .05, tip: r => r.A >= 57 ? tr`Turn toward the wind` : tr`Build speed` }],
       *demo(d) { d.step(0); yield* d.sail(-46, r => r.held > 2 || r.done > 0, 1, 12); d.step(1); yield* d.sail(-46, r => r.done > 0, 1, 14); yield* d.sail(-46, 1); d.step(2); yield* d.turn(1, r => r.s < 0 && r.A > 20); yield* d.settle(); d.step(3); yield* d.sail(46, r => r.done > 2, 1, 20); yield* d.sail(46, 1.5); }, score: r => [by(r.t, 32, 55), tr`In her shadow you made ${num(r.slow, 1)} knots, in clear wind ${num(r.kn, 1)}.`] },
 
-    { group: tr`Race situations`, id: 'lee-bow', name: tr`Lee bow`, line: tr`Somebody tacks right under your bow`, kn: 10, a: -46, at: [0, 0], shade: 'them',
-      fleet: [{ at: [-48, -4], a: 46, u: 2, tag: tr`Must keep clear`, act: leebows }],
-      why: tr`A boat close ahead and just to leeward also spoils your wind. Her sail bends the air toward its own stern, so it reaches you from further ahead: you point lower and go slower, and slide back into her wake. Waiting only makes it worse.`,
-      steps: [tr`A port boat comes and tacks close to leeward, just ahead of you. If she finishes the tack in time, that is allowed.`, tr`The wind now comes from further ahead. You have to turn away, and you lose speed.`, tr`Tack away at once, before you fall behind her.`, tr`Build speed, then tack back when you are clear. Next time, wave her across or go behind her before it comes to this.`],
+    { group: tr`Race situations`, id: 'lee-bow', name: tr`Lee bow`, line: tr`Somebody tacks close ahead of you`, kn: 10, a: -46, at: [0, 0], shade: 'them', near: 19,
+      fleet: [{ at: [-48, -5.5], a: 46, u: 2, tag: tr`Must keep clear`, act: leebows }],
+      why: tr`A boat that tacks close ahead of you spoils your wind. Her sail bends the air toward its own stern, so it reaches you from further ahead: you point lower and go slower, and slide back into her wake. Just to leeward of your bow this is called a lee bow. Slightly above it, as here, part of her wind shadow hits you too. Waiting only makes it worse.`,
+      steps: [tr`A port boat comes and tacks close ahead, slightly above you. If she finishes the tack in time, that is allowed.`, tr`The wind now comes from further ahead. You have to turn away, and you lose speed.`, tr`Tack away at once, before you fall behind her.`, tr`Build speed, then tack back when you are clear. Next time, wave her across or go behind her before it comes to this.`],
       goals: [{ t: tr`Hold your course until she has tacked`, ok: r => r.o.done && r.dirty > .05, tip: r => r.A > 57 ? tr`Turn toward the wind` : tr`Watch what she does` }, { t: tr`Tack away from her`, ok: r => r.count('tack') > 0, tip: r => r.turning ? tr`Keep turning until the sail fills, then let go` : tr`Tack now` }, { t: tr`Build speed and get clear`, hold: 3, ok: r => upwind(r) && r.s < 0 && r.dirty < .04, tip: r => tr`Build speed` }, { t: tr`Tack back into clear wind`, ok: r => r.count('tack') > 1 && r.dirty < .04, tip: r => r.turning ? tr`Keep turning until the sail fills, then let go` : tr`Now tack back` }],
       *demo(d) { d.step(0); yield* d.sail(-46, r => r.o.done, 1, 40); d.step(1); yield* d.sail(r => -46, r => r.done > 0, 1, 14); yield* d.sail(-46, .6); d.step(2); yield* d.turn(1, r => r.s < 0 && r.A > 20); yield* d.settle(); d.step(3); yield* d.sail(46, r => r.done > 2, 1, 20); yield* d.turn(-1, r => r.s > 0 && r.A > 20); yield* d.settle(); yield* d.sail(-46, r => r.done > 3, 1, 8); yield* d.sail(-46, 1); }, score: turned('tack', .6, .48) },
 
@@ -368,10 +368,10 @@
         *settle() { const more = until(r => !r.man && !g.turn, 9); do { g.pad = undefined; yield; } while (more()); }
       };
     }
-    /** How fast to play the demonstration, dt being time on the screen. Every step gets a few seconds at normal speed; then a long straight stretch is run through quickly. Turns never are. */
+    /** How fast to play the demonstration, dt being time on the screen. Every step gets a few seconds at normal speed; then a long straight stretch is run through quickly. Turns never are, nor, in a level with near, anything with the other boat that close. */
     pace(dt) {
       const slow = this.L.slow, b = this.b; if (this.stepN !== this.pacedN) { this.pacedN = this.stepN; this.seen = 0; } this.seen += dt;
-      const calm = !slow && this.seen > 3 && !this.g.turn && !this.man && abs(b.r) < .16 && !b.capsized; this.fast = clamp((this.fast || 1) + (calm ? 2 : -8) * dt, 1, 3); return slow || this.fast;
+      const calm = !slow && this.seen > 3 && !this.g.turn && !this.man && abs(b.r) < .16 && !b.capsized && !(this.L.near && this.away() < this.L.near); this.fast = clamp((this.fast || 1) + (calm ? 2 : -8) * dt, 1, 3); return slow || this.fast;
     }
     /** One frame of the demonstration. Returns true when it is over. */
     act(dt) {
