@@ -547,7 +547,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const b = this.me, c = b.ctl, side = Math.sign(b.twa) || 1, A = Math.abs(b.twa) / D; let T = this.turn;
       if (!T && s && !b.capsized) {
         const kind = s === side && A < 32 ? 'tack' : s === -side && A > 155 ? 'gybe' : '';
-        if (kind) { T = this.turn = { kind, s, side, sheet: c.sheet, from: this.lastA ?? A, t: 0 }; }
+        if (kind) { T = this.turn = { kind, s, side, sheet: c.sheet, from: this.lastA ?? A, t: 0, v: Math.max(.6, b.way) }; }
         else this.lastA = A;                                        // the angle the trim was set for
       } else if (!T) this.lastA = A;
       if (!T) { b.assist = 0; return; }
@@ -556,8 +556,10 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       if (over && !T.over) { T.over = true; if (s) this.say(up ? tr`Through the wind. Let go and the boat settles on the new tack` : tr`Gybed. Let go and the boat settles on the new side`, 2.5); }
       if (!s && !T.go) {
         if (!T.over && !(up && A < 14 && b.r * T.s > .1)) return end();
-        T.go = true; const want = up ? Math.max(A, 46) : Math.min(A, 165); T.course = b.windFrom + T.side * (T.over ? want : up ? 46 : 165) * D;
+        T.go = true; T.want = T.over ? up ? Math.max(A, 46) : Math.min(A, 165) : up ? 46 : 165;
       }
+      /* out of a tack a few degrees low, for speed, then up to close-hauled as it comes back */
+      if (T.go) T.course = b.windFrom + T.side * (up ? Math.max(T.want, 46 + 8 * (1 - smooth(.66, .92, b.sog / T.v))) : T.want) * D;
       if (s) T.go = false;
       b.assist = 1;
       if (T.sheet !== undefined && !c.autoSheet) c.sheet += clamp(Math.min(T.sheet, b.idealSheet()) - c.sheet, -.9 * dt, .4 * dt);
@@ -567,12 +569,15 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
         this.course = T.course; end(); return;
       }
       const hard = lerp(.9, .5, smooth(2.5, 5, b.u));                // at speed a hard counter-steer trips the boat
-      return clamp((2.6 * e - 1.3 * b.r) * 2 / (Math.max(.8, b.u) + .6), -hard, hard);
+      return clamp(((up ? 4 : 2.6) * e - 1.3 * b.r) * 2 / (Math.max(.8, b.u) + .6), -hard, hard);
     }
     input(dt) {
       const k = this.keys, c = this.me.ctl; let s = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0); if (this.assist.push) s = -s;
       const helm = this.pad !== undefined ? this.pad * (this.assist.push ? -1 : 1) : s, auto = this.turning(dt, Math.abs(helm) > .3 ? Math.sign(helm) : 0);
-      const t = this.pad !== undefined ? this.pad * (this.assist.push ? -1 : 1) : s ? s * lerp(.95, .72, smooth(1.5, 4, this.me.u)) : auto ?? this.hold(), rate = t ? 2.6 : 3.4;
+      /* luffing up for a tack the rudder only follows the boat round: a little at first, more once the sail starts to flap */
+      const m = this.me, A = Math.abs(m.twa) / D, luff = helm * m.twa > 0 && A < 62; this.luffT = luff ? (this.luffT || 0) + dt : 0;
+      const full = lerp(1, .8, smooth(.8, 1.4, m.u)), most = luff ? Math.max(lerp(.3, full, smooth(.1, 1.9, this.luffT)), lerp(full, .3, smooth(18, 34, A)), 1 - smooth(.8, 1.4, m.u)) : this.turn && this.turn.kind === 'tack' ? full : 1;
+      const t = this.pad !== undefined ? clamp(helm, -most, most) : s ? s * Math.min(most, lerp(.95, .72, smooth(1.5, 4, this.me.u))) : auto ?? this.hold(), rate = t ? 2.6 : 3.4;
       if (s || this.pad !== undefined) this.course = undefined;
       c.tiller += clamp(t - c.tiller, -rate * dt, rate * dt);
       for (const q of CONTROLS) {
@@ -676,8 +681,9 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       c.getContext('2d').drawImage(el, 0, 0, 320, 240); [C.aspect, C.fov] = keep; C.updateProjectionMatrix(); return c.toDataURL('image/jpeg', .82);
     }
     camera(dt) {
-      const c = this.cams, b = this.me, k = c.jump ? 1 : 1 - Math.exp(-dt * (RM ? 9 : 3.2)); c.jump = 0; c.h += wrap(b.heading - c.h) * k;
-      const w = this.wv = lerp(this.wv ?? b.windward, b.windward, 1 - Math.exp(-dt * 1.4)), g = this.view.g, y = b.y; this.world.sky.visible = true;
+      const c = this.cams, b = this.me, k = c.jump ? 1 : 1 - Math.exp(-dt * (RM ? 9 : 3.2)); if (c.jump) this.ws = this.wv = b.windward; c.jump = 0; c.h += wrap(b.heading - c.h) * k;
+      const kw = 1 - Math.exp(-dt * 1.7); this.ws = lerp(this.ws ?? b.windward, b.windward, kw);      /* to the new windward side with a soft start and end */
+      const w = this.wv = lerp(this.wv ?? b.windward, this.ws, kw), g = this.view.g, y = b.y; this.world.sky.visible = true;
       const set = (az, el, d, ty, fwd = 0) => {
         const a = c.h + Math.PI + az + c.az, e = clamp(el + c.el, .03, 1.5); d *= c.zoom;
         const tx = b.x + Math.sin(c.h) * fwd, tz = b.z - Math.cos(c.h) * fwd;

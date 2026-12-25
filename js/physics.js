@@ -201,7 +201,7 @@
     setRig(id) { this.rig = RIGS[id] || RIGS['7']; }
     reset(x, z, heading) {
       Object.assign(this, { x, z, heading, u: .8, v: 0, r: 0, heel: 0, p: 0, y: 0, pitch: 0, windward: 1, sog: 0, puff: 0, flap: 0, righting: 0, boom: 0, boomV: 0, rudder: 0, crewY: 0,
-        capsized: 0, side: 1, slam: 0, body: 0, bodyT: 0, bodySide: 1, squeeze: 0, way: .8, push: 0, stuck: 0, assist: 0, face: 1, aws: 0, awa: 0, tws: 0, twa: 0, vmg: 0, drive: 0, sideForce: 0, leeway: 0, load: .3, crewM: 0, waveSlope: 0, spray: 0, dirty: 0, dirtyBy: null });
+        capsized: 0, side: 1, slam: 0, body: 0, bodyT: 0, bodySide: 1, squeeze: 0, way: .8, push: 0, stuck: 0, assist: 0, face: 1, aws: 0, awa: 0, tws: 0, twa: 0, vmg: 0, drive: 0, sideForce: 0, leeway: 0, load: .3, crewM: 0, waveSlope: 0, spray: 0, dirty: 0, dirtyBy: null, tack: null });
       this.shape = sailShape(this.ctl, .3);
       this.st = this.rig.strips.map(() => ({ cl: 0, cd: 0, fill: 1, sep: 0, alpha: 0 }));
       this._w = {};
@@ -223,7 +223,23 @@
       // pinned head to wind with the helm up: ease, or the boat will never bear away
       const pinned = abs(this.u) < 1.1 && this.ctl.tiller * -sign(this.awa) > .5 && abs(this.awa) > 18 * D;
       const q = clamp(((pinned ? 60 : want) - BOOM_IN) / BOOM_RUN, 0, 1);
-      return clamp(.97 * (1 - Math.pow(q, 1 / 1.12)) + (want < BOOM_IN + 1 ? .03 : 0), 0, 1);
+      const out = this.tack && this.tack.over ? .17 * (1 - this.tack.back) : 0;      // eased out of a tack, back in as she speeds up
+      return clamp(min(.97 * (1 - Math.pow(q, 1 / 1.12)) + (want < BOOM_IN + 1 ? .03 : 0), 1 - out), 0, 1);
+    }
+
+    /** A tack the way it is taught and measured on an ILCA (only while help is on, see assist):
+     *  in:   sheeted hard, the boat luffs with a touch of leeward heel and turns her speed into height;
+     *  over: the sail backs, the sailor hangs on the old side and the boat rolls over with the bow through the wind;
+     *  out:  the sailor crosses behind the boom, the sheet runs out a little, and the boat is hiked flat and trimmed in as the speed returns.
+     * Sources: ilcasailing.org/tacking-a-laser and /tacking; Rooster Sailing, "Tacking, the technical stuff"; Applied Sciences 2025, 15, 8629 (an elite ILCA 7 is back at 80 % speed 6.5 s after starting to turn). */
+    tacking(dt) {
+      let T = this.tack; const s = sign(this.twa) || 1, A = abs(this.twa) / D;
+      if (!this.assist || this.capsized || this.body) { this.tack = null; return; }
+      if (!T) { if (A > 42) return; T = this.tack = { s, v: max(.6, this.way), over: 0, roll: lerp(17, 7, smooth(8, 18, this.tws * KN)) * D * smooth(.5, 1.4, this.way) }; }
+      const past = -T.s * this.twa / D; if (A > 75) { this.tack = null; return; }
+      if (past > 0) T.over += dt; T.back = smooth(.55, .9, hypot(this.u, this.v) / T.v);
+      /* heel, positive toward the old windward side, which is the new leeward side */
+      const up = smooth(-16, 12, past), flat = 1 - smooth(.9, 2.7, T.over); T.heel = T.s * (T.roll * up * flat - 3 * D * smooth(-40, -28, past) * (1 - up));
     }
 
     step(dt, wind, sea) {
@@ -234,7 +250,7 @@
       const wf = w.vx * sh - w.vz * ch, ws = w.vx * ch + w.vz * sh;
       this.tws = w.speed; this.twa = wrap(w.from - this.heading); this.windFrom = w.from; this.puff = w.puff;
       const af = wf - this.u, as = ws - this.v;
-      this.aws = hypot(af, as); this.awa = atan2(-as, -af);
+      this.aws = hypot(af, as); this.awa = atan2(-as, -af); this.tacking(dt); const T = this.tack;
       if (c.autoSheet && !this.capsized) c.sheet += clamp(this.idealSheet() - c.sheet, -.9 * dt, .55 * dt);
 
       const load = pow2(this.aws / 7.6); this.load += (min(load, 2.4) - this.load) * min(1, dt * 3);
@@ -334,6 +350,7 @@
       const windward = this.awa >= 0 ? 1 : -1;
       if (c.autoHike) yT2 = clamp(this.crewM / wMg - 2.0 * (this.heel + windward * -0 * D) - 1.5 * this.p, -REACH, REACH) * this.crewSkill;
       else yT2 = this.face * lerp(-.25, REACH, c.hike);
+      if (T && this.face === T.s) yT2 = T.s * lerp(.22, .5, smooth(-14, 4, -T.s * this.twa / D));      // sits in, then hangs on until the boom is over
       if (this.body) {
         this.bodyT += dt; const s = this.bodySide;
         if (this.body === 1) yT2 = s * clamp((this.crewM / wMg + 2.4 * (s * 27 * D - this.heel) - .8 * this.p) * s,  -.55, REACH);   // hang on the old side and pull the boat over
@@ -350,7 +367,7 @@
       let M = sailM + hydroM - (MASS - CREW) * 0 - MASS * G * .33 * tanh(4.6 * relHeel) * max(.12, cphi) + wMg * (arm * cphi + .42 * sphi) + RIG * G * 2.3 * sphi;
       M -= this.p * (95 + 45 * spd);
       M += this.slam * bs * 34 * area * (1 - .7 * help);
-      M -= level * (this.p * 420 + 2200 * this.heel);
+      M -= level * (this.p * 420 + 2200 * (this.heel - (T ? T.heel : 0)));
 
       if (this.capsized) {
         this.capsized += dt; Fx = -120 * this.u; Fy = -300 * this.v; N = -140 * this.r;
