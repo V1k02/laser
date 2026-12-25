@@ -71,7 +71,8 @@ Boats take each other's wind everywhere, in races too. The shadow lies opposite 
 - `js/club.js`: the profile pages.
 - `js/rooms.js`: online races: the room, the messages between browsers, the shared clock and the other players' boats.
 - `js/online.js`: accounts, saving to the account, players and clubs. `js/firebase-config.js` names the Firebase project; `firestore.rules` decides who may read and write what.
-- `blender/build_models.py`: builds every model and exports `models.glb`.
+- `blender/build_models.py`: builds every model and exports `models.glb`. The fittings, foils and spars follow the measurement diagrams of the ILCA class rules. It prints where the fixed fittings ended up (`DECKBLOCK`, `CLEAT`, `SHEETEYE`, `TRAVEYE`, `BOARD`, `TAILS`); if they move, copy the numbers to `AT` and `TAIL` in `js/rig.js`.
+- `js/rig.js`, `rigging()`: every rope, led over its blocks in the order of the Laser rigging guide. Loose blocks are copies of the `Block...` models, turned to the pull of the rope each frame.
 
 ## Connect Firebase
 
@@ -107,7 +108,7 @@ node tests/make_targets.js > js/targets.js   # after changing the physics: targe
 To rebuild the models:
 
 ```
-blender --background --factory-startup --python blender/build_models.py -- blender
+blender --background --factory-startup --python blender/build_models.py -- blender   # or, after `pip install bpy`: python3 blender/build_models.py -- blender
 node tests/pack.js
 node tests/make_targets.js > js/targets.js
 ```

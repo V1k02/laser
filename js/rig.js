@@ -57,9 +57,10 @@
   }
 
   /* ---------- rope: a thin tube through a list of points ---------- */
+  /* A rope is a tube through up to n points. A point may carry k, how many times thicker it is there: that is a knot. `thin` keeps it from vanishing when seen from far off. */
   class Rope {
     constructor(parent, r, color, n) {
-      this.r = r; this.n = n; this.k = 5;
+      this.r = r; this.n = n; this.k = 6; this.thin = 0;
       const g = new THREE.BufferGeometry(), idx = [];
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * this.k * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * this.k * 3), 3));
       for (let i = 0; i < n - 1; i++) for (let j = 0; j < this.k; j++) { const a = i * this.k + j, b = i * this.k + (j + 1) % this.k; idx.push(a, b, a + this.k, b, b + this.k, a + this.k); }
@@ -67,11 +68,15 @@
       this.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: .85 })); this.mesh.frustumCulled = false; this.mesh.castShadow = true; parent.add(this.mesh);
     }
     set(pts) {
-      const { n, k, r } = this, p = this.mesh.geometry.attributes.position.array, q = this.mesh.geometry.attributes.normal.array;
+      const { n, k } = this, r0 = Math.max(this.r, this.thin), p = this.mesh.geometry.attributes.position.array, q = this.mesh.geometry.attributes.normal.array, last = pts.length - 1;
+      if (last >= n) { this.over = pts.length; }
+      let ax = 0, ay = 0, az = 0;
       for (let i = 0; i < n; i++) {
-        const a = pts[Math.min(i, pts.length - 1)], b0 = pts[Math.max(0, Math.min(i, pts.length - 1) - 1)], b1 = pts[Math.min(i + 1, pts.length - 1)];
+        const m = Math.min(i, last), a = pts[m], b0 = pts[Math.max(0, m - 1)], b1 = pts[Math.min(m + 1, last)], r = i > last ? 0 : a.k ? Math.max(this.r * a.k, r0) : r0;
         let tx = b1.x - b0.x, ty = b1.y - b0.y, tz = b1.z - b0.z; const l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
-        let ax = Math.abs(ty) < .9 ? -tz : 0, ay = Math.abs(ty) < .9 ? 0 : tz, az = Math.abs(ty) < .9 ? tx : -ty; const m = Math.hypot(ax, ay, az) || 1; ax /= m; ay /= m; az /= m;
+        /* carry the last ring's direction along, so the tube never twists */
+        let d = ax * tx + ay * ty + az * tz; ax -= d * tx; ay -= d * ty; az -= d * tz; let h = Math.hypot(ax, ay, az);
+        if (h < .2) { ax = Math.abs(ty) < .9 ? -tz : 0; ay = Math.abs(ty) < .9 ? 0 : tz; az = Math.abs(ty) < .9 ? tx : -ty; h = Math.hypot(ax, ay, az) || 1; } ax /= h; ay /= h; az /= h;
         const bx = ty * az - tz * ay, by = tz * ax - tx * az, bz = tx * ay - ty * ax;
         for (let j = 0; j < k; j++) {
           const t = j / k * 6.2832, c = Math.cos(t), s = Math.sin(t), o = (i * k + j) * 3, nx = ax * c + bx * s, ny = ay * c + by * s, nz = az * c + bz * s;
@@ -82,6 +87,27 @@
     }
   }
   const sag = (a, b, d, n = 6) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, v = a.clone().lerp(b, t); v.y -= d * 4 * t * (1 - t); return v; });
+
+  const knot = (p, k = 2) => { p = p.clone(); p.k = k; return p; };
+  /** Runs a rope over wheels. A stop is a point, or a wheel { c, n, r }: centre, axle and radius to the middle of the rope; dir says which way round
+   *  the axle it runs (-1 unless given). Every straight part touches its wheels, and gets the slack asked for in `sag` of the stop it starts from. */
+  function reeve(stops) {
+    const S = stops.map(q => q.c ? { ...q, i: q.c, o: q.c, dir: q.dir || -1, u: (Math.abs(q.n.y) < .9 ? V(0, 1, 0) : V(1, 0, 0)).cross(q.n).normalize() } : { i: q.p || q, o: q.p || q, sag: q.sag, k: (q.p || q).k }), out = [];
+    for (const q of S) if (q.c) q.v = q.n.clone().cross(q.u);
+    const on = (q, t) => q.c.clone().addScaledVector(q.u, Math.cos(t) * q.r).addScaledVector(q.v, Math.sin(t) * q.r);
+    const seen = (q, A) => { const d = A.clone().sub(q.c), x = d.dot(q.u), y = d.dot(q.v); return [Math.atan2(y, x), Math.acos(Math.min(1, q.r / (Math.hypot(x, y) || 1)))]; };
+    for (let n = 0; n < 4; n++) S.forEach((q, j) => { if (!q.c) return; const [a, x] = seen(q, S[j - 1].o), [b, y] = seen(q, S[j + 1].i); q.t0 = a + q.dir * x; q.t1 = b - q.dir * y; q.i = on(q, q.t0); q.o = on(q, q.t1); });
+    S.forEach((q, j) => {
+      if (q.c) { let w = (q.t1 - q.t0) * q.dir % 6.28319; if (w < 0) w += 6.28319; if (w > 5.9) w = 0; const m = Math.max(1, Math.ceil(w / .45)); for (let e = 0; e <= m; e++) out.push(on(q, q.t0 + q.dir * w * e / m)); }
+      else if (q.k) { const to = S[j + 1] ? S[j + 1].i : S[j - 1].o, d = to.clone().sub(q.i).normalize().multiplyScalar(.0035 * q.k); if (S[j + 1]) out.push(knot(q.i, q.k * .5), knot(q.i.clone().add(d), q.k), knot(q.i.clone().addScaledVector(d, 2), q.k * .9), q.i.clone().addScaledVector(d, 3)); else out.push(q.i.clone().addScaledVector(d, 3), knot(q.i.clone().addScaledVector(d, 2), q.k * .9), knot(q.i.clone().add(d), q.k), knot(q.i, q.k * .5)); }
+      else out.push(q.i);
+      if (q.sag && S[j + 1]) { const a = out[out.length - 1], b = S[j + 1].i; for (let e = 1; e < 6; e++) { const v = a.clone().lerp(b, e / 6); v.y -= q.sag * 4 * e / 6 * (1 - e / 6); out.push(v); } }
+    });
+    return out;
+  }
+  /** A smooth line through a few points. */
+  const curve = (P, n) => new THREE.CatmullRomCurve3(P, false, 'centripetal').getPoints(n);
+  const unit = (a, b) => b.clone().sub(a).normalize();
 
   /* ---------- sailor: bones are aimed in boat space, then converted to local rotations ---------- */
   const basis = (dir, pole) => {
@@ -121,17 +147,18 @@
     /** Capsized: stand on the daggerboard, lean back and haul on the gunwale. World up is sideways in boat space. */
     standOnBoard(boat) {
       const d = boat.heel > 0 ? 1 : -1, a = Math.abs(boat.heel), up = V(0, Math.cos(a), -d * Math.sin(a)).addScaledVector(V(0, -Math.sin(a), -d * Math.cos(a)), .30).normalize(), F = V(0, 1, 0);
-      const root = V(.24, -.56, -d * .10).addScaledVector(up, .80);
+      const y = Math.max(-.56, -.65 + LIFT * Math.cos(RAKE) * (1 - boat.ctl.board)), x = -.08 + (y + .56) * Math.tan(RAKE);      // on the blade, wherever it has been pulled up to
+      const root = V(x, y, -d * .10).addScaledVector(up, .80);
       this.aim('Hips', up, F, root); this.aim('Spine', up, F); this.aim('Chest', up, F); this.aim('Neck', up, F); this.aim('Head', up, F);
-      for (const c of 'LR') { const e = c === 'L' ? d : -d; this.limb('Thigh' + c, 'Shin' + c, 'Foot' + c, V(.24 + e * .11, -.56, -d * .11), F, 1, F, up); }
-      for (const c of 'LR') { const e = c === 'L' ? d : -d; this.limb('UpperArm' + c, 'Forearm' + c, 'Hand' + c, V(.24 + e * .22, .22, -d * .72), V(e * .4, -.4, d), -1); }
+      for (const c of 'LR') { const e = c === 'L' ? d : -d; this.limb('Thigh' + c, 'Shin' + c, 'Foot' + c, V(x + e * .11, y, -d * .11), F, 1, F, up); }
+      for (const c of 'LR') { const e = c === 'L' ? d : -d; this.limb('UpperArm' + c, 'Forearm' + c, 'Hand' + c, V(x + e * .22, .22, -d * .72), V(e * .4, -.4, d), -1); }
       this.head.copy(this.b.Head.P); this.handA.set(-1.0, .42, -d * .05); this.handF.set(-.1, .30, 0);
     }
     pose(boat, tillerEnd, ratchet, dt) {
       const k = 1 - Math.exp(-dt * 9);
       /* seat runs from .06, crouched in the middle, to 1.06, flat out over the side; always on the side away from the boom so the sail is in front */
       const f = boat.face, seat = f * (.06 + clamp((boat.crewY * f + .25) / 1.41, 0, 1)); this.y += (seat - this.y) * (seat * this.y < 0 ? 1 - Math.exp(-dt * 4) : k); this.s += (f - this.s) * (1 - Math.exp(-dt * 4));
-      if (boat.capsized && Math.abs(boat.heel) > .85) return this.standOnBoard(boat);
+      this.off = boat.capsized > 0 && Math.abs(boat.heel) > .85; if (this.off) return this.standOnBoard(boat);      // off the boat: the mainsheet has been let go
       const y = this.y, s = this.s < 0 ? -1 : 1, ay = Math.abs(y), hike = smooth(.40, 1.04, ay), tuck = 1 - smooth(.06, .46, ay), cross = 1 - Math.min(1, Math.abs(this.s) * 1.05);
       const F = V(.30, 0, -this.s - .001 * s).normalize(), out = V(0, 0, s), up = V(0, 1, 0);
       const hz = s * (lerp(.12, .42, 1 - tuck) + .28 * hike) * smooth(0, .12, ay);
@@ -155,14 +182,14 @@
     }
   }
 
-  /** Traveller block: a small sheave on the traveller line with the mainsheet sheave on top. +Y points along the sheet. */
-  function travellerBlock() {
-    const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x1b1f21, roughness: .5 }), steel = new THREE.MeshStandardMaterial({ color: 0xb9c0c2, roughness: .3, metalness: .8 });
-    for (const [y, r] of [[0, .019], [.046, .027]]) for (const [z, w, k, m] of [[0, .020, .7, steel], [-.012, .007, 1, dark], [.012, .007, 1, dark]]) {
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(r * k, r * k, w, 16), m); c.rotation.x = Math.PI / 2; c.position.set(0, y, z); c.castShadow = true; g.add(c);
-    }
-    return g;
-  }
+  /* Where the fixed fittings are, printed by blender/build_models.py. Boat space, metres. */
+  let AT; const places = () => ({ eye: V(-.026, .336, 0), deck: V(1.0, .3731, .024), cam: V(.665, .3586, .024), trav: V(-1.70, .2754, .475), slot: V(.275, .326, 0), hole: V(.479, .428, 0), base: V(.986, .362, 0) });              // made with the first boat: three.js loads after this file
+  const GOOSE = .945, TANG = .445, SAIL = .995, TILL = .335;         // up the mast from its foot: gooseneck, vang tang, bottom of the sail. TILL: height of the tiller
+  const RAKE = Math.atan(135 / 341), LIFT = .36;                     // lean of the daggerboard, and how far it comes up before it meets the vang
+  /* Blocks: groove of the wheel, hook to axle, axle to becket. The same numbers as in build_blocks. */
+  const BLK = { Main: [.0135, .031], Becket: [.0135, .031, .030], Small: [.0085, .030], Ratchet: [.0245, .044], Micro: [.0075, .017], MicroBecket: [.0075, .017, .018], Double: [.0075, .017, .018] };
+  /* The spare ends of the control lines lie on the foredeck beside the board, each with a loop to pull on. */
+  const TAIL = [[0.632, 0.3595, 0.025], [0.6, 0.3385, 0.03], [0.55, 0.3368, 0.048], [0.48, 0.3345, 0.07], [0.4, 0.3319, 0.085], [0.33, 0.3297, 0.1], [0.27, 0.3276, 0.125], [0.24, 0.3262, 0.155], [0.27, 0.3263, 0.18], [0.32, 0.3279, 0.17], [0.345, 0.3298, 0.135], [0.335, 0.3345, 0.106]];
 
   /* ---------- one complete boat ---------- */
   class BoatView {
@@ -183,9 +210,19 @@
       });
       const get = n => hull.getObjectByName(n);
       this.rudder = get('Rudder'); this.ext = get('TillerExt'); this.boom = get('Boom'); this.board = get('Daggerboard'); this.mast = get('Mast'); this.boom.rotation.order = 'YZX';
+      AT = AT || places(); this.tails = curve(TAIL.map(p => V(...p)), 34);
+      /* with nobody aboard the end of the mainsheet hangs over the lip of the cockpit and lies on the floor */
+      this.spare = curve([[-.0735, .322, -.013], [-.0795, .250, -.02], [-.0880, .155, -.04], [-.105, .100, -.06], [-.14, .0895, -.075], [-.20, .0940, -.09], [-.33, .0940, -.15], [-.47, .0940, -.17], [-.56, .0940, -.09], [-.50, .0940, -.03], [-.40, .0940, -.05], [-.38, .0985, -.13], [-.46, .0985, -.18], [-.62, .0940, -.16]].map(p => V(...p)), 40); this.spare.push(knot(V(-.64, .096, -.15), 2.1));
+      /* the blocks come once each in the model and are copied for every place they are used */
+      const kit = {}; for (const n of ['BlockMain', 'BlockBecket', 'BlockSmall', 'Ratchet', 'BlockMicro', 'BlockMicroBecket', 'BlockDouble', 'VangFitting']) { kit[n] = get(n); kit[n].removeFromParent(); }
+      this.small = new THREE.Group(); this.g.add(this.small); this.hw = {};
+      const hw = (id, n, big) => { const o = kit[n].clone(true); o.traverse(m => { m.castShadow = false; }); (big ? this.g : this.small).add(o); this.hw[id] = o; };
+      hw('aft', 'BlockBecket', 1); hw('fwd', 'BlockMain', 1); hw('ratchet', 'Ratchet', 1); hw('trav', 'BlockSmall', 1); hw('trav2', 'BlockMain', 1); hw('vfit', 'VangFitting'); hw('key', 'BlockMicroBecket'); hw('casc', 'BlockDouble');
+      hw('cunUp', 'BlockMicroBecket'); hw('cunLow', 'BlockMicro'); hw('out1', 'BlockMicroBecket'); hw('out2', 'BlockMicro'); hw('out3', 'BlockMicro');
       this.mastParts = []; this.mast.traverse(o => { if (o.isMesh) { o.geometry = o.geometry.clone(); this.mastParts.push({ g: o.geometry, p0: o.geometry.attributes.position.array.slice() }); } });
       this.boomParts = []; this.boom.traverse(o => { if (o.isMesh) { o.geometry = o.geometry.clone(); this.boomParts.push({ g: o.geometry, p0: o.geometry.attributes.position.array.slice() }); } });
-      this.trav = travellerBlock(); this.g.add(this.trav); this.down = 0; this.lines = {};
+      this.trav = this.hw.trav; this.down = 0; this.lines = {};
+      { const m = new THREE.MeshStandardMaterial({ color: 0xc3c8ca, roughness: .3, metalness: .8 }), g = new THREE.TorusGeometry(.0115, .0034, 6, 18); this.rings = [0, 1].map(() => { const o = new THREE.Mesh(g, m); this.small.add(o); return o; }); }
       this.sailor = new Sailor(man);
       this.geo = sailGeometry(); this.sail = new THREE.Group(); this.g.add(this.sail);
       this.uni = { uSunV: { value: V() }, uWrinkle: { value: 0 } };
@@ -203,8 +240,9 @@
         (this.cloth || (this.cloth = [])).push([m, mirror]); const mesh = new THREE.Mesh(this.geo, m); mesh.castShadow = !mirror; mesh.receiveShadow = true; mesh.frustumCulled = false; this.sail.add(mesh);
       }
       this.sleeve = new Rope(this.g, .040, 0xe6e4db, 24); this.sleeve.mesh.material.roughness = .6;
-      const R = (k, n, r = .0062) => new Rope(this.g, r, LINES[k], n);
-      this.rope = { sheet: R('sheet', 24, .0072), trav: new Rope(this.g, .005, 0xd8d3c4, 5), vang1: R('vang', 2), vang2: R('vang', 2), vang3: R('vang', 2), cun: R('cunningham', 4), out: R('outhaul', 5), leech: new Rope(this.g, .006, 0xd5d8d6, 14) };
+      /* real sizes: 7 mm mainsheet, 5 and 6 mm control lines, 4 mm Dyneema for the parts that never touch a cleat */
+      const R = (k, n, r) => new Rope(this.g, r, LINES[k] ?? k, n), S = (k, n, r) => { const o = new Rope(this.small, r, LINES[k] ?? k, n); o.mesh.castShadow = false; return o; }, DY = 0xb4b8b6;
+      this.rope = { sheet: R('sheet', 112, .0035), trav: R(0xd8d3c4, 24, .0025), vang1: S(DY, 30, .0020), vang2: S('vang', 84, .0025), cun1: S(DY, 16, .0020), cun2: S('cunningham', 96, .0027), out1: S(DY, 22, .0020), out2: S('outhaul', 96, .0027), clew: S(0x23282b, 22, .0032), hold: S(0x1c2022, 18, .0026), leech: new Rope(this.g, .006, 0xd5d8d6, 14) };
       { const m = this.rope.leech.mesh; m.castShadow = m.receiveShadow = false; m.material.emissive.set(0xd9d6ca); m.material.emissiveIntensity = .55; }   // as bright as the cloth it is sewn into, or it reads as a dark dotted line
       this.tales = [];
       const tg = [0x1f8f45, 0xc22a1a];
@@ -226,40 +264,111 @@
       if (!full) return; if (this.opt.rig !== b.rig.id) { this.opt.rig = b.rig.id; this.paint(); }
       /* spars */
       const p = V(), cut = 6.12 - b.rig.mast, tall = y => y > 2.8 ? y - cut : y > 1.2 ? 1.2 + (y - 1.2) * (1 - cut / 1.6) : y;   // a smaller rig has a shorter lower mast
-      for (const { g, p0 } of this.mastParts) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) { const y = tall(p0[i + 1]); this.mastAt(y, b, p); a[i] = p0[i] + p.x - 1.12; a[i + 1] = y; a[i + 2] = p0[i + 2] + p.z; } g.attributes.position.needsUpdate = true; }
-      /* sheet hard in: the boom is hauled down and bends until its block meets the traveller block */
+      const mc = Math.cos(b.boom), ms = Math.sin(b.boom);            // nothing stays the mast, so it turns in its step with the boom
+      for (const { g, p0 } of this.mastParts) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) { const y = tall(p0[i + 1]); this.mastAt(y, b, p); a[i] = p0[i] * mc + p0[i + 2] * ms + p.x - 1.12; a[i + 1] = y; a[i + 2] = p0[i + 2] * mc - p0[i] * ms + p.z; } g.attributes.position.needsUpdate = true; }
+      /* the boom turns with the mast, about its middle. d: metres aft of that, y above the boom's middle, s to starboard of it */
+      const sb = ms, cb = mc, dir = V(-cb, 0, sb), side = V(sb, 0, cb), bs = b.boom >= 0 ? 1 : -1, M = this.mastAt(GOOSE, b);
       this.down += (sh.down * (1 - smooth(11 * D, 20 * D, Math.abs(b.boom))) - this.down) * (1 - Math.exp(-dt * 10));
-      const dn = this.down, bow = this.bow = .27 * dn;
+      const dn = this.down, rise = -.112 * dn + (1 - dn) * (1 - Math.min(1, sh.leech)) * (.05 + .07 * Math.min(1.2, b.load)) + .015 * (1 - dn), sr = Math.sin(rise), cr = Math.cos(rise);
+      const onBoom = (d, y = 0, s = 0) => M.clone().addScaledVector(dir, d * cr - y * sr).addScaledVector(side, s).setY(M.y + d * sr + y * cr - this.bow * (d / 2.6) ** 2);
+      /* tight traveller: its block slides along the line to the corner under the boom, and is only lifted a little by the sheet */
+      const E = AT.trav, half = .487, over = TILL + .0158, tw = .0160 / Math.cos(b.rudder), tan = -Math.tan(b.rudder);
+      /* where the line meets the tiller, when its corner is at t */
+      const meet = t => { let z = tan * (E.x + 2.145); for (let i = 0; i < 3; i++) z = tan * (2.145 + lerp(E.x, t.x, clamp(z < t.z ? (z + E.z) / (t.z + E.z) : (E.z - z) / (E.z - t.z), 0, 1))); return z; };
+      const lineAt = (z, zt) => { let y = E.y; for (const q of [zt - tw, zt + tw]) y = Math.max(y, E.y + (over - E.y) * (z < q ? (z + E.z) / (q + E.z) : (E.z - z) / (E.z - q))); return y; };      // lying on the tiller
+      const swing = (at, hook, strap) => { const w = unit(at, hook).multiplyScalar(2.2).add(unit(at, strap)), nd = V(-cb * sr, -cr, sb * sr), dn = Math.max(.3, w.dot(nd)), al = w.dot(dir); return w.addScaledVector(nd, dn - w.dot(nd)).addScaledVector(dir, clamp(al, -.62 * dn, .62 * dn) - al).normalize(); };
+      const chain = bow => {
+        this.bow = bow; const P1 = onBoom(2.741, -.0405), tz = clamp(P1.z, -.385, .385), lift = Math.sqrt(half * half - E.z * E.z) * Math.sqrt(1 - (tz / half) ** 2), up = Math.atan2(P1.y - E.y, P1.x - E.x);
+        const top = V(E.x + clamp(Math.cos(up) * lift, -.06, .06), 0, tz), zt = meet(top); top.y = Math.max(E.y + Math.sin(up) * lift, lineAt(tz, zt) + .004 + .024 * (1 - smooth(tw + .012, tw + .034, Math.abs(tz - zt))), .325 - .045 * (Math.abs(tz) / .6) ** 2.2); const lead = unit(top, P1);
+        const hook = top.clone().addScaledVector(lead, .030 - .0110), load = swing(P1, hook, onBoom(1.765, -.0415)), axle = P1.clone().addScaledVector(load, .031);
+        return { P1, top, zt, lead, hook, load, gap: hook.distanceTo(axle) - .031 };
+      };
+      /* sheet hard in: the boom is hauled down and bends until its end block meets the traveller block */
+      let T = chain(0); if (dn > .004) { let lo = .02, hi = .36; for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (chain(m).gap > .056 && chain(m).P1.y > .3) lo = m; else hi = m; } T = chain(lo * dn); }
+      const bow = this.bow;
       for (const { g, p0 } of this.boomParts) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) a[i + 1] = p0[i + 1] - bow * (p0[i] / 2.6) ** 2; g.attributes.position.needsUpdate = true; }
-      const bs = b.boom >= 0 ? 1 : -1, rise = -.044 * dn + (1 - dn) * (1 - Math.min(1, sh.leech)) * (.05 + .07 * Math.min(1.2, b.load)) + .015 * (1 - dn), sb = Math.sin(b.boom), cb = Math.cos(b.boom);
-      this.boom.rotation.set(0, b.boom, -rise);
-      const onBoom = (d, y = 0) => V(1.10 - cb * d * Math.cos(rise) - .03, .97 + d * Math.sin(rise) - bow * (d / 2.6) ** 2 + y, sb * d * Math.cos(rise));
-      this.rudder.rotation.y = b.rudder; this.board.position.y = .30 + .62 * (1 - b.ctl.board);
-      const tl = .985, te = V(-2.145 + Math.cos(b.rudder) * tl, .395, -Math.sin(b.rudder) * tl), rat = V(-.02, .425, 0);
+      this.boom.position.copy(M); this.boom.rotation.set(0, b.boom, -rise);
+      this.rudder.rotation.y = b.rudder; { const k = LIFT * (1 - b.ctl.board); this.board.position.set(Math.sin(RAKE) * k, Math.cos(RAKE) * k, 0); }
+      const tl = .985, te = V(-2.145 + Math.cos(b.rudder) * tl, TILL + .043, -Math.sin(b.rudder) * tl), rat = V(-.03, .39, 0);
       this.sailor.pose(b, te, rat, dt);
       this.ext.position.copy(te); this.ext.quaternion.setFromUnitVectors(V(1, 0, 0), this.sailor.handA.clone().sub(te).normalize());
       this.shapeSail(b, dt, t, bs, rise);
-      /* running rigging, in the colours used on the trim panel */
-      const aft = onBoom(2.60, -.066);
-      /* tight traveller: the block slides along the line to the corner under the boom, and is only lifted a little by the sheet */
-      const FX = -1.55, FZ = .48, A = .505, tz = clamp(aft.z, -.40, .40), lift = Math.sqrt(A * A - FZ * FZ) * Math.sqrt(1 - (tz / A) ** 2), up = Math.atan2(aft.y - .29, aft.x - FX);
-      const apex = V(FX + clamp(Math.cos(up) * lift, -.05, .05), Math.max(.42, .29 + Math.sin(up) * lift), tz);
-      const lead = aft.clone().sub(apex).normalize(); this.trav.position.copy(apex); this.trav.quaternion.setFromUnitVectors(V(0, 1, 0), lead);
-      const top = apex.clone().addScaledVector(lead, .046), mid = onBoom(1.16, -.09);
-      const slack = b.flap * .10 + .01;
-      const over = V(FX, .408, -Math.sin(b.rudder) * .595), c0 = over.z < tz ? -FZ : FZ, q = clamp((over.z - c0) / (tz - c0 || 1), 0, 1); over.y = Math.max(over.y, lerp(.29, apex.y, q)); over.x = lerp(FX, apex.x, q);   // and it rides over the tiller
-      this.rope.trav.set([V(FX, .29, -FZ), ...[apex, over].sort((m, n) => m.z - n.z), V(FX, .29, FZ)]);
-      this.rope.sheet.set([...sag(top, aft, slack * .5 * Math.min(1, top.distanceTo(aft)), 4), ...sag(onBoom(2.55, -.07), onBoom(1.21, -.07), .02, 4), mid, ...sag(mid, rat, slack, 5), ...sag(rat, this.sailor.handF, .05, 4), this.sailor.handF.clone().add(V(-.03, -.12, 0)), V(-.35, .16, -.06), V(-.62, .10, .05)]);
-      const vk = onBoom(.60, -.045), vb = V(1.07, .44, 0), mv = vk.clone().lerp(vb, .45);
-      this.rope.vang1.set([vk, mv]); this.rope.vang2.set([mv.clone().add(V(0, 0, .018)), vb.clone().add(V(0, 0, .018))]); this.rope.vang3.set([mv.clone().add(V(0, 0, -.018)), vb.clone().add(V(0, 0, -.018))]);
-      const drop = .10 * b.ctl.cunningham, cg = this.at(1, 1); this.rope.cun.set([V(cg.x, 1.13 - drop, cg.z), V(1.05, 1.02, .035), V(1.03, .46, .05), V(.86, .335, .065)]);
-      this.rope.out.set([onBoom(b.rig.foot - .04 - .05 * (1 - b.ctl.outhaul), .055), onBoom(2.70, .05), onBoom(1.08, .045), onBoom(.06, .04), V(1.03, .46, -.05)]);
-      this.lines = { sheet: [top, aft, mid, rat, this.sailor.handF.clone()], vang: [vk, vb], cunningham: [V(cg.x, 1.13 - drop, cg.z), V(1.05, 1.02, .035), V(1.03, .46, .05), V(.86, .335, .065)], outhaul: [onBoom(2.70, .055), onBoom(.06, .04), V(1.03, .46, -.05)], board: [V(.25, .30, 0), V(.25, .52 + .62 * (1 - b.ctl.board), 0)] };
+      this.rigging(b, { M, dir, side, onBoom, T, over, tw });
       this.uni.uSunV.value.copy(this.world.sun).transformDirection(this.world.cam.matrixWorldInverse);
       this.uni.uWrinkle.value = clamp(.10 + .55 * sh.bend + .25 * Math.min(1, b.load) - .95 * b.ctl.cunningham, 0, .5);
     }
+    /** Every rope and every loose block, in the order the rigging guide leads them. */
+    rigging(b, { M, dir, side, onBoom, T, over, tw }) {
+      const hw = this.hw, R = this.rope, cam = this.world.cam, far = cam ? cam.getWorldPosition(V()).distanceTo(this.g.position) : 5, px = cam && cam.isPerspectiveCamera ? 2 * Math.tan(cam.fov * D / 2) * far / (innerHeight || 800) : .004;
+      for (const k in R) if (k !== 'leech') R[k].thin = Math.min(.0085, px * .55); 
+      const near = this.small.visible = this.close || far < 35; for (const id of ['aft', 'fwd', 'ratchet', 'trav', 'trav2']) hw[id].visible = this.close || far < 60;      // less than a pixel beyond that
+      const up = V(0, 1, 0), c = b.ctl, E = AT.trav, mat = new THREE.Matrix4();
+      /** Puts a block at its hook with its wheel along `load`, axle n. Gives its wheel for reeve(), and the becket. */
+      const hang = (id, type, hook, load, n, r) => {
+        const [groove, reach, becket] = BLK[type], y = load.clone().normalize(), z = n.clone().addScaledVector(y, -n.dot(y)).normalize(), x = y.clone().cross(z); hw[id].position.copy(hook); hw[id].quaternion.setFromRotationMatrix(mat.makeBasis(x, y, z));
+        const at = hook.clone().addScaledVector(y, reach); return { c: at, n: z, r: groove + r, eye: becket && hook.clone().addScaledVector(y, reach + becket) };
+      };
+      const both = (at, a, b, wa = 1) => unit(at, a).multiplyScalar(wa).add(unit(at, b)), axle = (at, i, o) => unit(at, i).cross(unit(at, o)).normalize();
+
+      /** The way down from a to b beside the mast: on side q of the vang and never through the mast, until it is under the vang fitting. */
+      const past = (a, b2, q) => { const out = [], y1 = Math.max(.430, b2.y + .02); for (let e = 1; e < 10; e++) {
+        const y = lerp(a.y, y1, e / 9), p = a.clone().lerp(b2, (a.y - y) / (a.y - b2.y)), A = this.mastAt(y - .02, b), rel = p.clone().sub(A); let d = rel.dot(dir), w = rel.dot(side) * q; if (w < .0225) { w = .0225; d = Math.max(d, .052 - .03 * smooth(.5, .7, y)); }
+        const l = Math.hypot(d, w); if (l < .0362) { d *= .0362 / l; w *= .0362 / l; } out.push(A.addScaledVector(dir, d).addScaledVector(side, w * q).setY(y)); } return out; };
+      /** Along the top of the boom, which may be bent. */
+      const lie = (d0, d1, y0, y1, s0 = 0, s1 = 0, n = 6) => Array.from({ length: n - 1 }, (_, i) => { const e = (i + 1) / n; return onBoom(lerp(d0, d1, e), lerp(y0, y1, e), lerp(s0, s1, e)); });
+
+      /* mainsheet: becket of the end block, traveller block, end block, eye strap, forward block, ratchet block, hand; a knot in the tail */
+      const { P1, top, lead, hook } = T, aboard = this.g.children[1].visible && !this.sailor.off, rs = R.sheet.r, strap = onBoom(1.765, -.0415), P2 = onBoom(1.159, -.0405), hand = aboard ? this.sailor.handF.clone() : V(-.0685, .3285, -.012), slack = b.flap * .10 + .006;
+      const an = axle(P1, hook, strap), aft = hang('aft', 'Becket', P1, T.load, an, rs), low = hang('trav2', 'Main', hook, unit(hook, aft.c), an, rs), wide = clamp((low.c.distanceTo(aft.c) - .1) / .5, 0, 1);
+      const fd = both(P2, strap, AT.eye), fwd = hang('fwd', 'Main', P2, fd, axle(P2, strap, AT.eye), rs), rn = axle(AT.eye, fwd.c, hand), ra = hang('ratchet', 'Ratchet', AT.eye, both(AT.eye, fwd.c, hand, 1.2).add(V(0, .5, 0)), rn, rs);
+      R.sheet.set(reeve([{ p: knot(aft.eye, 2.1), sag: slack * .3 * wide }, { ...low, sag: slack * .3 * wide }, aft, { p: strap, sag: .004 }, { ...fwd, sag: slack }, ...(aboard ? [{ ...ra, sag: .03 }, hand, hand.clone().add(V(-.03, -.12, 0)), V(-.35, .16, -.06), V(-.50, .100, -.02), knot(V(-.62, .098, .05), 2.1)] : [ra, hand, ...this.spare])]));
+      { /* traveller line: the tight shape over the tiller and through its block */
+        const P = [V(E.x, E.y, -E.z), V(0, over, T.zt - tw), V(0, over, T.zt + tw), top.clone(), V(E.x, E.y, E.z)].sort((m, n) => m.z - n.z), H = [];
+        for (const q of P) { while (H.length > 1) { const [m, n] = H.slice(-2); if ((n.y - m.y) * (q.z - m.z) <= (q.y - m.y) * (n.z - m.z)) H.pop(); else break; } H.push(q); }
+        for (const q of H) if (!q.x) q.x = lerp(E.x, top.x, q.z < top.z ? (q.z + E.z) / (top.z + E.z) : (E.z - q.z) / (E.z - top.z));
+        const at = Math.max(1, H.findIndex(q => q.z === top.z)), c = top.clone().addScaledVector(lead, -.011), n = unit(c, H[at - 1]).cross(unit(c, H[at + 1])); if (n.length() < .03) n.set(-1, 0, 0);
+        const w = hang('trav', 'Small', hook, lead.clone().negate(), n.normalize(), R.trav.r); R.trav.set(reeve([...H.slice(0, at), w, ...H.slice(at + 1)]));
+      }
+      this.lines = { sheet: [top, aft.c, strap, fwd.c, ra.c, hand], board: [AT.slot.clone(), AT.slot.clone().add(V(.10 + Math.sin(RAKE) * LIFT * (1 - c.board), .12 + Math.cos(RAKE) * LIFT * (1 - c.board), 0))] };
+
+      if (!near) return;
+
+      /* vang, from the fitting on the mast to the key under the boom. The Dyneema turns once round each and pulls on a double block; the control line does the rest */
+      const tang = this.mastAt(TANG, b).addScaledVector(dir, .048), key = onBoom(.519, -.034), Y = unit(tang, key), Z = side.clone().negate().addScaledVector(Y, side.dot(Y)).normalize(), X = Y.clone().cross(Z).normalize(), F = (x, y, z = 0) => tang.clone().addScaledVector(X, x).addScaledVector(Y, y).addScaledVector(Z, z);
+      hw.vfit.position.copy(tang); hw.vfit.quaternion.setFromRotationMatrix(mat.makeBasis(X, Y, Z)); const down = Y.clone().negate();
+      const kb = hang('key', 'MicroBecket', key, down, side, R.vang1.r), hold = F(-.008, .175 + .13 * (1 - c.vang)), db = hang('casc', 'Double', hold, down, side, R.vang2.r), W = (x, y, z, r) => ({ c: F(x, y, z), n: side, r }), rv = R.vang2.r, half2 = q => ({ ...db, c: db.c.clone().addScaledVector(Z, q * .0039) });
+      R.vang1.set(reeve([knot(kb.eye, 2.3), W(.024, .086, 0, .0105), kb, knot(hold, 2.3)]));
+      const cam2 = F(.044, .047), pull = F(.072, .056), s0 = pull.clone().addScaledVector(dir, .045).addScaledVector(side, .012).setY(pull.y - .034), at = (d, y, w) => s0.clone().addScaledVector(dir, d).addScaledVector(side, w).setY(Math.max(.375, s0.y + y));
+      R.vang2.set([...reeve([knot(db.eye, 2), W(-.004, .044, .0047, .008 + rv), half2(1), W(-.004, .044, -.0047, .008 + rv), half2(-1), W(-.008, .017, 0, .007 + rv), cam2]), ...curve([pull, pull.clone().lerp(s0, .5).setY(lerp(pull.y, s0.y, .4)), s0], 6), knot(s0, 2.1), ...curve([s0, at(.024, -.022, .012), at(.052, -.050, .006), at(.050, -.062, -.008), at(.020, -.034, -.010), s0], 16)]);
+      this.lines.vang = [key, tang.clone()];
+
+      /* cunningham, on the port side: Dyneema from the vang pin through the ring in the sail to a block, which the control line pulls down */
+      const ring = this.onSail(.036, .016), n = ring.n.multiplyScalar(Math.sign(ring.n.dot(side)) || 1), rel = ring.p.clone().sub(onBoom(.074)), rx = rel.dot(side), ry = rel.y, wrap = q => { const t = Math.atan2(ry, rx * q) - Math.acos(Math.min(1, .0332 / Math.hypot(rx, ry))); return [0, .5, 1].map(e => onBoom(.064 + .010 * e, .0332 * Math.sin(t * e), q * .0332 * Math.cos(t * e))); }, h1 = M.clone().addScaledVector(dir, .060).addScaledVector(side, -.041).setY(.892 - .10 * c.cunningham);
+      const out45 = dir.clone().multiplyScalar(.72).addScaledVector(side, -.694), foot = this.mastAt(.392, b).addScaledVector(out45, .0405), lb = hang('cunLow', 'Micro', foot, unit(foot, h1), out45.clone().negate(), R.cun2.r), cu = hang('cunUp', 'MicroBecket', h1, unit(h1, lb.c), side, R.cun2.r), wheel = q => ({ c: V(AT.deck.x, AT.deck.y, q * AT.deck.z), n: V(0, 0, 1), r: .008 + R.cun2.r }), jaws = q => [V(AT.cam.x + .028, AT.cam.y + .003, q * AT.cam.z), V(AT.cam.x, AT.cam.y, q * AT.cam.z), ...this.tails.map(p => V(p.x, p.y, q * p.z))];
+      R.cun1.set([knot(tang.clone().addScaledVector(side, .0165), 1.8), ...wrap(1), ring.p.clone().addScaledVector(n, .006), ring.p.clone().addScaledVector(n, -.006), ...wrap(-1).reverse(), knot(h1, 2)]);
+      R.cun2.set(reeve([knot(cu.eye, 1.9), lb, cu, ...past(cu.c, wheel(-1).c, -1), wheel(-1), ...jaws(-1)]));
+      this.rings[0].position.copy(ring.p); this.rings[0].quaternion.setFromUnitVectors(V(0, 0, 1), n);
+      this.lines.cunningham = [ring.p, h1, cu.c, V(AT.deck.x, AT.deck.y, -AT.deck.z), V(AT.cam.x, AT.cam.y, -AT.cam.z)];
+
+      /* outhaul, on the starboard side: Dyneema from the end of the boom through the clew and back, to blocks along the boom, then down past the mast */
+      const cl = this.onSail(.984, .0075), d1 = 1.90 - .14 * c.outhaul, Yb = onBoom(1, 0).sub(onBoom(0, 0)).normalize(), ro = R.out2.r, h3 = this.mastAt(.966, b).addScaledVector(side, .036).addScaledVector(dir, .010);
+      const o1 = hang('out1', 'MicroBecket', onBoom(d1, .037, .006), Yb.clone().negate(), up, ro), o2 = hang('out2', 'Micro', onBoom(1.632, .037, .002), Yb, up, ro), dk = V(AT.deck.x, AT.deck.y, AT.deck.z), fall = past(h3, dk, 1), in3 = onBoom(.11, .0318, .010), o3 = hang('out3', 'Micro', h3, both(h3, in3, fall[2]), axle(h3, in3, fall[2]), ro);
+      R.out1.set([knot(onBoom(2.785, .040, 0), 2), cl.p.clone().addScaledVector(cl.n, .005), cl.p.clone().addScaledVector(cl.n, -.005), onBoom(2.7935, .036, -.009), onBoom(2.7955, .036, 0), onBoom(2.7935, .036, .009), ...lie(2.7935, d1, .036, .037, .009, .006), knot(onBoom(d1, .037, .006), 2)]);
+      R.out2.set(reeve([knot(o1.eye, 1.9), { ...o2, dir: 1 }, { ...o1, dir: 1 }, onBoom(1.67, .0252, .0205), onBoom(1.53, .0240, .0215), ...lie(1.53, .11, .0240, .0318, .0215, .010, 9), in3, o3, ...fall, wheel(1), ...jaws(1)]));
+      this.rings[1].position.copy(cl.p); this.rings[1].quaternion.setFromUnitVectors(V(0, 0, 1), cl.n);
+      { const d = M.distanceTo(V(cl.p.x, M.y, cl.p.z)), a = .0342; R.clew.set([cl.p, ...Array.from({ length: 19 }, (_, i) => { const t = .75 + i / 18 * 4.783; return onBoom(d, a * Math.cos(t), a * Math.sin(t)); }), cl.p.clone()]); }
+      this.lines.outhaul = [cl.p, onBoom(1.9, .037), o3.c, dk, V(AT.cam.x, AT.cam.y, AT.cam.z)];
+
+      /* shock cord from the corner of the daggerboard to the deck: the board stays with the boat in a capsize */
+      const eye = AT.hole.clone().add(this.board.position); R.hold.set(reeve([{ p: knot(eye.add(V(0, 0, .0140)), 1.8), sag: .010 }, knot(AT.base.clone(), 1.6)]));
+    }
+    /** A point of the cloth, and which way it faces there. u along the foot, h up the luff. */
+    onSail(u, h) {
+      const i = Math.min(NU - 1, Math.floor(u * NU)), j = Math.min(NV - 1, Math.floor(h * NV)), a = this.at(i, j), b = this.at(i + 1, j), c = this.at(i, j + 1), d = this.at(i + 1, j + 1), x = u * NU - i, y = h * NV - j;
+      return { n: b.clone().sub(a).cross(c.clone().sub(a)).normalize(), p: a.lerp(b, x).lerp(c.lerp(d, x), y) };
+    }
     /** Brighten the line being worked. */
-    glow(id) { const m = { sheet: ['sheet'], vang: ['vang1', 'vang2', 'vang3'], cunningham: ['cun'], outhaul: ['out'] }; for (const k in m) for (const r of m[k]) this.rope[r].mesh.material.emissive.setHex(k === id ? LINES[k] : 0); }
+    glow(id) { const m = { sheet: ['sheet'], vang: ['vang1', 'vang2'], cunningham: ['cun1', 'cun2'], outhaul: ['out1', 'out2'] }; for (const k in m) for (const r of m[k]) this.rope[r].mesh.material.emissive.setHex(k === id ? LINES[k] : 0); }
     shapeSail(b, dt, t, bs, rise) {
       const A = this.arr, sh = b.shape, k = 1 - Math.exp(-dt * 9), n = b.rig.strips.length, p = V();
       for (let j = 0; j <= NV; j++) {
@@ -267,16 +376,16 @@
         const fill = lerp(s0.fill, s1.fill, w), dir = lerp(s0.dir || bs, s1.dir || bs, w) * Math.max(fill, .12);
         this.belly[j] += (dir - this.belly[j]) * k; this.flut[j] += ((1 - fill) - this.flut[j]) * k;
         const th = b.boom + bs * P.twistAt(sh, h), c = b.rig.chordAt(h) * (1 - .02 * (1 - b.ctl.outhaul) * (1 - h)), ct = Math.cos(th), st = Math.sin(th), cam = P.camberAt(sh, h) * c, dp = sh.draft;
-        this.mastAt(.95 + h * b.rig.luff, b, p); const fl = this.flut[j] * c * .085 * Math.min(1.5, .4 + b.aws / 8), y0 = p.y + (h < .001 ? 0 : 0);
+        this.mastAt(SAIL + h * b.rig.luff * .999, b, p); const fl = this.flut[j] * c * .085 * Math.min(1.5, .4 + b.aws / 8), foot = Math.exp(-h * 28), y0 = p.y;
         for (let i = 0; i <= NU; i++) {
           const u = i / NU, z = u < dp ? (2 * dp * u - u * u) / (dp * dp) : (1 - 2 * dp + 2 * dp * u - u * u) / ((1 - dp) * (1 - dp));
-          const flap = fl * u * (Math.sin(u * 7.5 - t * 15 + h * 5) + .5 * Math.sin(u * 13 - t * 23 + h * 11)), off = cam * z * this.belly[j] + flap;
+          const flap = fl * u * (1 - foot * u) * (Math.sin(u * 7.5 - t * 15 + h * 5) + .5 * Math.sin(u * 13 - t * 23 + h * 11)), off = cam * z * this.belly[j] + flap;
           const o = (j * (NU + 1) + i) * 3, shelf = h < .03 ? Math.sin(Math.PI * u) * .03 : 0;
-          A[o] = p.x - ct * c * u + st * off; A[o + 1] = y0 + (u * c * Math.sin(rise) - this.bow * (u * c / 2.6) ** 2) * (1 - h) + shelf; A[o + 2] = p.z + st * c * u + ct * off;
+          A[o] = p.x - ct * c * u + st * off; A[o + 1] = y0 + (u * c * Math.sin(rise) - this.bow * (u * c / 2.6) ** 2) * (1 - h) + shelf - foot * (.016 * u + .030 * b.ctl.cunningham * Math.max(0, 1 - 2.2 * u) ** 2); A[o + 2] = p.z + st * c * u + ct * off;
         }
       }
       this.geo.attributes.position.needsUpdate = true; this.geo.computeVertexNormals();
-      this.sleeve.set(Array.from({ length: 24 }, (_, i) => this.mastAt(.98 + (b.rig.luff + .01) * i / 23, b)));
+      this.sleeve.set(Array.from({ length: 24 }, (_, i) => this.mastAt(SAIL - .030 * b.ctl.cunningham * (1 - i / 23) ** 6 + (b.rig.luff - .006) * i / 23, b)));
       /* telltales: stream aft when attached, lift on the windward side when luffing, droop to leeward when stalled */
       const N = this.geo.attributes.normal.array;
       for (const q of this.tales) {

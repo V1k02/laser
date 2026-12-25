@@ -703,7 +703,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       this.camera(dt); if (!$('brief').hidden) this.brief(dt); const N = this.nav = this.race ? this.guidance() : null; if (this.race) this.guide.update(N && N.s, this.ui.hide.includes('route') ? null : N && N.way, this.sea, this.time, this.race.t >= 0, this.w < this.h, N && N.d); this.world.sync(run, this.wind, this.sea, m, boats);
       if (this.level && this.rivals.length) this.levelWater();
       this.renderer.shadowMap.needsUpdate = true;
-      const buf = this.renderer.getDrawingBufferSize(this._sz || (this._sz = new THREE.Vector2())); this.world.renderReflection(this.cam, buf.x, buf.y, [this.view.wake.mesh, this.guide.g, ...(this.water ? [this.water.g] : []), ...this.rivals.map(r => r.view.wake.mesh)]);
+      const buf = this.renderer.getDrawingBufferSize(this._sz || (this._sz = new THREE.Vector2())); this.world.renderReflection(this.cam, buf.x, buf.y, [this.view.wake.mesh, this.view.small, this.guide.g, ...(this.water ? [this.water.g] : []), ...this.rivals.flatMap(r => [r.view.wake.mesh, r.view.small])]);
       this.renderer.render(this.scene, this.cam); if (this.race && this.race.net || this.level && this.rivals.length) this.tags(); this.sound.update(m, this.time);
       this.drawRope(dt); if ((this.uiN = (this.uiN || 0) + 1) % 3 === 0) this.hud(dt * 3);
     }
@@ -733,7 +733,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     photo() {
       const b = this.me, w = b.windward || 1, a = b.heading + Math.PI * .5 * w + .5 * w, C = this.cam, c = document.createElement('canvas'), el = this.renderer.domElement, keep = [C.aspect, C.fov], buf = this.renderer.getDrawingBufferSize(new THREE.Vector2()); c.width = 320; c.height = 240;
       C.position.set(b.x + Math.sin(a) * 9.5, b.y + 1.9, b.z - Math.cos(a) * 9.5); C.up.set(0, 1, 0); C.lookAt(b.x, b.y + 2.9, b.z); C.clearViewOffset(); C.aspect = 4 / 3; C.fov = 40; C.updateProjectionMatrix(); C.updateMatrixWorld(); C.matrixWorldInverse.copy(C.matrixWorld).invert();
-      this.view.update(b, 1e-4, true); this.world.sync(0, this.wind, this.sea, b, [b]); this.renderer.shadowMap.needsUpdate = true; this.world.renderReflection(C, buf.x, buf.y, [this.view.wake.mesh, this.guide.g]); this.renderer.render(this.scene, C);
+      this.view.update(b, 1e-4, true); this.world.sync(0, this.wind, this.sea, b, [b]); this.renderer.shadowMap.needsUpdate = true; this.world.renderReflection(C, buf.x, buf.y, [this.view.wake.mesh, this.view.small, this.guide.g]); this.renderer.render(this.scene, C);
       c.getContext('2d').drawImage(el, 0, 0, 320, 240); [C.aspect, C.fov] = keep; C.updateProjectionMatrix(); return c.toDataURL('image/jpeg', .82);
     }
     camera(dt) {

@@ -7,7 +7,7 @@
   const REST = { sheet: .80, vang: .45, cunningham: .2, outhaul: .5, board: 1, tiller: .5 };
 
   /* Where a part is found in the model. h: fittings moulded into the hull mesh, by material and position; s: patches of the sail, as fractions of the foot and the luff. */
-  const h = (mats, f) => ({ in: 'HullMesh', mats, f }), of = (name, mats, f) => ({ in: name, mats, f }), rope = (...r) => ({ rope: r }), s = (f, cut) => ({ cloth: f, cut });   // f picks the triangles roughly, cut trims them to the line
+  const h = (mats, f) => ({ in: 'HullMesh', mats, f }), of = (name, mats, f) => ({ in: name, mats, f }), rope = (...r) => ({ rope: r }), s = (f, cut) => ({ cloth: f, cut }), hw = (...n) => ({ hw: n });   // f picks the triangles roughly, cut trims them to the line
   const well = (x, y, z) => x < .02 && x > -1.42 && y < .235 && Math.abs(z) < .4, seat = (x, y, z) => x < .02 && x > -1.42 && Math.abs(z) > .28 && !well(x, y, z);
   /* view: how many metres to show, then the bearing and height to look from, in degrees. 180 is from astern, -90 from port. */
   const PARTS = [
@@ -18,45 +18,43 @@
       does: tr`This is your seat. The rounded edge lets you lean out over the water without it digging into your legs.`, use: tr`Sit on the windward side, opposite the sail, just behind the front of the cockpit. Slide out as the wind gets stronger.` },
     { id: 'cockpit', name: tr`Cockpit`, src: [h('Nonskid', (x, y) => y < .2), h('Deck', (x, y, z) => well(x, y, z))], at: () => V(-.42, .09, .14), view: [2.2, -140, 48],
       does: tr`The well in the middle for your feet and the spare rope.`, use: tr`Keep the end of the mainsheet loose on the floor and out from under your feet, so it can run out in a gust.` },
-    { id: 'strap', name: tr`Hiking strap`, src: [h('Webbing')], at: () => V(-.7, .2, 0), view: [1.9, -130, 42],
+    { id: 'strap', name: tr`Hiking strap`, src: [h('Webbing'), h('Rope', x => x > -1.36), h('Steel', (x, y) => x < -1.34 && x > -1.38)], at: () => V(-.7, .2, 0), view: [1.9, -130, 42],
       does: tr`Holds your feet, so you can lean your whole body out to keep the boat flat.`, use: tr`Hook both feet under it before you lean back. Check its knots before you go out, because it holds all your weight.` },
     { id: 'bailer', name: tr`Self-bailer`, src: [h('Steel', (x, y) => x > -1.3 && x < -1 && y < .16)], at: () => V(-1.17, .1, 0), view: [1, -150, 52],
       does: tr`A small hatch in the floor that sucks water out of the cockpit while the boat is moving.`, use: tr`Push it down once you are sailing. Pull it up before you stop or land, or water comes in and the beach breaks it.` },
-    { id: 'case', name: tr`Daggerboard case`, src: [h('BlackPlastic', (x, y, z) => x > .1 && x < .55 && Math.abs(z) < .04)], at: () => V(.5, .36, 0), view: [1.3, -120, 45],
+    { id: 'case', name: tr`Daggerboard case`, src: [h('Trunk'), h('Deck', (x, y, z) => y > .325 && x > .06 && x < .49 && Math.abs(z) < .036), h('BlackPlastic', (x, y, z) => x > .04 && x < .08)], at: () => V(.468, .335, 0), view: [1.3, -120, 45],
       does: tr`The slot through the hull that the daggerboard slides in.`, use: tr`Rinse sand out of it after sailing. Sand in here scratches the board and makes it stick.` },
     { id: 'step', name: tr`Mast step`, src: [h('BlackPlastic', (x, y, z) => x > 1.04 && x < 1.2 && Math.abs(z) < .07)], at: () => V(1.12, .4, -.05), view: [1.1, -110, 38],
       does: tr`The hole in the deck that the foot of the mast stands in. Nothing else holds the mast up.`, use: tr`Clean the hole and the end of the mast before you rig. Grit in here slowly grinds through the hull.` },
-    { id: 'cleats', name: tr`Cleats and deck blocks`, src: [h('Steel BlackPlastic', (x, y, z) => x > .7 && x < .92 && Math.abs(z) < .13)], at: () => V(.78, .4, 0), view: [1.1, -130, 45],
+    { id: 'cleats', name: tr`Cleats and deck blocks`, src: [h('Steel BlackPlastic', (x, y, z) => x > .6 && x < 1.04 && Math.abs(z) < .06)], at: () => V(.665, .385, .024), view: [1.1, -130, 45],
       does: tr`The blocks lead the outhaul and the cunningham back to you. The cleats grip the ropes and hold them.`, use: tr`Pull the rope towards you and down into the jaws to lock it. Pull it up and out to let it go.` },
-    { id: 'grab', name: tr`Grab rails`, src: [h('BlackPlastic', (x, y, z) => x > -.66 && x < -.36 && Math.abs(z) > .5)], at: () => V(-.51, .305, -.56), view: [1.4, -112, 32],
-      does: tr`Handles on both side decks.`, use: tr`Hold on here when you climb in from the water, and when you lift or launch the boat.` },
-    { id: 'eye', name: tr`Bow eye`, src: [h('Steel', x => x > 1.85)], at: () => V(1.9, .415, 0), view: [1.1, -50, 28],
+    { id: 'eye', name: tr`Bow eye`, src: [h('Steel', x => x > 1.7)], at: () => V(1.81, .41, 0), view: [1.1, -50, 28],
       does: tr`A strong metal loop at the front of the boat.`, use: tr`Tie the painter here. That is the rope for towing the boat and for tying it to a dock.` },
 
     { group: tr`Steering and foils` },
-    { id: 'tiller', name: tr`Tiller`, src: [of('Rudder', 'Carbon BlackPlastic')], at: v => v.rudder.localToWorld(V(.55, .367, 0)), view: [2.5, -158, 34], ctl: 'tiller', ends: [tr`Left#to`, tr`Right#to`],
+    { id: 'tiller', name: tr`Tiller`, src: [of('Rudder', 'Carbon BlackPlastic Rope')], at: v => v.rudder.localToWorld(V(.62, .35, 0)), view: [2.5, -158, 34], ctl: 'tiller', ends: [tr`Left#to`, tr`Right#to`],
       does: tr`The stick that turns the rudder. The boat turns the opposite way to the tiller.`, use: tr`Push it to the left and the boat goes right. Move it gently, because a hard push works like a brake.` },
     { id: 'ext', name: tr`Tiller extension`, src: [{ in: 'TillerExt' }], at: v => v.ext.localToWorld(V(.75, 0, 0)), view: [2, -140, 38],
       does: tr`A long handle on a joint. With it you can steer while you lean out over the side.`, use: tr`Hold it across your body in the hand nearer the back of the boat, like a microphone. The other hand has the mainsheet.` },
-    { id: 'rudder', name: tr`Rudder`, src: [of('Rudder', 'Foil')], at: v => v.rudder.localToWorld(V(-.08, -.42, 0)), view: [2.2, -140, 6], ctl: 'tiller', ends: [tr`Left#to`, tr`Right#to`],
+    { id: 'rudder', name: tr`Rudder`, src: [of('Rudder', 'Foil')], at: v => v.rudder.localToWorld(V(-.22, -.12, 0)), view: [2.2, -140, 6], ctl: 'tiller', ends: [tr`Left#to`, tr`Right#to`],
       does: tr`The blade in the water at the back. It steers the boat, and it needs speed to work.`, use: tr`Pull the blade all the way down when the water is deep enough. If the tiller suddenly feels heavy, the blade has probably come up.` },
-    { id: 'head', name: tr`Rudder head`, src: [of('Rudder', 'Aluminium')], at: v => v.rudder.localToWorld(V(-.05, .2, -.03)), view: [1.3, -140, 14],
+    { id: 'head', name: tr`Rudder head`, src: [of('Rudder', 'Aluminium')], at: v => v.rudder.localToWorld(V(-.105, .22, -.014)), view: [1.3, -140, 14],
       does: tr`The metal frame that holds the rudder blade and the tiller.`, use: tr`Push the tiller right through it and put the pin in, so that it cannot slide out.` },
-    { id: 'pintles', name: tr`Rudder fittings`, src: [h('Steel', x => x < -2.05), of('Rudder', 'Steel')], at: () => V(-2.125, .2, -.03), view: [1, -112, 12],
+    { id: 'pintles', name: tr`Rudder fittings`, src: [h('Steel BlackPlastic', x => x < -2.05), of('Rudder', 'Steel', x => x > -.09)], at: () => V(-2.14, .235, -.012), view: [1, -112, 12],
       does: tr`The hinge the rudder hangs on. The pins on the rudder are pintles and the rings on the hull are gudgeons.`, use: tr`Drop the pins into the rings and check that the clip has snapped over. Without the clip the rudder falls off in a capsize.` },
-    { id: 'board', name: tr`Daggerboard`, src: [{ in: 'Daggerboard' }], at: v => v.board.localToWorld(V(0, -.75, 0)), view: [3, -100, 5], ctl: 'board', ends: [tr`Up#board`, tr`Down#board`],
+    { id: 'board', name: tr`Daggerboard`, src: [{ in: 'Daggerboard' }], at: v => v.board.localToWorld(V(-.12, -.50, 0)), view: [3, -100, 5], ctl: 'board', ends: [tr`Up#board`, tr`Down#board`],
       does: tr`The fin under the boat. It stops the wind pushing the boat sideways, and you stand on it to right the boat after a capsize.`, use: tr`All the way down to sail upwind, about half up to sail downwind. Pull it out before you reach the beach.` },
 
     { group: tr`Mast and boom` },
-    { id: 'mast', name: tr`Lower mast`, src: [of('Mast', '', (x, y) => y < 2.82)], at: v => v.mastAt(.62, v.b), view: [4.2, -105, 10],
+    { id: 'mast', name: tr`Lower mast`, src: [of('Mast', 'Aluminium BlackPlastic', (x, y) => y < 2.82)], at: v => v.mastAt(.62, v.b), view: [4.2, -105, 10],
       does: tr`The bottom half of the mast. It bends when you pull the vang or the mainsheet hard, and that makes the sail flatter.`, use: tr`It is the part that changes between the classes. The ILCA 4 and 6 use shorter ones than the ILCA 7.` },
-    { id: 'top', name: tr`Upper mast`, src: [of('Mast', '', (x, y) => y >= 2.82)], at: v => v.mastAt(v.b.rig.mast - .9, v.b), view: [4.2, -105, 4],
+    { id: 'top', name: tr`Upper mast`, src: [of('Mast', 'Aluminium BlackPlastic', (x, y) => y >= 2.82)], at: v => v.mastAt(v.b.rig.mast - .9, v.b), view: [4.2, -105, 4],
       does: tr`The top half of the mast. It pushes into the lower mast and is the same in all three classes.`, use: tr`Push it all the way in and wrap tape around the joint, so it cannot twist or pull apart in a capsize.` },
-    { id: 'boom', name: tr`Boom`, src: [of('Boom', 'Aluminium')], at: v => v.boom.localToWorld(V(-1.75, .03, 0)), view: [3.6, -112, 14], ctl: 'sheet', ends: [tr`Out#sheet`, tr`In#sheet`],
+    { id: 'boom', name: tr`Boom`, src: [of('Boom', 'Aluminium')], at: v => v.boom.localToWorld(V(-2.1, .0, .03)), view: [3.6, -112, 14], ctl: 'sheet', ends: [tr`Out#sheet`, tr`In#sheet`],
       does: tr`Holds the bottom of the sail out. It swings across the boat every time you tack or gybe.`, use: tr`Duck when you turn. In a gybe it comes over fast, so get your head down before it moves.` },
-    { id: 'goose', name: tr`Gooseneck`, src: [of('Boom', 'Steel', x => x > -.1)], at: v => v.boom.localToWorld(V(.02, .02, 0)), view: [1.1, -105, 16], ctl: 'sheet', ends: [tr`Out#sheet`, tr`In#sheet`],
+    { id: 'goose', name: tr`Gooseneck`, src: [of('Boom', 'Steel', x => x > -.1), of('Mast', 'Steel', (x, y) => y > .85)], at: v => v.boom.localToWorld(V(-.055, .024, 0)), view: [1.1, -105, 16], ctl: 'sheet', ends: [tr`Out#sheet`, tr`In#sheet`],
       does: tr`The joint between the mast and the boom. It lets the boom swing and lift.`, use: tr`Slide the boom onto the pin after the sail is up, then rig the vang to hold it there.` },
-    { id: 'blocks', name: tr`Boom blocks`, src: [of('Boom', 'Steel BlackPlastic', (x, y) => y < -.035 && x < -1)], at: v => v.boom.localToWorld(V(-2.6, -.07, 0)), view: [2.6, -140, 12],
+    { id: 'blocks', name: tr`Boom blocks`, src: [hw('aft', 'fwd'), of('Boom', 'Steel', (x, y) => y < 0 && x < -1)], at: v => v.lines.sheet[1].clone(), view: [2.6, -140, 12],
       does: tr`Pulleys that lead the mainsheet along the boom. They make the sail easier to pull in.`, use: tr`Check that the rope runs freely through both before you launch. When the back one touches the traveller block, the sail is all the way in.` },
 
     { group: tr`Sail` },
@@ -84,17 +82,17 @@
     { group: tr`Ropes` },
     { id: 'sheet', name: tr`Mainsheet`, src: [rope('sheet')], line: 1, at: v => v.lines.sheet[0].clone().lerp(v.lines.sheet[1], .5), view: [3.4, -138, 18], ctl: 'sheet', ends: [tr`Out#sheet`, tr`In#sheet`],
       does: tr`The rope you use the most. It pulls the sail in and lets it out.`, use: tr`Keep it in your hand all the time. Pull in to go upwind and let out to go downwind. In a gust, let some out to stay flat.` },
-    { id: 'ratchet', name: tr`Ratchet block`, src: [h('Steel BlackPlastic', (x, y, z) => x > -.09 && x < .05 && Math.abs(z) < .06 && y > .24)], at: () => V(-.02, .42, 0), view: [1.2, -128, 26],
+    { id: 'ratchet', name: tr`Ratchet block`, src: [hw('ratchet'), h('Steel', (x, y, z) => x > -.05 && x < .02 && Math.abs(z) < .06 && y > .24)], at: v => v.lines.sheet[4].clone(), view: [1.2, -128, 26],
       does: tr`A pulley that turns one way and grips the other way. It takes a lot of the pull off your hand.`, use: tr`Switch it on when it is windy. Switch it off in light wind, so the rope can run out easily.` },
-    { id: 'trav', name: tr`Traveller`, src: [rope('trav'), h('Steel', (x, y, z) => x < -1.4 && x > -1.7 && Math.abs(z) > .4), h('BlackPlastic', x => x < -1.56)], line: 1, at: v => v.lines.trav, view: [2, -150, 28],
+    { id: 'trav', name: tr`Traveller`, src: [rope('trav'), h('Rope', x => x < -1.36), h('BlackPlastic', x => x < -1.36 && x > -2.05)], line: 1, at: v => v.lines.trav.clone(), view: [2, -150, 28],
       does: tr`The rope that crosses the back of the boat, over the tiller. The mainsheet slides along it from side to side.`, use: tr`Pull it very tight and lock it in its cleat. Then the boom can go down low and out to the side when you pull the sail in.` },
-    { id: 'tblock', name: tr`Traveller block`, src: [{ obj: 'trav' }], at: v => v.trav.position.clone(), view: [1.1, -140, 16], ctl: 'sheet', ends: [tr`Out#sheet`, tr`In#sheet`],
+    { id: 'tblock', name: tr`Traveller block`, src: [hw('trav', 'trav2')], at: v => v.trav.position.clone(), view: [1.1, -140, 16], ctl: 'sheet', ends: [tr`Out#sheet`, tr`In#sheet`],
       does: tr`Two pulleys joined together. One runs along the traveller and the other carries the mainsheet.`, use: tr`It has to slide across by itself when you tack. If it sticks, check that the traveller is tight and not twisted.` },
-    { id: 'vang', name: tr`Vang`, src: [rope('vang1', 'vang2', 'vang3'), of('Boom', 'Steel', (x, y) => x < -.5 && x > -.7)], line: 1, at: v => v.lines.vang[0].clone().lerp(v.lines.vang[1], .5), view: [2.1, -112, 10], ctl: 'vang', ends: [tr`Loose#rope`, tr`Tight#rope`],
+    { id: 'vang', name: tr`Vang`, src: [rope('vang1', 'vang2'), hw('vfit', 'key', 'casc'), of('Boom', 'Steel', (x, y) => x < -.4 && x > -.7), of('Mast', 'Steel', (x, y) => y < .6)], line: 1, at: v => v.lines.vang[0].clone().lerp(v.lines.vang[1], .5), view: [2.1, -112, 10], ctl: 'vang', ends: [tr`Loose#rope`, tr`Tight#rope`],
       does: tr`Pulls the boom down, so the sail keeps its shape when it is let out. Many people call it the kicker.`, use: tr`Loose in light wind and tight in strong wind. Let some off before you turn downwind, or the end of the boom can hit the water.` },
-    { id: 'cunningham', name: tr`Cunningham`, src: [rope('cun')], line: 1, at: v => v.lines.cunningham[1].clone().lerp(v.lines.cunningham[2], .4), view: [2, -84, 14], ctl: 'cunningham', ends: [tr`Loose#rope`, tr`Tight#rope`],
+    { id: 'cunningham', name: tr`Cunningham`, src: [rope('cun1', 'cun2'), hw('cunUp', 'cunLow'), { ring: 0 }], line: 1, at: v => v.lines.cunningham[2].clone().lerp(v.lines.cunningham[3], .35), view: [2, -84, 14], ctl: 'cunningham', ends: [tr`Loose#rope`, tr`Tight#rope`],
       does: tr`Pulls the front edge of the sail down. That moves the power forward and lets the top of the sail open.`, use: tr`Leave it loose until there is too much wind. Pull it on hard when you cannot hold the boat flat, and let it off downwind.` },
-    { id: 'outhaul', name: tr`Outhaul`, src: [rope('out'), of('Boom', 'Steel BlackPlastic', (x, y) => y > .025 && x < -1 && x > -2.73)], line: 1, at: v => v.boom.localToWorld(V(-2.3, .055, 0)), view: [3, -118, 20], ctl: 'outhaul', ends: [tr`Loose#rope`, tr`Tight#rope`],
+    { id: 'outhaul', name: tr`Outhaul`, src: [rope('out1', 'out2', 'clew'), hw('out1', 'out2', 'out3'), of('Boom', 'BlackPlastic', (x, y) => y > .025 && x < -1), { ring: 1 }], line: 1, at: v => v.boom.localToWorld(V(-2.3, .036, 0)), view: [3, -118, 20], ctl: 'outhaul', ends: [tr`Loose#rope`, tr`Tight#rope`],
       does: tr`Pulls the back corner of the sail along the boom. It makes the bottom of the sail flat or round.`, use: tr`Tight in strong wind and very light wind. Ease it for more power in medium wind, and when you turn downwind.` }
   ];
   const LIST = PARTS.filter(p => p.id), GROUPS = PARTS.filter(p => p.group).map(p => p.group);
@@ -111,7 +109,7 @@
     const light = new THREE.DirectionalLight(0xfff3e0, 3); light.position.copy(sun).multiplyScalar(16); light.target.position.set(0, 2, 0); light.castShadow = true; light.shadow.mapSize.set(2048, 2048); light.shadow.bias = -.0004; light.shadow.normalBias = .018; Object.assign(light.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 34 }); scene.add(light, light.target);
     const r = document.createElement('canvas'); r.width = r.height = 256; const q = r.getContext('2d'), k = q.createRadialGradient(128, 128, 0, 128, 128, 128); [[0, '#fff'], [.45, '#999'], [1, '#000']].forEach(p => k.addColorStop(...p)); q.fillStyle = k; q.fillRect(0, 0, 256, 256);
     const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3f9aa8, roughness: .9, transparent: true, alphaMap: new THREE.CanvasTexture(r), depthWrite: false })); floor.position.y = -.98; floor.receiveShadow = true; floor.renderOrder = -1; scene.add(floor);
-    const view = new BoatView({ scene, sun, cam: eye, u: game.world.u }, game.models, { ...game.view.opt }); view.wake.update = () => {}; view.wake.mesh.visible = false;
+    const view = new BoatView({ scene, sun, cam: eye, u: game.world.u }, game.models, { ...game.view.opt }); view.wake.update = () => {}; view.wake.mesh.visible = false; view.close = true;
     view.g.children[1].visible = false; view.sailor.pose = function () { this.handA.set(-.12, .43, -.52); this.handF.set(-.22, .25, -.05); };   // nobody aboard: the extension lies on the side deck, the sheet on the floor
     view.taleAt = i => { const a = view.tales[i].m.geometry.attributes.position.array; return V(a[0], a[1], a[2]); };
     S = { scene, eye, view, light, ray: new THREE.Raycaster(), solid: [], meshes: [], n: 0, own: {} };
@@ -137,7 +135,7 @@
         if (q.in) for (const m of found[q.in]) { if (!q.mats || q.mats.split(' ').includes(m.material.name)) shell(p, m, q.f && centre(q.f)); }
         else if (q.rope) for (const n of q.rope) shell(p, n === 'sleeve' ? view.sleeve.mesh : view.rope[n].mesh);
         else if ('cloth' in q) shell(p, cloth, q.cloth && patch(q.cloth), q.cut);
-        else if (q.tales) for (const t of view.tales) shell(p, t.m); else for (const m of meshes(view[q.obj])) shell(p, m);
+        else if (q.tales) for (const t of view.tales) shell(p, t.m); else if (q.hw) for (const n of q.hw) for (const m of meshes(view.hw[n])) shell(p, m); else shell(p, view.rings[q.ring]);
       }
       p.rank = p.big ? 0 : 'cloth' in p.src[0] ? 1 : ['mast', 'top', 'boom', 'luff', 'board', 'rudder', 'cockpit'].includes(p.id) ? 1 : 2;   // 2: small enough to need a generous tap
       const d = p.dot = document.createElement('i'); d.hidden = true; $('pdots').append(d);
@@ -149,7 +147,7 @@
     const v = S.view, b = v.b, k = RM ? 1 : 1 - Math.exp(-dt * 7);
     for (const q in ctl) ctl[q] += ((want[q] ?? REST[q]) - ctl[q]) * k;
     Object.assign(b.ctl, ctl, { tiller: 0 }); P.sailShape(b.ctl, b.load, b.shape); b.boom = P.sheetLimit(ctl.sheet); b.rudder = -(ctl.tiller * 2 - 1) * 34 * D;
-    v.update(b, dt, true); v.lines.trav = v.trav.position.clone().lerp(V(-1.55, .3, -.48), .55);
+    v.update(b, dt, true); v.lines.trav = V(-1.62, .300, -.24);
   }
 
   /* ---------- finding what was tapped ---------- */

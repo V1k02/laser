@@ -4,6 +4,9 @@ Run:  blender --background --factory-startup --python build_models.py -- <out_di
 
 Axes (Blender): +X bow, +Y port, +Z up, metres, origin at the waterline amidships.
 After glTF export (Y up) that becomes: +X bow, +Y up, +Z starboard.
+
+The fittings follow the measurement diagrams of the ILCA class rules (pages 33 to 38) and the Laser Rigging Guide.
+Where this hull differs from the real one, a fitting keeps its place relative to the part it works with.
 """
 import bpy, bmesh, sys, os, math
 import numpy as np
@@ -40,6 +43,7 @@ M = dict(
     black=mat("BlackPlastic", (0.018, 0.018, 0.02), 0.45),
     foil=mat("Foil", (0.84, 0.85, 0.84), 0.25, coat=0.5),
     carbon=mat("Carbon", (0.03, 0.03, 0.035), 0.28, 0.0, coat=0.7),
+    trunk=mat("Trunk", (0.42, 0.45, 0.46), 0.5),
     webbing=mat("Webbing", (0.03, 0.04, 0.05), 0.9),
     rope=mat("Rope", (0.80, 0.78, 0.70), 0.85),
     suit=mat("Wetsuit", (0.022, 0.026, 0.034), 0.72),
@@ -195,13 +199,127 @@ def cyl(name, a, b, r1, r2, m, seg=20, rings=1):
     return o
 
 
-def block(name, c, r=0.028, w=0.022, axis=(0, 1, 0)):
-    """A pulley block: two cheeks and a sheave."""
-    c, ax = Vector(c), Vector(axis).normalized()
-    a = cyl(name + "a", c - ax*w/2, c + ax*w/2, r*0.72, r*0.72, "steel", 16)
-    b = cyl(name + "b", c - ax*w*0.75, c - ax*w*0.42, r, r, "black", 16)
-    d = cyl(name + "c", c + ax*w*0.42, c + ax*w*0.75, r, r, "black", 16)
-    return [a, b, d]
+def solid(name, outline, y0, y1, m, bend=None):
+    """A flat plate: an outline in (x, z) given a thickness from y0 to y1. bend(z) moves it sideways."""
+    bm = bmesh.new()
+    a = [bm.verts.new((x, y0, z)) for x, z in outline]
+    b = [bm.verts.new((x, y1, z)) for x, z in outline]
+    n = len(a)
+    bm.faces.new(a)
+    bm.faces.new(b[::-1])
+    for i in range(n):
+        bm.faces.new((a[(i+1) % n], a[i], b[i], b[(i+1) % n]))
+    if bend:
+        for z in bend[1]:
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, z), plane_no=(0, 0, 1), dist=1e-6)
+        for v in bm.verts:
+            v.co.y += bend[0](v.co.z)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = from_bm(name, bm, [m])
+    sharp(o, 40)
+    return o
+
+
+def ribbon(name, path, z0, z1, t, m):
+    """A strip of sheet metal: a path in (x, y), as tall as z0 to z1 and t thick."""
+    P = [Vector(p) for p in path]
+    left, right = [], []
+    for i, p in enumerate(P):
+        d = (P[min(i+1, len(P)-1)] - P[max(i-1, 0)]).normalized()
+        k = Vector((-d.y, d.x))*t/2
+        left.append(p + k)
+        right.append(p - k)
+    loop = left + right[::-1]
+    bm = bmesh.new()
+    a, b = ([bm.verts.new((q.x, q.y, z)) for q in loop] for z in (z0, z1))
+    n, k = len(loop), len(P)
+    for i in range(n):
+        bm.faces.new((a[i], a[(i+1) % n], b[(i+1) % n], b[i]))
+    for i in range(k - 1):
+        for v in (a, b):
+            bm.faces.new((v[i], v[i+1], v[n-2-i], v[n-1-i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = from_bm(name, bm, [m])
+    sharp(o, 40)
+    return o
+
+
+def pear(c, rb, a, ra, n=9):
+    """Outline in (x, z) of the skin round two circles: the cheek of a block. c, a: heights of their centres."""
+    d = abs(a - c)
+    k = math.asin((rb - ra)/d) if d > rb - ra else math.pi/2
+    up = 1 if a > c else -1
+    big = [(rb*math.cos(t), c + up*rb*math.sin(t)) for t in np.linspace(k, -math.pi - k, 2*n)]
+    small = [(ra*math.cos(t), a + up*ra*math.sin(t)) for t in np.linspace(math.pi - k, k, n)]
+    return big + small
+
+
+def pulley(name, R, reach, gap, sheaves=1, becket=0.0, cheek=.006, hook=.005, parent=None, metal=False):
+    """A block hanging from the origin with its load along +Z. R: groove of the wheel, whose axle is the Y axis.
+    reach: origin to axle. gap: between the cheeks, for one wheel. becket: axle to the eye at the far end, if it has one."""
+    m, t = ("steel" if metal else "black"), .0018
+    w = gap*sheaves + t*(sheaves - 1)
+    out, o = pear(reach, R + cheek, 0, hook), []
+    if becket:
+        far = pear(reach, R + cheek, reach + becket, hook*.8)
+        low = [p for p in far if p[1] > reach]
+        top = [p for p in out if p[1] <= reach]
+        out = sorted(top + low, key=lambda p: math.atan2(p[1] - reach, p[0]))
+    for k in range(sheaves + 1):
+        y = -w/2 - t + k*(gap + t)
+        o.append(solid(name + "Cheek", out, y, y + t, m))
+    for k in range(sheaves):
+        y = -w/2 + k*(gap + t)
+        o.append(cyl(name + "Wheel", (0, y + .0004, reach), (0, y + gap - .0004, reach), R, R, "black" if metal else "steel", 18))
+    for z, q in [(0, hook*.55), (reach, R*.32)] + ([(reach + becket, hook*.45)] if becket else []):
+        o.append(cyl(name + "Pin", (0, -w/2 - t*1.7, z), (0, w/2 + t*1.7, z), q, q, "steel", 10))
+    o = join(o, name)
+    o.parent = parent
+    return o
+
+
+def saddle(name, c, along, span, rise, r, m="black"):
+    """An eye strap: a hoop standing on two feet, `along` being the line through its feet."""
+    c, a, u = Vector(c), Vector(along).normalized()*span/2, Vector((0, 0, rise))
+    return tube(name, [c - a, c - a*.92 + u*.7, c - a*.45 + u*1.08, c + a*.45 + u*1.08, c + a*.92 + u*.7, c + a], r, m, 6)
+
+
+def blade(name, outline, le, chord, rake, T, m="foil"):
+    """A board or a rudder blade: one section swept along a raked line, then cut to a convex outline in (x, z).
+    le: a point (x, z) on the front edge, chord: measured level, T: thickness."""
+    def half(c):
+        if c < .32:
+            return T/2*math.sqrt(max(0, 1 - (1 - c/.32)**2.2))
+        return T/2*(1 - .93*max(0, (c - .5)/.5)**1.6)
+    N = 13
+    cs = [(1 - math.cos(math.pi*i/N))/2 for i in range(N + 1)]
+    loop = [(c, half(c)) for c in cs] + [(c, -half(c)) for c in cs[:0:-1]]
+    zs = [z for _, z in outline]
+    bm, prev, k = bmesh.new(), None, math.tan(rake)
+    for z in np.linspace(min(zs) - .05, max(zs) + .05, 5):
+        x0 = le[0] + (z - le[1])*k
+        ring = [bm.verts.new((x0 - c*chord, y, z)) for c, y in loop]
+        if prev:
+            for i in range(len(loop)):
+                bm.faces.new((prev[i], prev[(i+1) % len(loop)], ring[(i+1) % len(loop)], ring[i]))
+        else:
+            bm.faces.new(ring)
+        prev = ring
+    bm.faces.new(prev[::-1])
+    mid = Vector((sum(x for x, _ in outline)/len(outline), 0, sum(zs)/len(zs)))
+    for a, b in zip(outline, outline[1:] + outline[:1]):
+        a, b = Vector((a[0], 0, a[1])), Vector((b[0], 0, b[1]))
+        no = Vector(((b - a).z, 0, -(b - a).x)).normalized()
+        if no.dot(a - mid) < 0:
+            no = -no
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=a, plane_no=no, dist=1e-6, clear_outer=True)
+        rim = [e for e in bm.edges if e.is_boundary]
+        if rim:
+            bmesh.ops.holes_fill(bm, edges=rim, sides=0)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = from_bm(name, bm, [m])
+    sharp(o, 32)
+    return o
 
 
 # ---------------------------------------------------------------- hull
@@ -321,10 +439,241 @@ def cut_planes(o, planes):
     bm.free()
 
 
+# ---------------------------------------------------------------- foils and fittings, from the measurement diagrams
+BOARD_RAKE = math.atan(135/341)                       # 21.6 deg: the bottom is level when the board is right down
+RUDDER_RAKE = math.atan(66/203)                       # 18 deg
+SLOT_X, SLOT_Z = .275, deck_z(.565, 0)                # middle of the slot, at the deck
+BOARD_CHORD, BOARD_T = .341/math.cos(BOARD_RAKE), .033
+TILLER_Z, HEAD = .335, (-.103, .216)                  # head: where the blade pivots, from the pintles and the waterline
+
+
+def stadium(L, W, n=8):
+    """Outline in (x, y) of a slot with round ends."""
+    r = W/2
+    return [(L/2 - r + r*math.cos(t), r*math.sin(t)) for t in np.linspace(-math.pi/2, math.pi/2, n)] + \
+           [(-L/2 + r + r*math.cos(t), r*math.sin(t)) for t in np.linspace(math.pi/2, 3*math.pi/2, n)]
+
+
+def cut_trunk(hull):
+    """The daggerboard case: a raked slot right through the boat, just big enough for the board."""
+    bm = bmesh.new()
+    a, b = ([bm.verts.new((SLOT_X + (z - SLOT_Z)*math.tan(BOARD_RAKE) + x, y, z)) for x, y in stadium(BOARD_CHORD + .012, BOARD_T + .009)] for z in (-.4, .7))
+    n = len(a)
+    for i in range(n):
+        bm.faces.new((a[i], a[(i+1) % n], b[(i+1) % n], b[i]))
+    bm.faces.new(a[::-1])
+    bm.faces.new(b)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    cut = from_bm("TrunkCut", bm, ["trunk"])
+    md = hull.modifiers.new("trunk", "BOOLEAN")
+    md.operation, md.object, md.solver = "DIFFERENCE", cut, "EXACT"
+    md.material_mode = "TRANSFER"
+    apply_mods(hull)
+    bpy.data.objects.remove(cut)
+
+
+def clam(name, c, L):
+    """A clam cleat along X: a base with two walls that lean together over the rope."""
+    x, y, z = c
+    o = [box(name, (x, y, z + .003), (L, .020, .006), "black", .002)]
+    for k in (-1, 1):
+        o.append(solid(name + "Wall", [(x - L*.42, z + .004), (x + L*.42, z + .004), (x + L*.30, z + .017), (x - L*.18, z + .019)], y + k*.0045 - .002, y + k*.0045 + .002, "black"))
+    return o
+
+
+def deck_fittings():
+    o = []
+    # moulded lip round the daggerboard slot, and the brake that rubs on the back of the board
+    ring = [(SLOT_X + x, y) for x, y in stadium(BOARD_CHORD + .026, BOARD_T + .022)]
+    o.append(tube("SlotLip", [(x, y, deck_z((x + 2.1)/LOA, y) + .001) for x, y in ring + ring[:1]], .0065, "deck", 6))
+    bx = SLOT_X - BOARD_CHORD/2 - .025
+    o.append(box("Brake", (bx, 0, deck_z((bx + 2.1)/LOA, 0) + .005), (.020, .046, .012), "black", .003))
+    # mast step collar
+    zc = deck_z((1.12 + 2.1)/LOA, 0)
+    o.append(cyl("MastCollar", (1.12, 0, zc - .01), (1.12, 0, zc + .010), .050, .042, "black", 28))
+    # deck block base behind the mast: a steel plate with two small blocks, port for the cunningham, starboard for the outhaul
+    x = 1.0
+    z = deck_z((x + 2.1)/LOA, 0)
+    o.append(box("BlockBase", (x + .004, 0, z + .001), (.046, .082, .004), "steel", .0015))
+    for y in (-.024, .024):
+        o.append(saddle("BaseLoop", (x + .0140, y, z + .001), (0, 1, 0), .018, .0072, .0016, "steel"))
+        for k in (-1, 1):
+            o.append(solid("DeckBlockCheek", [(x + (px - pz)*.7071, z + .0225 + (px + pz)*.7071) for px, pz in pear(0, .0099, -.0192, .0045)], y + k*.0040 - .0008, y + k*.0040 + .0008, "steel"))
+        o.append(cyl("DeckBlockWheel", (x, y - .0030, z + .0225), (x, y + .0030, z + .0225), .0080, .0080, "black", 16))
+        o.append(cyl("DeckBlockPin", (x, y - .0062, z + .0225), (x, y + .0062, z + .0225), .0028, .0028, "steel", 8))
+    print("DECKBLOCK", x, z + .0225)
+    # cam cleats on their base in front of the board
+    x = .665
+    z = deck_z((x + 2.1)/LOA, 0)
+    o.append(solid("CleatBase", [(x - .045, z - .004), (x + .040, z - .004), (x + .036, z + .008), (x - .036, z + .014)], -.043, .043, "black"))
+    for y in (-.024, .024):
+        for k in (-1, 1):
+            o.append(cyl("Cam", (x - .006, y + k*.0105, z + .010), (x - .006, y + k*.0105, z + .029), .0082, .0072, "black", 12))
+            o.append(cyl("CamPin", (x - .006, y + k*.0105, z + .028), (x - .006, y + k*.0105, z + .0315), .0035, .0035, "steel", 8))
+        o.append(tube("CamGuide", [(x + .026, y - .012, z + .004), (x + .028, y - .011, z + .026), (x + .028, y, z + .033), (x + .028, y + .011, z + .026), (x + .026, y + .012, z + .004)], .0016, "steel", 4))
+    print("CLEAT", x, z + .021)
+    # mainsheet block: its eye strap on the front lip of the cockpit and the spring that holds it up
+    x = -.026
+    z = deck_z((x + 2.1)/LOA, 0)
+    o.append(box("SheetPlate", (x, 0, z + .001), (.022, .058, .004), "steel", .001))
+    o.append(saddle("SheetEye", (x, 0, z + .001), (0, 1, 0), .026, .016, .0024, "steel"))
+    o.append(tube("Spring", [(x + .0105*math.cos(t), .0105*math.sin(t), z + .004 + .016*t/(8*math.pi)) for t in np.linspace(0, 8*math.pi, 56)], .0011, "steel", 4, smooth=False))
+    print("TAILS", [(q, round(deck_z((q[0] + 2.1)/LOA, q[1]), 4)) for q in [(.60, .030), (.55, .048), (.48, .070), (.40, .085), (.33, .100), (.27, .125), (.24, .155), (.27, .180), (.32, .170), (.345, .135)]])
+    print("SHEETEYE", x, z + .017)
+    # traveller: a black eye on each quarter, and a clam cleat behind the cockpit. The line runs aft from the cleat, splits
+    # at a bowline, goes to both eyes and straight across between them; that last part is drawn by the game, over the tiller
+    # (as on the real boat the eyes are right under the block on the end of the boom)
+    tx, ty = -1.70, .475
+    dz = lambda x, y: deck_z((x + 2.1)/LOA, y)
+    for k in (-1, 1):
+        o.append(saddle("TravellerEye", (tx, k*ty, dz(tx, ty) - .001), (0, 1, 0), .034, .018, .0050))
+    cx = -1.425
+    o += clam("TravellerCleat", (cx, 0, dz(cx, 0) - .001), .068)
+    knot = (-1.545, 0, dz(-1.545, 0) + .006)
+    for k in (-1, 1):
+        leg = [(tx + .006, k*ty, dz(tx, ty) + .009)] + [(tx + (knot[0] - tx)*t, k*ty*(1 - t), dz(tx + (knot[0] - tx)*t, ty*(1 - t)) + .0045) for t in (.05, .2, .4, .6, .8)] + [knot]
+        o.append(tube("TravellerLeg", leg, .0025, "rope", 4))
+    tail = [knot, (-1.50, 0, dz(-1.50, 0) + .0075), (cx - .03, 0, dz(cx, 0) + .010), (cx + .03, 0, dz(cx, 0) + .010), (cx + .045, .012, dz(cx, 0) + .006), (cx + .030, .045, dz(cx, .05) + .0035), (cx - .010, .085, dz(cx, .09) + .0035)]
+    o.append(tube("TravellerTail", tail, .0025, "rope", 4))
+    lx, ly = cx - .045, .120
+    o.append(tube("TravellerLoop", [(lx + .038*math.cos(t) + .0, ly + .036*math.sin(t), dz(lx, ly) + .0035) for t in np.linspace(-.6, 2*math.pi - .6, 14)], .0025, "rope", 4))
+    for q in (knot, (cx - .012, .088, dz(cx, .09) + .005)):
+        o.append(tube("TravellerKnot", [(q[0] - .008, q[1] - .003, q[2]), (q[0], q[1] + .003, q[2] + .002), (q[0] + .008, q[1] - .002, q[2])], .0052, "rope", 4))
+    print("TRAVEYE", tx, ty, dz(tx, ty) + .009)
+    # bow eye
+    x = 1.81
+    z = deck_z((x + 2.1)/LOA, 0)
+    o.append(box("BowPlate", (x, 0, z), (.050, .026, .005), "steel", .0015))
+    o.append(saddle("BowEye", (x, 0, z), (1, 0, 0), .030, .022, .0032, "steel"))
+    # gudgeons: two plastic brackets on the transom, each a ring for a rudder pin, and the spring clip that keeps the rudder on
+    for z in PINTLES:
+        o.append(box("Gudgeon", (-2.1025, 0, z - .028), (.008, .040, .058), "black", .002))
+        o.append(box("GudgeonArm", (-2.122, 0, z - .0225), (.038, .017, .017), "black", .003))
+        o.append(cyl("GudgeonRing", (PIN_X, 0, z - .031), (PIN_X, 0, z - .014), .0115, .0115, "black", 16))
+        for q in (z - .008, z - .048):
+            o.append(cyl("GudgeonScrew", (-2.105, .0135, q), (-2.1075, .0135, q), .0035, .0035, "steel", 8))
+            o.append(cyl("GudgeonScrew", (-2.105, -.0135, q), (-2.1075, -.0135, q), .0035, .0035, "steel", 8))
+    z = PINTLES[1] + .0125
+    o.append(ribbon("RudderClip", [(-2.1012, .085), (-2.1012, .044), (-2.110, .034), (PIN_X + .004, .004), (PIN_X - .003, -.003)], z, z + .013, .0016, "steel"))
+    for y in (.054, .074):
+        o.append(cyl("ClipScrew", (-2.101, y, z + .0065), (-2.1040, y, z + .0065), .0036, .0036, "steel", 8))
+    return o
+
+
+PIN_X, PINTLES = -2.145, (.258, .138)                 # the axis the rudder turns on, and the heights of its two straps
+
+
+def corner(p, a, b, r, n=4):
+    """Rounds the corner p between a and b."""
+    p, a, b = Vector(p), Vector(a), Vector(b)
+    u, v = (a - p).normalized(), (b - p).normalized()
+    half = math.acos(max(-1, min(1, u.dot(v))))/2
+    c = p + (u + v).normalized()*r/math.sin(half)
+    s, e = p + u*r/math.tan(half) - c, p + v*r/math.tan(half) - c
+    t0, t1 = math.atan2(s.y, s.x), math.atan2(e.y, e.x)
+    d = (t1 - t0 + math.pi) % (2*math.pi) - math.pi
+    return [tuple(c + Vector((math.cos(t0 + d*i/n), math.sin(t0 + d*i/n)))*r) for i in range(n + 1)]
+
+
+def build_board(root):
+    """341 mm across, 33 thick, 680 of its back edge below the keel. The top slopes, so the front corner stands highest.
+    This hull is deeper than the real one at the case, so the part of the board hidden inside it is longer."""
+    k, w = math.tan(BOARD_RAKE), BOARD_CHORD
+    front = lambda z: SLOT_X + w/2 + (z - SLOT_Z)*k
+    keelz = keel((front(-.12) - w + 2.1)/LOA)
+    low = keelz - .680*math.cos(BOARD_RAKE)
+    back, high = SLOT_Z + .050, SLOT_Z + .128
+    tf = (front(high) - .092, high)
+    out = [(front(low) - w, low)] + corner((front(low), low), (front(low) - w, low), (front(0), 0), .060) + \
+        corner((front(high), high), (front(0), 0), tf, .010, 3) + [tf] + corner((front(back) - w, back), tf, (front(0) - w, 0), .012, 3)
+    o = [blade("Daggerboard", out, (front(0), 0), w, BOARD_RAKE, BOARD_T)]
+    x = front(back) - w + .046
+    z = deck_z((x + 2.1)/LOA, 0) + .0075 + .0125
+    o.append(cyl("BoardStop", (x, -.034, z), (x, .034, z), .0125, .0125, "black", 18))
+    hx, hz = front(high) - .030, high - .026
+    o.append(cyl("BoardHole", (hx, -.0145, hz), (hx, .0145, hz), .0060, .0060, "black", 14))
+    d = join(o, "Daggerboard")
+    print("BOARD low", low, "keel", keelz, "hole", hx, hz, "top front", front(high), high, "slot", SLOT_X, SLOT_Z)
+    d.parent = root
+
+
+def build_rudder(root):
+    """Blade 203 mm across, 20 thick, tip 635 from the pivot; it turns up between two aluminium cheeks, which also hold the tiller."""
+    px, pz = HEAD
+    q = lambda x, z: (px + x, pz + z)
+    w, k = .203/math.cos(RUDDER_RAKE), math.tan(RUDDER_RAKE)
+    front = lambda z: .080 + (z + .091)*k
+    low = -.565
+    out = [(front(low) - w, low)] + corner((front(low), low), (front(low) - w, low), (.080, -.091), .060) + [(.080, -.091)] + \
+        corner((.080, .071), (.080, -.091), (-.005, .071), .030) + [(-.005, .071), (front(-.064) - w, -.064)]
+    o = [blade("Rudder", [q(*p) for p in out], q(.080, -.091), w, RUDDER_RAKE, .020)]
+    # cheeks: close against the blade below, a little wider where the tiller goes in, closed over the top
+    top = TILLER_Z + .0155 - pz
+    rim = [(.089, -.091), (.089, top), (-.022, top)] + [(.025 - .086*math.cos(t), -.010 - .081*math.sin(t)) for t in np.linspace(.06, math.pi/2, 14)]
+    wide = lambda z: .0040*min(1, max(0, (z - (pz + .076))/.012))
+    for side in (-1, 1):
+        o.append(solid("Cheek", [q(*p) for p in rim], side*.0106, side*.0131, "alu", (lambda z, side=side: side*wide(z), (pz + .076, pz + .088))))
+    o.append(box("HeadTop", (px + .0335, 0, pz + top), (.111, .0342, .0025), "alu", .0008))
+    # pivot bolt
+    o.append(cyl("Pivot", (px, -.0185, pz), (px, .0185, pz), .0050, .0050, "steel", 12))
+    for y in (-1, 1):
+        o.append(cyl("PivotWasher", (px, y*.0131, pz), (px, y*.0150, pz), .0105, .0105, "steel", 16))
+    # pintles: a steel strap round each side of the head, meeting on the pin that drops into the gudgeon
+    for z in PINTLES:
+        y = .0141 + wide(z)
+        for side in (-1, 1):
+            o.append(ribbon("PintleStrap", [(-.088, side*y), (-.018, side*y), (-.007, side*.0072), (.0050, side*.0062)], z - .0105, z + .0105, .0020, "steel"))
+            for x in (-.044, -.074):
+                o.append(cyl("Rivet", (x, side*y, z), (x, side*(y + .0025), z), .0038, .0030, "steel", 8))
+        o.append(cyl("PintleBarrel", (0, 0, z - .0105), (0, 0, z + .0105), .0072, .0072, "steel", 14))
+        o.append(cyl("Pintle", (0, 0, z - .042), (0, 0, z + .0112), .0042, .0042, "steel", 12))
+    # tiller, right through the head, and the pin that keeps it there
+    o.append(box("Tiller", (.446, 0, TILLER_Z), (1.108, .026, .026), "carbon", .005))
+    o.append(cyl("TillerCap", (.996, 0, TILLER_Z), (1.003, 0, TILLER_Z), .0125, .011, "black", 14))
+    o.append(cyl("TillerPin", (px + .045, 0, TILLER_Z - .010), (px + .045, 0, TILLER_Z + .024), .0028, .0028, "steel", 8))
+    o.append(tube("TillerRing", [(px + .045 + .007*math.cos(t), .007*math.sin(t), TILLER_Z + .0235) for t in np.linspace(0, 2*math.pi, 10)], .0011, "steel", 4))
+    o.append(cyl("Universal", (.985, 0, TILLER_Z + .012), (.985, 0, TILLER_Z + .043), .0085, .0070, "black", 12))
+    # rudder downhaul: from the blade, out of the front of the head under the tiller, to a cleat on the tiller's side
+    cz, cy, cx = TILLER_Z - .001, -.0245, .730
+    o.append(box("DownhaulCleatFoot", (cx, -.0165, cz), (.026, .009, .011), "black", .002))
+    o.append(tube("DownhaulCleat", [(cx - .036, cy + .001, cz + .003), (cx - .018, cy, cz), (cx + .018, cy, cz), (cx + .036, cy + .001, cz + .003)], .0042, "black", 6))
+    r = .0022
+    o.append(tube("Downhaul", [(px + .060, 0, pz + .060), (-.020, 0, TILLER_Z - .0215), (.010, -.003, TILLER_Z - .0165), (.060, -.0135, TILLER_Z - .0140), (.120, -.0160, TILLER_Z - .008), (cx - .06, -.0165, cz - .004),
+                               (cx - .024, cy + .006, cz - .0062), (cx + .022, cy - .0052, cz - .0055), (cx + .032, cy, cz + .0075), (cx - .022, cy - .0060, cz + .0050), (cx - .032, cy, cz - .0068), (cx + .024, cy - .0066, cz - .0040), (cx + .030, cy + .001, cz + .0080), (cx, cy - .0070, cz + .0045)], r, "rope", 4))
+    rud = join(o, "Rudder")
+    rud.location = (PIN_X, 0, 0)
+    rud.parent = root
+
+
+def build_blocks(root):
+    """Blocks that move. The game copies them, hangs them from their fittings and turns them to the pull of the rope."""
+    pulley("BlockMain", .0135, .031, .0088, parent=root)
+    pulley("BlockBecket", .0135, .031, .0088, becket=.030, parent=root)
+    pulley("BlockSmall", .0085, .030, .0070, cheek=.0065, parent=root)
+    pulley("Ratchet", .0245, .044, .0100, cheek=.0065, hook=.008, parent=root)
+    pulley("BlockMicro", .0075, .017, .0060, cheek=.0045, hook=.0042, parent=root, metal=True)
+    pulley("BlockMicroBecket", .0075, .017, .0060, becket=.018, cheek=.0045, hook=.0042, parent=root, metal=True)
+    pulley("BlockDouble", .0075, .017, .0060, sheaves=2, becket=.018, cheek=.0045, hook=.0042, parent=root, metal=True)
+    # lower vang fitting: two steel plates on the mast tang. +Z towards the boom, +X down and aft, where its cam cleat sits
+    side = [(-.007, -.008), (.006, -.008), (.024, .016), (.052, .028), (.052, .048), (.032, .054), (.036, .090), (.029, .100), (.017, .098), (.006, .064), (-.012, .060), (-.021, .040), (-.021, .010)]
+    o = [solid("VangPlate", side, y - .0009, y + .0009, "steel") for y in (-.0100, .0100)]
+    for x, z, y0, y1, rr in [(-.004, .044, .0010, .0085, .0080), (-.004, .044, -.0085, -.0010, .0080), (.024, .086, -.0045, .0045, .0085), (-.008, .017, -.0045, .0045, .0070)]:
+        o.append(cyl("VangWheel", (x, y0, z), (x, y1, z), rr, rr, "black", 16))
+        o.append(cyl("VangPin", (x, -.0120, z), (x, .0120, z), .0028, .0028, "steel", 8))
+    o.append(cyl("VangTangPin", (0, -.0150, 0), (0, .0150, 0), .0032, .0032, "steel", 10))
+    o.append(box("VangCamBase", (.050, 0, .037), (.026, .034, .007), "black", .002))
+    for y in (-.0085, .0085):
+        o.append(cyl("VangCam", (.044, y, .040), (.044, y, .056), .0070, .0062, "black", 12))
+        o.append(cyl("VangCamPin", (.044, y, .056), (.044, y, .058), .003, .003, "steel", 8))
+    v = join(o, "VangFitting")
+    v.parent = root
+
+
 def build_boat():
     root = link(bpy.data.objects.new("Boat", None))
     hull = build_hull()
     build_cockpit_cut(hull)
+    cut_trunk(hull)
     sharp(hull, 32)
     parts = [hull]
     parts += [build_stripe(-1), build_stripe(1)]
@@ -340,88 +689,28 @@ def build_boat():
     # moulded cockpit sole grip, bailer, hiking strap
     parts.append(box("Sole", (-.70, 0, CP_FLOOR + .002), (1.02, .40, .006), "grip", .002))
     parts.append(box("Bailer", (-1.17, 0, CP_FLOOR + .008), (.10, .06, .014), "steel", .005))
-    strap = [(-1.30, 0, .20), (-1.18, 0, .175), (-.9, 0, .185), (-.55, 0, .185), (-.22, 0, .18), (-.09, 0, .21)]
+    strap = [(-1.29, 0, .205), (-1.18, 0, .18), (-.9, 0, .185), (-.55, 0, .185), (-.22, 0, .19), (-.055, 0, .235)]
     o = tube("Strap", strap, .025, "webbing", 6)
     for v in o.data.vertices:
         v.co.z = .185 + (v.co.z - .185)*.35
     parts.append(o)
-    # daggerboard trunk cap (dark slot with a rolled lip)
-    parts.append(box("Slot", (.325, 0, deck_z(.577, 0) + .0015), (.40, .042, .007), "black", .003))
-    # mast step collar
-    zc = deck_z((1.12 + 2.1)/LOA, 0)
-    parts.append(cyl("MastCollar", (1.12, 0, zc - .01), (1.12, 0, zc + .018), .052, .044, "black", 28))
-    # control-line deck block plate and cam cleats aft of the mast
-    parts.append(box("CleatPlate", (.80, 0, deck_z(.69, 0) + .008), (.10, .20, .012), "steel", .004))
-    for y in (-.065, .065):
-        parts.append(box("Cam", (.775, y, deck_z(.69, 0) + .026), (.05, .035, .028), "black", .008))
-        parts += block("TurnBlock", (.845, y, deck_z(.69, 0) + .03), .020, .016, (0, 0, 1))
-    # mainsheet ratchet block on its stand at the front of the cockpit
-    parts.append(cyl("RatchetPost", (-.02, 0, .27), (-.02, 0, .37), .016, .012, "steel", 14))
-    parts += block("Ratchet", (-.02, 0, .40), .036, .026)
-    # traveller: fairleads, cleat, and the rope triangle over the tiller
-    for y in (-.48, .48):
-        parts.append(tube("Fairlead", [(-1.55, y - .022, .262), (-1.55, y - .016, .300), (-1.55, y + .016, .300), (-1.55, y + .022, .262)], .006, "steel", 6))
-    parts.append(box("Clam", (-1.62, 0, deck_z(.114, 0) + .012), (.06, .03, .022), "black", .006))
-    # grab handles and bow eye, gudgeons
-    for y in (-.56, .56):
-        parts.append(tube("Grab", [(-.62, y, .27), (-.60, y, .305), (-.42, y, .307), (-.40, y, .272)], .008, "black", 6))
-    parts.append(tube("BowEye", [(1.90, -.02, .385), (1.90, -.014, .415), (1.90, .014, .415), (1.90, .02, .385)], .005, "steel", 6))
-    for z in (.03, .20):
-        parts.append(box("Gudgeon", (-2.118, 0, z), (.05, .05, .018), "steel", .004))
+    # its two eyes on the aft wall of the cockpit, and the line that holds it up
+    for y in (-.022, .022):
+        parts.append(tube("StrapEye", [(-1.375, y, .212), (-1.348, y, .212), (-1.348, y, .196), (-1.375, y, .196)], .0025, "steel", 4))
+    parts.append(tube("StrapLine", [(-1.35, .022, .204), (-1.285, .012, .197), (-1.285, -.012, .197), (-1.35, -.022, .204)], .0028, "rope", 4))
+    parts += deck_fittings()
     boat = join(parts, "HullMesh")
     boat.parent = root
 
-    # ---- foils: lofted sections, origin on the pivot
-    def foil(name, sections, origin, m="foil"):
-        bm = bmesh.new()
-        prof = []
-        N = 14
-        for i in range(N + 1):
-            c = (1 - math.cos(math.pi*i/N))/2
-            t = 5*.11*(.2969*math.sqrt(c) - .126*c - .3516*c*c + .2843*c**3 - .1036*c**4)
-            prof.append((c, t))
-        loop = [(c, t) for c, t in prof] + [(c, -t) for c, t in prof[-2:0:-1]]
-        prev = None
-        for z, le, ch, th in sections:
-            ring = [bm.verts.new((le - c*ch, t*ch*th, z)) for c, t in loop]
-            if prev:
-                for k in range(len(loop)):
-                    bm.faces.new((prev[k], prev[(k+1) % len(loop)], ring[(k+1) % len(loop)], ring[k]))
-            else:
-                bm.faces.new(ring)
-            prev = ring
-        bm.faces.new(prev[::-1])
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        o = from_bm(name, bm, [m], parent=root, loc=origin)
-        sharp(o, 40)
-        return o
-
-    dag = foil("Daggerboard", [(.30, .165, .33, 1), (.0, .165, .33, 1), (-.45, .150, .315, 1), (-.85, .115, .285, 1),
-                               (-1.06, .085, .25, .95), (-1.10, .06, .20, .7)], (.325, 0, .30))
-    h = box("BoardStop", (0, 0, .10), (.36, .055, .035), "black", .01)
-    g = tube("BoardHandle", [(-.10, 0, .29), (-.09, 0, .35), (.07, 0, .35), (.08, 0, .29)], .010, "rope", 6)
-    dag.location = (0, 0, 0)
-    dag = join([dag, h, g], "Daggerboard")
-    dag.location = (.325, 0, .30)
-    dag.parent = root
-
-    rud = foil("Rudder", [(-.02, .02, .19, 1.0), (-.30, .015, .225, 1), (-.60, -.02, .215, 1), (-.80, -.055, .175, .95),
-                          (-.84, -.085, .12, .7)], (0, 0, 0))
-    pr = [rud]
-    for y in (-.022, .022):
-        pr.append(box("Cheek", (-.045, y, .17), (.13, .008, .42), "alu", .003))
-    pr.append(cyl("Pintle", (.012, 0, -.08), (.012, 0, .30), .007, .007, "steel", 12))
-    pr.append(box("Tiller", (.47, 0, .352), (1.06, .030, .030), "carbon", .007))
-    pr.append(cyl("Universal", (.985, 0, .362), (.985, 0, .395), .011, .009, "black", 12))
-    rud = join(pr, "Rudder")
-    rud.location = (-2.145, 0, 0)
-    rud.parent = root
+    build_board(root)
+    build_rudder(root)
+    build_blocks(root)
 
     # tiller extension: origin at the universal joint, pointing along +X
     e = [cyl("TillerExt", (0, 0, 0), (1.18, 0, 0), .0105, .0105, "carbon", 14),
          cyl("ExtGrip", (.62, 0, 0), (1.20, 0, 0), .0145, .0145, "black", 14)]
     ext = join(e, "TillerExt")
-    ext.location = (-1.16, 0, .395)
+    ext.location = (-1.16, 0, TILLER_Z + .043)
     ext.parent = root
 
     # ---- spars. The mast is ringed finely because the game bends it.
@@ -429,20 +718,41 @@ def build_boat():
     m2 = cyl("MastTop", (0, 0, 2.86), (0, 0, 6.12), .0254, .0215, "alu", 20, 30)
     col = cyl("MastJoint", (0, 0, 2.82), (0, 0, 2.90), .034, .034, "black", 20)
     cap = cyl("MastCap", (0, 0, 6.10), (0, 0, 6.14), .025, .022, "black", 20)
-    mast = join([m1, m2, col, cap], "Mast")
+    # gooseneck and vang tang, riveted to the back of the mast: 945 and 445 mm above its foot
+    g = [box("GooseneckPlate", (-.0325, 0, .945), (.004, .028, .062), "steel", .001),
+         box("VangTang", (-.0325, 0, .445), (.004, .024, .058), "steel", .001)]
+    for z in (.945 - .016, .945 + .016):
+        g.append(box("GooseneckLug", (-.047, 0, z), (.030, .024, .003), "steel", .001))
+    g.append(cyl("GooseneckPin", (-.055, 0, .945 - .021), (-.055, 0, .945 + .022), .0035, .0035, "steel", 10))
+    for y in (-.0085, .0085):
+        g.append(solid("TangLug", [(-.032, .430), (-.032, .460), (-.050, .456), (-.057, .445), (-.050, .434)], y - .0013, y + .0013, "steel"))
+    g.append(cyl("TangPin", (-.048, -.014, .445), (-.048, .014, .445), .0032, .0032, "steel", 10))
+    # two lashings round the mast hold small blocks: under the tang for the cunningham, over the gooseneck for the outhaul
+    for z in (.392, .966):
+        g.append(tube("Lashing", [(.0342*math.cos(t), .0342*math.sin(t), z) for t in np.linspace(0, 2*math.pi, 25)], .0024, "black", 4))
+    mast = join([m1, m2, col, cap] + g, "Mast")
     mast.location = (1.12, 0, .02)
     mast.parent = root
 
-    b = [cyl("Boom", (0, 0, 0), (-2.74, 0, 0), .0285, .0285, "alu", 20),
-         cyl("BoomEnd", (-2.73, 0, 0), (-2.765, 0, 0), .031, .029, "black", 20),
-         box("Gooseneck", (.015, 0, 0), (.09, .036, .03), "steel", .006),
-         box("VangKey", (-.60, 0, -.034), (.07, .024, .018), "steel", .004),
-         box("OuthaulCleat", (-1.05, 0, .035), (.055, .03, .02), "black", .006)]
-    b += block("BoomAft", (-2.60, 0, -.066), .026, .02)
-    b += block("BoomMid", (-1.16, 0, -.066), .026, .02)
-    b += block("OuthaulBlk", (-2.70, 0, .045), .018, .014)
+    # the boom turns with the mast, so its origin is the middle of the mast. The tube starts 40 mm behind it and is 2740 long
+    F, E = -.072, -.072 - 2.740
+    up = .0285
+    b = [cyl("Boom", (F, 0, 0), (E, 0, 0), .0285, .0285, "alu", 20, 24),
+         cyl("BoomFront", (F + .004, 0, 0), (F - .01, 0, 0), .0285, .0292, "black", 20),
+         cyl("BoomEnd", (E + .012, 0, 0), (E - .003, 0, 0), .0292, .0275, "black", 20),
+         box("GooseneckSwivel", (-.057, 0, 0), (.018, .013, .026), "steel", .003),
+         cyl("GooseneckBolt", (-.060, 0, 0), (F - .002, 0, 0), .0055, .0055, "steel", 10),
+         box("VangSlot", (F - .482 + .035, 0, -up - .001), (.070, .026, .005), "steel", .0015)]
+    # underneath, from the aft end: end block 71 mm, eye strap for the sheet 1047, forward block 1653
+    for d in (.071, 1.653):
+        b.append(box("BlockPlate", (E + d, 0, -up), (.042, .016, .003), "steel", .001))
+        b.append(tube("BlockEye", [(E + d - .010, 0, -up + .002), (E + d - .009, 0, -up - .008), (E + d, 0, -up - .012), (E + d + .009, 0, -up - .008), (E + d + .010, 0, -up + .002)], .0022, "steel", 4))
+    b.append(tube("SheetStrap", [(E + 1.047, -.021, -.016), (E + 1.047, -.019, -up - .010), (E + 1.047, -.009, -up - .019), (E + 1.047, .009, -up - .019), (E + 1.047, .019, -up - .010), (E + 1.047, .021, -.016)], .0024, "steel", 4))
+    # on top: outhaul fairlead at the very end, clam cleat with its aft edge 1186 mm from it
+    b.append(saddle("OuthaulFairlead", (E + .0165, 0, up - .002), (1, 0, 0), .024, .014, .0036))
+    b += clam("OuthaulCleat", (E + 1.186 + .034, 0, up - .002), .066)
     boom = join(b, "Boom")
-    boom.location = (1.10, 0, .97)
+    boom.location = (1.12 - .052*.945, 0, .02 + .945)
     boom.parent = root
     return root
 
