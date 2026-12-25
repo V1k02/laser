@@ -40,7 +40,7 @@ The browsers connect to each other with [PeerJS](https://peerjs.com). Its free p
 
 ## Training
 
-Twenty-nine levels, from finding the wind to roll tacks. Each one explains a skill, shows it being sailed, then hands you the boat and scores your attempt. The demonstrations are not recordings: a virtual player sails them through the same controls and physics as you.
+Twenty-nine levels, from finding the wind to roll tacks. Each one explains a skill, shows it being sailed, then hands you the boat and scores your attempt. The demonstrations are not recordings: a virtual player sails them through the same controls and physics as you. Long straight stretches play up to three times as fast, marked with two arrows on the small map; turns never do.
 
 Two groups are sailed among other boats. Right of way covers the Racing Rules of Sailing 2025-2028: port and starboard (10), windward and leeward (11), clear astern (12), tacking (13), avoiding contact and changing course (14, 16), room at a mark (18) and no room at the start. Race situations covers dirty wind, the lee bow, and attack and defence downwind. A boat that should have kept clear, but made the other one avoid her, has to start again.
 

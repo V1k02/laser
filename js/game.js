@@ -254,7 +254,7 @@
     }
     lessonPanel(open, watching) { $('lesson').hidden = !open; document.body.classList.toggle('lesson', open); $('lesson').classList.toggle('watching', !!watching); $('watch').textContent = watching ? tr`From the start` : this.level && this.level.seen ? tr`Watch again` : tr`Watch it`; $('watch').classList.toggle('main', !(this.level && this.level.seen)); $('tryit').classList.toggle('main', !!(this.level && this.level.seen)); }
     fresh() { this.acc = 0; this.keys = {}; this.pad = undefined; this.touched = false; this.msgT = 0; this.view.wake.clear(); const c = this.cams; c.h = this.me.heading; c.mode = 0; c.az = c.el = 0; const look = this.level && this.level.L.view; c.zoom = (!$('lesson').hidden && this.w <= 600 ? 1.6 : 1) * (look ? look.zoom : this.rivals.length ? 1.35 : 1); if (this.rivals.length) c.el = look ? look.el : .12; c.jump = 1; c.blend = 0; $('cam').textContent = tr`Chase view`; }
-    watchLevel() { const V = this.level; V.mode = 'watch'; V.end = 0; V.run = new window.LevelRun(this, V.L, true); this.lessonPanel(true, true); $('lbody').scrollTop = 0; this.fresh(); }
+    watchLevel() { const V = this.level; V.mode = 'watch'; V.end = 0; V.run = new window.LevelRun(this, V.L, true, true); this.lessonPanel(true, true); $('lbody').scrollTop = 0; this.fresh(); }
     tryLevel() { const V = this.level; V.mode = 'try'; V.end = 0; V.run = new window.LevelRun(this, V.L, false); this.body(false); this.lessonPanel(false); $('result').hidden = true; this.setPause(false); this.fresh(); const m = V.L.manual || []; if (m.length && m[0] !== 'board') this.openRope(m[0], true); else { if (this.line) this.line.id = 'sheet'; this.stowRope(true); } document.activeElement?.blur?.(); }
     levelFrame(run) {                                                // before the physics: who has the helm
       const V = this.level, R = V.run;
@@ -288,6 +288,7 @@
       const y0 = -k * .85, x0 = b.capsized ? -tilt * k * .35 : tilt * k * .5, len = k * 1.9, dir = b.st[2].dir || 1; g.strokeStyle = '#c93a16'; g.lineWidth = 3.4; g.beginPath(); for (let t = 0; t <= 1.001; t += .1) { const f = .6 * t * (1 - t) * len * dir * b.st[2].fill; g.lineTo(x0 + Math.sin(b.boom) * len * t + Math.cos(b.boom) * f, y0 + Math.cos(b.boom) * len * t - Math.sin(b.boom) * f); } g.stroke();
       if (!b.capsized) { g.fillStyle = '#0f5a68'; g.beginPath(); g.arc(-tilt * k * .5 + clamp(b.crewY, -1.2, 1.2) * k * .75, k * .25, k * .24, 0, 7); g.fill(); } g.restore();
       g.fillStyle = '#102d38'; for (const x of [18]) { g.beginPath(); g.moveTo(x, 34); g.lineTo(x - 7, 20); g.lineTo(x + 7, 20); g.fill(); g.fillRect(x - 1.5, 8, 3, 13); } g.font = '600 13px Barlow, sans-serif'; g.textBaseline = 'middle'; g.fillText(tr`Wind`, 32, 20);
+      if (V.mode === 'watch' && R.fast > 1.3) { const x = w - 30, y = h - 18; g.fillStyle = '#102d38'; for (const o of [0, 10]) { g.beginPath(); g.moveTo(x + o, y - 7); g.lineTo(x + o + 10, y); g.lineTo(x + o, y + 7); g.fill(); } }      // playing fast
       const roll = Math.round(Math.abs(b.heel) / D); if (L.body === 'roll' || L.gusts) { g.textAlign = 'right'; g.fillText(tr`Heel ${Math.min(90, roll)}°`, w - 10, 20); g.textAlign = 'left'; }
     }
     levelHud() {
@@ -606,7 +607,8 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     frame(now) {
       requestAnimationFrame(t => this.frame(t));
       const dt = Math.min(.1, (now - this.last) / 1000), V = this.level; this.last = now; if (dt <= 0) return; if (window.Parts?.on) { window.Parts.frame(dt); return; }
-      this.advance(this.race && this.race.net ? this.race.net.due(this.race.t, this.acc) : this.paused ? 0 : dt * (V && V.mode === 'watch' ? V.L.slow || .85 : 1));
+      if (V && V.mode === 'watch' && !this.paused) { const all = dt * V.run.pace(dt), n = Math.ceil(all * 40); for (let k = 0; k < n; k++) this.advance(all / n); this.ran = all; }      // in small steps, so that the helm keeps up when it runs fast
+      else this.advance(this.race && this.race.net ? this.race.net.due(this.race.t, this.acc) : this.paused ? 0 : dt);
       if ($('site').hidden) this.draw(this.ran, dt);
       this.fps += (1 / dt - this.fps) * .04; this.fc = (this.fc || 0) + 1;                 // keep it smooth on slower machines
       if (this.fc % 90 === 0 && this.fc > 170 && !document.hidden && this.ui.gfx === 'auto') this.tuneGfx();
