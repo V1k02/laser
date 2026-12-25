@@ -787,7 +787,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
         if (R.show > 0 && (R.show -= dt) <= 0) $('over').hidden = false; if (!$('over').hidden) this.standings();
       }
       for (const id in AUTO) { if (!b.capsized) $('a-' + id).checked = !!c[AUTO[id]]; $('c-' + id).toggleAttribute('data-auto', !!c[AUTO[id]]); }
-      if (!R) $('showres').hidden = true; const W = R ? !R.done : inLevel && !!this.level.L.wind; $('lift').hidden = $('veer').hidden = !W; if (W) { this.lifted(); this.veer(); } this.dial(); this.sections(); this.chart();
+      if (!R) $('showres').hidden = true; const W = R ? !R.done : inLevel && !!this.level.L.wind; $('lift').hidden = $('veer').hidden = !W; if (W) { this.showLift(); this.veer(); } this.dial(); this.sections(); this.chart();
     }
     /** In the capsize level the ropes come first. */
     readyToRight() { const V = this.level; return !(V && V.L.over && V.mode === 'try') || V.run.i > 2; }
@@ -806,7 +806,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       arrow(b.twa, '#102d38', 1.15); arrow(b.awa, '#1f62b0', .95);
     }
     /** The last two minutes of wind direction: left of the middle is a wind turned left. */
-    lifted() {
+    showLift() {
       const b = this.me, R = this.race, up = this.wind.dir(b.x), L = R && R.t < -30 ? 0 : wrap(up - this.usual()) / D, li = Math.abs(b.twa) < 65 * D ? Math.round(-L * Tactics.heads(b, up)) : 0, t = li > 1 ? tr`Lifted ${li}°` : li < -1 ? tr`Headed ${-li}°` : tr`Usual wind#lift`; if ($('lift').textContent !== t) { $('lift').textContent = t; $('lift').className = li > 1 ? 'up' : li < -1 ? 'down' : ''; }
     }
     veer() {
