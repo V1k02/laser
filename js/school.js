@@ -274,7 +274,7 @@
       goals: [{ t: tr`Go to the better end, below the line`, ok: r => r.b.x < 5 && r.b.z > 0, tip: r => r.b.z < 1.5 ? tr`Too close. Drop back below the line` : r.off < -.35 ? tr`The buoy end is nearer the wind. Sheet in and go there` : tr`Good. On to the buoy end` }, { t: tr`Cross near the buoy after the gun`, ok: r => r.crossed !== undefined, tip: r => r.b.z < 0 ? r.clock < 0 || r.early ? tr`Over early. Go back below the line and start again` : tr`Go back below the line and cross between the buoy and the launch` : r.clock < 0 ? r.b.z / .95 + 2.5 < -r.clock ? tr`Too soon. Ease the sheet and wait` : tr`Sheet in and go` : tr`Go, go` }, { t: tr`Hold close-hauled`, hold: 5, ok: r => r.A > 36 && r.A < 62, tip: r => r.A >= 62 ? tr`Turn toward the wind` : tr`Hike and go` }],
       *demo(d) { d.step(0); yield* d.sail(-75, 3); d.step(1); d.trim(.6); const end = r => clamp(r.to([-27, -.5]), -88, -47), left = r => r.dist([-27, -.5]), v = window.targetSpeed(10, 47 * D, d.rig) / KN; yield* d.sail(end, r => r.b.x < 4, 1, 30); d.step(2); d.set('sheet', .12, .9); yield* d.sail(end, r => -r.clock < left(r) / v / .92 + 1.6, 1, 30); d.step(3); d.trim(.6); yield* d.sail(r => { if (r.clock < 0 && left(r) / Math.max(1, r.b.sog) < .4 - r.clock) d.set('sheet', .35, .8); else d.trim(.8); return end(r); }, r => r.done > 1, 1, 24); d.step(4); yield* d.sail(-46, r => r.done > 2, 1, 20); yield* d.sail(-46, 1.5); }, score: r => { const q = ahead(r, 8, 4); return r.early ? [1, tr`You were over early and had to restart. Crossed ${num(r.crossed, 1)} seconds after the gun.`] : q; } },
 
-    { group: tr`Advanced`, id: 'handle-a-gust', name: tr`Handle a gust`, line: tr`Ease, hike, trim`, kn: 12, a: -46, manual: ['sheet', 'hike'], ctl: { hike: .55 }, gusts: true,
+    { group: tr`Advanced`, id: 'handle-a-gust', name: tr`Handle a gust`, line: tr`Ease, hike, trim`, kn: 12, a: -46, manual: ['sheet', 'hike'], ctl: { hike: .55 }, gusts: true, view: { zoom: 1.5, el: .1, az: 24 },
       why: tr`A gust shows as a dark patch on the water before it arrives. Heel is slow, so the aim is to turn the extra wind into speed instead. The order is always the same: ease, hike, trim. Ease as it hits, lean out hard, and pull back in as the boat takes off.`,
       steps: [tr`Watch the water. Dark ripples mean more wind is coming.`, tr`Ease the sheet the moment it hits.`, tr`Hike out hard to keep the boat flat.`, tr`As the boat speeds up, trim back in. When the gust goes, lean in again.`],
       goals: [1, 2, 3].map(n => ({ t: tr`Keep it flat through gust ${n} of 3`, bar: r => r.gustP, ok: r => r.gustN >= n, tip: r => r.gustSay })),
@@ -313,7 +313,7 @@
     begin() {
       const { g, L } = this, b = this.b = g.me, w = g.wind, c = this.c = b.ctl, k = this.k = L.flip && !this.show && Math.random() < .5 ? -1 : 1, at = L.at ? [L.at[0] * k, L.at[1]] : [0, 0], man = L.manual || [];      // flip: the level comes in mirror image, too
       w.plan = L.wind ? { kind: '', dir: 0, osc: 0, per: 60, ph: 0, turn: 0, t0: -10, t1: 1, bend: 0, ...L.wind, side: (L.wind.side || 0) * k, gun: w.t } : null; const dir = x => L.wind ? w.dir(x) : w.from, from = dir(at[0]);
-      w.hit = 1; w.gust = L.gusts || L.count ? 0 : .25; g.keys = {}; g.pad = undefined; g.turn = undefined; g.course = undefined;
+      w.hit = 1; w.sent = null; w.gust = L.gusts || L.count ? 0 : .25; g.keys = {}; g.pad = undefined; g.turn = undefined; g.course = undefined;
       b.reset(at[0], at[1], wrap(from + L.a * k * D)); const kn = L.kn, tg = window.targetSpeed(kn, L.a * D, b.rig) / KN;
       Object.assign(c, P.rigGuide(kn, L.a * D, b.rig), { tiller: 0, hike: .5 }); b.windFrom = from; b.twa = wrap(from - b.heading); b.tws = w.mean; b.settle(from); b.u = b.way = b.sog = L.u ?? tg * .8; if (Math.abs(L.a) > 30) { b.awa = b.twa * .8; b.aws = w.mean; c.sheet = b.idealSheet(); }
       for (const [id, f] of Object.entries(window.AUTO_LINES)) c[f] = !man.includes(id); Object.assign(c, L.ctl); if (L.stuck) b.stuck = 1;
@@ -410,8 +410,9 @@
     get tip() { if (this.foul) return this.foul; const no = this.L.lost && this.L.lost(this); if (no) return no; const G = this.L.goals[this.i]; return G && G.tip ? G.tip(this) : ''; }
     /** Gusts by appointment: a warning, seven seconds of wind, then a rest. */
     gust(dt) {
-      const w = this.g.wind; if (this.b.capsized) { this.gustT = -7; w.hit = 1; this.gustOn = false; return; }
+      const w = this.g.wind; if (this.b.capsized) { this.gustT = -7; w.hit = 1; w.sent = null; this.gustOn = false; return; }
       this.gustT += dt; const T = this.gustT, on = T >= 0 && T < 7.5; w.hit = 1 + .62 * smooth(0, .8, T) * (1 - smooth(6, 7.5, T));
+      w.sent = T < 11 ? [this.b.x, this.b.z, -T * 6.5, 7.5 * 6.5] : null;                          // where it is on the water: from its first edge, metres upwind of the boat, and how long it is
       if (on && !this.gustOn) this.gustHeel = 0; this.gustOn = on; this.gustP = clamp(T / 7.5, 0, 1); if (on) this.gustHeel = Math.max(this.gustHeel, this.lee);
       this.gustSay = T < -3 ? tr`Hold close-hauled. A gust is on its way` : T < 0 ? tr`Gust in ${Math.ceil(-T)}` : T < 1.2 ? tr`Ease` : T < 3 ? tr`Hike hard` : T < 7.5 ? tr`Trim back in as the boat speeds up` : '';
       if (T >= 7.5) { if (this.gustHeel < 24 && this.A < 70) { this.gustN++; this.worst = Math.max(this.worst, this.gustHeel); this.missed = false; } else this.missed = true; this.gustT = -6; this.gustP = 0; }

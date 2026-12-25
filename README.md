@@ -20,7 +20,7 @@ A single-handed dinghy sailing simulator in the browser, built with Three.js and
 
 The buttons under the speed bring up each line: drag its handle down for more, up for less. You can also press the ropes and the daggerboard on the boat itself.
 
-Race opens a list of regattas modelled on real events, grouped by water: Slnečné jazerá in Senec, Sĺňava in Piešťany, and abroad. Each has its own wind, water, shore and course. The names and clubs are real; the wind strengths are estimates, and the courses are standard shapes at a much shorter length, not the ones the clubs set. Picking one shows the course map before the start. While racing, a map, an arrow with the next mark and its distance, arrows on the water and a beacon show where to go; the arrows can be turned off in Settings, under Screen.
+Race opens a list of regattas modelled on real events, grouped by water: Slnečné jazerá in Senec, Sĺňava in Piešťany, and abroad. Each has its own wind, water, shore and course. The names and clubs are real; the wind strengths are estimates, and the courses are standard shapes at a much shorter length, not the ones the clubs set. Picking one shows the course map before the start. While racing, a map, an arrow with the next mark and its distance, arrows on the water and a beacon show where to go; the arrows on the water are off at first and can be turned on in Settings, under Screen.
 
 Profile is a page in the manner of a sailing association website from about 2003: a sailor's card with a photo of your boat, every finished race, a ranking against the rivals, best times and training stars. The boat class is chosen there: all three share the hull, and only the sail (4.70, 5.76 or 7.06 m²) and the lower mast change. The ILCA 6 is the default. Its sail has blue corners and the ILCA 4 orange ones, as on the real sails; the ILCA 7 is all white. Rivals sail the same class as you, and best times are kept per class. Country letters and sail number entered there appear on the sail. It is stored in the browser, and in the player's account if they have one.
 
@@ -96,6 +96,7 @@ node tests/school.js              # sails every training level
 node tests/race.js garda         # one regatta: three rivals, and a boat that only follows the arrows (no name runs all)
 RIG=7 node tests/helm.js         # the same with another sail: 4, 6 (default) or 7; works for every test above
 node tests/replay.js             # a recorded race: the gains and losses add up to the gap at the finish
+node tests/names.js              # no method is overwritten by a value of the same name
 node tests/lang.js               # every text has a Slovak translation, and none is left over
 node tests/rooms.js              # online races: a room and a whole race over slow links, with clocks that disagree
 node tests/register.js           # accounts: merging two devices, points, clubs

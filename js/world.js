@@ -83,7 +83,7 @@
         uSun: { value: this.sun }, uDetail: { value: detail }, uGust: { value: gust }, uCloud: { value: new THREE.Vector2(.1, .3) }, uOvercast: { value: 0 },
         uWave: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWave2: { value: Array.from({ length: 8 }, () => new THREE.Vector2()) },
         uT: { value: 0 }, uCenter: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() }, uWindDir: { value: new THREE.Vector2(0, 1) },
-        uWind: { value: 6 }, uHs: { value: .2 }, uRefl: { value: null }, uMirror: { value: 1 }, uReflM: { value: new THREE.Matrix4() }, uGustAmt: { value: 1 }, uSide: { value: 0 }, uEdge: { value: 65 }, uTell: { value: 0 },
+        uWind: { value: 6 }, uHs: { value: .2 }, uRefl: { value: null }, uMirror: { value: 1 }, uReflM: { value: new THREE.Matrix4() }, uGustAmt: { value: 1 }, uSide: { value: 0 }, uEdge: { value: 65 }, uTell: { value: 0 }, uGustAt: { value: new THREE.Vector4() },
         uBoat: { value: Array.from({ length: 5 }, () => new THREE.Vector4(1e5, 1e5, 0, 1)) }, uBoatS: { value: [0, 0, 0, 0, 0] }
       };
       this.horizon = new THREE.Color(.56, .72, .85);
@@ -153,7 +153,7 @@
           uniform vec4 uWave[8]; uniform vec2 uWave2[8]; uniform float uMirror; uniform sampler2D uGust, uRefl; uniform mat4 uReflM;
           uniform vec2 uDrift, uWindDir; uniform float uT, uWind, uHs, uGustAmt; uniform vec4 uBoat[5]; uniform float uBoatS[5];
           varying vec2 vP; varying vec3 vW; varying float vH;
-          uniform float uSide, uEdge, uTell;
+          uniform float uSide, uEdge, uTell; uniform vec4 uGustAt;
           float puffAt(vec2 p) { float side = uSide * tanh(p.x / uEdge); p -= uDrift; return side + clamp((.68 * texture2D(uGust, p / 420.0).r + .32 * texture2D(uGust, p / 150.0 + vec2(.37, .11)).r - .5) * 2.6, -1.0, 1.0) * uGustAmt; }
           void main() {
             vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 V = toCam / dist;
@@ -170,34 +170,46 @@
                 hullFoam = max(hullFoam, (1.0 - smoothstep(.0, .10 + .11 * sp * (1.0 - t * .6), sd)) * smoothstep(.8, 3.5, sp));
               }
             }
-            float puff = puffAt(vP), fine = 1.0 - smoothstep(12.0, 260.0, dist), far = smoothstep(60.0, 900.0, dist);
+            float puff = puffAt(vP);
+            /* cat's paws. A gust shows as dark water, because its small steep ripples face the darker sky overhead instead of mirroring the bright horizon. Its edges run out in streaks along the wind; between gusts the water is smoother and paler */
+            vec2 cross = vec2(-uWindDir.y, uWindDir.x), q = vP - uDrift, wq = vec2(dot(q, cross), dot(q, uWindDir)), gp = vP - uGustAt.xy, gw = vec2(dot(gp, cross), -dot(gp, uWindDir));
+            float torn = texture2D(uDetail, wq / vec2(47.0, 138.0)).r * .62 + texture2D(uDetail, wq / vec2(13.0, 31.0) + .37).a * .38 - .5;
+            float sent = uGustAt.w > 0.0 ? smoothstep(-3.0, 3.0, gw.y - uGustAt.z + torn * 22.0 - gw.x * gw.x * .012) * (1.0 - smoothstep(-6.0, 6.0, gw.y - uGustAt.z - uGustAt.w + torn * 22.0)) * (1.0 - smoothstep(22.0, 38.0, abs(gw.x) + torn * 30.0)) : 0.0;      /* a gust sent by a training level */
+            float paw = max(smoothstep(.10, .58, puff + torn * 1.35), sent), calm = smoothstep(.0, .75, -puff - torn * .8) * (1.0 - sent);
+            float fine = 1.0 - smoothstep(12.0, 260.0, dist), far = smoothstep(60.0, 900.0, dist);
             vec3 N = vec3(0.0, 1.0, 0.0); float fold = 0.0;
             for (int i = 0; i < 8; i++) {
               vec4 w = uWave[i]; float th = w.z * dot(w.xy, vP) - uWave2[i].x, ka = w.z * w.w * (1.0 - smoothstep(18.0, 60.0, dist * w.z / 14.0));
               N.xz -= w.xy * ka * cos(th); N.y -= uWave2[i].y * ka * sin(th); fold += uWave2[i].y * ka * sin(th);
             }
-            float chop = (.16 + .055 * uWind) * (1.0 + .75 * puff);
+            float chop = (.16 + .055 * uWind) * (1.0 + .25 * paw - .5 * calm);
             vec2 t1 = uWindDir * uT, side = vec2(-uWindDir.y, uWindDir.x) * uT;
             vec2 d1 = texture2D(uDetail, vP / 3.4 - t1 * .16 + side * .02).gb - .5, d2 = texture2D(uDetail, vP / 1.45 - t1 * .34 - side * .05).gb - .5;
             vec2 d3 = texture2D(uDetail, vP / 13.0 - t1 * .05).gb - .5;
             N.xz -= chop * (d1 * .95 + d2 * .62 * fine + d3 * .9) * mix(1.0, .32, far);
+            /* the ripples themselves: a hand's breadth to half a metre, their crests across the wind, running before it */
+            float near = 1.0 - smoothstep(25.0, 130.0, dist);
+            if (paw * near > .01) {
+              float r1 = texture2D(uDetail, wq / vec2(5.2, 1.9) - vec2(0.0, uT * .42)).b - .5, r2 = texture2D(uDetail, wq / vec2(2.3, .93) + vec2(.31, .17 - uT * .8)).b - .5, r3 = texture2D(uDetail, wq.yx / vec2(2.9, 2.1) - vec2(uT * .3, 0.0)).g - .5;
+              N.xz -= paw * near * (uWindDir * (r1 * 1.05 + r2 * .95) + cross * r3 * .42);
+            }
             N = normalize(N);
-            vec3 R = reflect(-V, N); R.y = abs(R.y) + .05 + .16 * far; R = normalize(R);
-            float nv = max(dot(N, V), 0.0), F = .02 + .98 * pow(1.0 - nv, 5.0); F *= mix(.92, .60, far);
+            vec3 R = reflect(-V, N); R.y = abs(R.y) + .05 + .16 * far + .22 * paw; R = normalize(R);
+            float nv = max(dot(N, V), 0.0), F = .02 + .98 * pow(1.0 - nv, 5.0); F *= mix(.92, .60, far) * (1.0 - .52 * paw) * (1.0 + .10 * calm);
             vec3 refl = sky(R, 1.0 - .55 * far);
             vec4 rp = uReflM * vec4(vW.x, 0.0, vW.z, 1.0); vec2 ruv = rp.xy / rp.w + N.xz * vec2(.10, .16) * mix(1.0, .25, far);
-            vec4 pr = texture2D(uRefl, ruv); pr *= uMirror; refl = mix(refl, pr.rgb / max(pr.a, .001), pr.a);
+            vec4 pr = texture2D(uRefl, ruv); pr *= uMirror * (1.0 - .55 * paw); refl = mix(refl, pr.rgb / max(pr.a, .001), pr.a);
             /* light scattered back out of the water: greener and brighter through the crests */
             float crest = clamp(vH / max(uHs, .05) * .9 + .45, 0.0, 1.6), back = pow(max(dot(V, -uSun) * .5 + .5, 0.0), 3.0);
             vec3 body = mix(vec3(.004, .040, .060), vec3(.010, .125, .135), crest * .42 + .12) + vec3(.012, .16, .13) * crest * crest * back * .32;
-            body *= 1.0 - .22 * max(puff, 0.0);
-            vec3 col = mix(body, refl, F * (1.0 - .16 * max(puff, 0.0))); col *= 1.0 - .55 * uTell * sign(uSide) * tanh(vP.x / uEdge);
+            body *= 1.0 - .40 * paw + .10 * calm;
+            vec3 col = mix(body, refl, F); col = mix(col, vec3(.012, .050, .082), .60 * paw) * (1.0 + .28 * calm); col *= 1.0 - .55 * uTell * sign(uSide) * tanh(vP.x / uEdge);
             float gl = max(dot(R, uSun), 0.0), sharp = mix(900.0, 90.0, smoothstep(0.0, 160.0, dist));
-            col += vec3(1.0, .86, .62) * (pow(gl, sharp) * mix(7.0, .35, far) + pow(gl, 40.0) * .10) * (1.0 - uOvercast) * (1.0 - pr.a);
+            col += vec3(1.0, .86, .62) * (pow(gl, mix(sharp, 70.0, paw * .7)) * mix(7.0, .35, far) * (1.0 - .55 * paw) + pow(gl, 40.0) * .10) * (1.0 - uOvercast) * (1.0 - pr.a);
             /* foam: breaking crests, wind streaks, hull */
             vec4 fx = texture2D(uDetail, vP / 2.3 - t1 * .03), fy = texture2D(uDetail, vP / .74);
             float cells = smoothstep(.36, .74, fx.a * .6 + fy.a * .55);
-            float cap = (1.0 - smoothstep(90.0, 420.0, dist)) * smoothstep(.36, .74, fold + (puff * .10) + (uWind - 8.5) * .045 + (fx.r - .5) * .55) * smoothstep(4.4, 8.0, uWind + puff * 1.5);
+            float cap = (1.0 - smoothstep(90.0, 420.0, dist)) * smoothstep(.36, .74, fold + (paw * .10) + (uWind - 8.5) * .045 + (fx.r - .5) * .55) * smoothstep(4.4, 8.0, uWind + paw * 1.5);
             float foam = clamp(cap * (.35 + cells) + hullFoam * (.30 + cells * 1.1), 0.0, 1.0) * mix(1.0, .55, far);
             col = mix(col, vec3(.86, .91, .93) * (.62 + .38 * max(dot(N, uSun), 0.0)), foam * .92);
             col *= 1.0 - .38 * occl * (1.0 - foam);
@@ -250,7 +262,7 @@
     sync(dt, wind, sea, focus, boats) {
       const u = this.u;
       u.uT.value = (u.uT.value + dt) % 3600; u.uCenter.value.set(focus.x, focus.z); u.uDrift.value.set(wind.drift[0] % 63000, wind.drift[1] % 63000);
-      u.uWindDir.value.set(-Math.sin(wind.from), Math.cos(wind.from)); u.uWind.value = wind.mean; u.uHs.value = sea.hs; u.uGustAmt.value = .35 + .65 * wind.gust; u.uSide.value = wind.plan ? wind.plan.side : 0; u.uEdge.value = wind.plan && wind.plan.edge || 65; u.uTell.value = wind.plan && wind.plan.tell || 0;                // tell: a training level shows the windy side more plainly than real water does
+      u.uWindDir.value.set(-Math.sin(wind.from), Math.cos(wind.from)); u.uWind.value = wind.mean; u.uHs.value = sea.hs; u.uGustAmt.value = .35 + .65 * wind.gust; u.uSide.value = wind.plan ? wind.plan.side : 0; const sent = wind.sent; if (sent) u.uGustAt.value.set(sent[0], sent[1], sent[2], sent[3]); else u.uGustAt.value.w = 0; u.uEdge.value = wind.plan && wind.plan.edge || 65; u.uTell.value = wind.plan && wind.plan.tell || 0;                // tell: a training level shows the windy side more plainly than real water does
       u.uCloud.value.x += dt * .00035; u.uCloud.value.y += dt * .0006;
       sea.c.forEach((c, i) => { u.uWave.value[i].set(c.dx, c.dz, c.k, c.a); u.uWave2.value[i].set(c.ph, c.q); });
       for (let i = 0; i < 5; i++) {
