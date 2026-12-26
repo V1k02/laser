@@ -8,21 +8,23 @@
 
   /* Where a part is found in the model. h: fittings moulded into the hull mesh, by material and position; s: patches of the sail, as fractions of the foot and the luff. */
   const h = (mats, f) => ({ in: 'HullMesh', mats, f }), of = (name, mats, f) => ({ in: name, mats, f }), rope = (...r) => ({ rope: r }), s = (f, cut) => ({ cloth: f, cut }), hw = (...n) => ({ hw: n });   // f picks the triangles roughly, cut trims them to the line
-  const well = (x, y, z) => x < .02 && x > -1.42 && y < .235 && Math.abs(z) < .4, seat = (x, y, z) => x < .02 && x > -1.42 && Math.abs(z) > .28 && !well(x, y, z);
+  const seat = (x, y, z) => x < .02 && x > -1.42 && Math.abs(z) > .28 && y > .235, slope = x => .230 + (x + .044) * .173;      // slope: from the daggerboard down to the cockpit, LEDGE_Z in build_models.py
   /* view: how many metres to show, then the bearing and height to look from, in degrees. 180 is from astern, -90 from port. */
   const PARTS = [
     { group: tr`Hull` },
-    { id: 'hull', name: tr`Hull`, src: [h('Gelcoat Stripe'), h('Deck', (x, y, z) => !seat(x, y, z) && !well(x, y, z)), h('Nonskid', (x, y, z) => y > .2 && !seat(x, y, z))], big: 1, at: () => V(.9, .12, -.62), view: [5, -72, 9],
+    { id: 'hull', name: tr`Hull`, src: [h('Gelcoat Stripe'), h('Deck', (x, y, z) => !seat(x, y, z)), h('Nonskid', (x, y, z) => y > .2 && !seat(x, y, z))], big: 1, at: () => V(.9, .12, -.62), view: [5, -72, 9],
       does: tr`The body of the boat. It is hollow and sealed, so it floats even upside down.`, use: tr`It is quickest when it is level, or heeled just a little upwind. Never drag it over sand or stones: carry it or use a trolley.` },
     { id: 'deck', name: tr`Side deck`, src: [h('Deck Nonskid', (x, y, z) => seat(x, y, z))], big: 1, at: () => V(-.55, .35, -.5), view: [2.6, -118, 38],
       does: tr`This is your seat. The rounded edge lets you lean out over the water without it digging into your legs.`, use: tr`Sit on the windward side, opposite the sail, just behind the front of the cockpit. Slide out as the wind gets stronger.` },
-    { id: 'cockpit', name: tr`Cockpit`, src: [h('Nonskid', (x, y) => y < .2), h('Deck', (x, y, z) => well(x, y, z))], at: () => V(-.42, .09, .14), view: [2.2, -140, 48],
+    { id: 'cockpit', name: tr`Cockpit`, src: [h('Nonskid', (x, y) => y < .2), h('Cockpit')], at: () => V(-.42, .09, .14), view: [2.2, -140, 48],
       does: tr`The well in the middle for your feet and the spare rope.`, use: tr`Keep the end of the mainsheet loose on the floor and out from under your feet, so it can run out in a gust.` },
+    { id: 'rails', name: tr`Grab rails`, src: [h('RailGrey'), h('Steel', (x, y, z) => x < -.15 && x > -1.05 && Math.abs(z) > .24)], at: () => V(-.6, .245, .288), view: [1.8, -65, 34],
+      does: tr`Two plastic strips under the edges of the cockpit, one on each side.`, use: tr`Hold one to pull yourself back in after a capsize, or to keep your place in big waves.` },
     { id: 'strap', name: tr`Hiking strap`, src: [h('Webbing'), h('Rope', x => x > -1.36), h('Steel', (x, y) => x < -1.34 && x > -1.38)], at: () => V(-.7, .2, 0), view: [1.9, -130, 42],
       does: tr`Holds your feet, so you can lean your whole body out to keep the boat flat.`, use: tr`Hook both feet under it before you lean back. You can adjust it: looser upwind, so you can lean right out, and tighter downwind, so it holds you firmly. Check its knots before you go out, because it holds all your weight.` },
     { id: 'bailer', name: tr`Self-bailer`, src: [h('Steel', (x, y) => x > -1.3 && x < -1 && y < .16)], at: () => V(-1.17, .1, 0), view: [1, -150, 52],
       does: tr`A small hatch in the floor that sucks water out of the cockpit while the boat is moving.`, use: tr`Push it down once you are sailing. Pull it up before you stop or land, or water comes in and the beach breaks it.` },
-    { id: 'case', name: tr`Daggerboard case`, src: [h('Trunk'), h('Deck', (x, y, z) => y > .325 && x > .06 && x < .49 && Math.abs(z) < .036), h('BlackPlastic', (x, y, z) => x > .04 && x < .08)], at: () => V(.468, .335, 0), view: [1.3, -120, 45],
+    { id: 'case', name: tr`Daggerboard case`, src: [h('Trunk'), h('Deck', (x, y, z) => y < slope(x) + .02 && x > .05 && x < .49 && Math.abs(z) < .036), h('BlackPlastic', (x, y, z) => x > .04 && x < .08)], at: () => V(.468, .335, 0), view: [1.3, -120, 45],
       does: tr`The slot through the hull that the daggerboard slides in.`, use: tr`Rinse sand out of it after sailing. Sand in here scratches the board and makes it stick.` },
     { id: 'step', name: tr`Mast step`, src: [h('BlackPlastic', (x, y, z) => x > 1.04 && x < 1.2 && Math.abs(z) < .07)], at: () => V(1.12, .4, -.05), view: [1.1, -110, 38],
       does: tr`The hole in the deck that the foot of the mast stands in. Nothing else holds the mast up.`, use: tr`Clean the hole and the end of the mast before you rig. Grit in here slowly grinds through the hull.` },
@@ -76,6 +78,8 @@
       does: tr`Thin strips in pockets that hold the back edge of the sail in shape.`, use: tr`Slide them in with the thin, bendy end towards the mast, and make sure the pocket holds them in.` },
     { id: 'window', name: tr`Window`, src: [s((u, y) => u > .1 && u < .61 && y > .06 && y < .235, 'length(max(abs(vec2((u - .36) / 2.0, y - .1475)) - vec2(.0775, .035), 0.0)) < .0225')], at: v => v.at(7, 5), view: [2.4, -100, 6],
       does: tr`Lets you see through the sail.`, use: tr`Look through it often for boats and buoys on the other side. Roll the sail instead of folding it, so the window does not crack.` },
+    { id: 'vane', name: tr`Wind vane`, src: [{ in: 'VaneMount' }, { in: 'Vane' }], at: v => v.vane.position.clone(), view: [1.6, -65, 14],
+      does: tr`A light arrow in front of the mast. It points to where the wind on the boat comes from.`, use: tr`Look at it when you turn and when you sail downwind, where the telltales help less. It shows the apparent wind, so it moves when you speed up.` },
     { id: 'tales', name: tr`Telltales`, src: [{ tales: 1 }], at: v => v.taleAt(2), view: [2.8, -95, 4],
       does: tr`Light strips of wool on both sides of the sail. They show how the wind flows over it. The far one shows faintly through the cloth.`, use: tr`Upwind, both should stream straight back. If the one on your side lifts, turn away from the wind. If the far one drops, turn towards it.` },
 
@@ -127,7 +131,7 @@
       if (geo.index.count === 0) console.warn('no such part:', p.id);
     };
     const meshes = o => { const a = []; o.traverse(m => m.isMesh && !m.userData.part && a.push(m)); return a; }, cloth = view.sail.children[0];
-    const found = {}; for (const n of ['HullMesh', 'Boom', 'Mast', 'Rudder', 'TillerExt', 'Daggerboard']) found[n] = meshes(view.g.getObjectByName(n));
+    const found = {}; for (const n of ['HullMesh', 'Boom', 'Mast', 'Rudder', 'TillerExt', 'Daggerboard', 'VaneMount', 'Vane']) found[n] = meshes(view.g.getObjectByName(n));
     const centre = f => (v, A) => f((A.getX(v[0]) + A.getX(v[1]) + A.getX(v[2])) / 3, (A.getY(v[0]) + A.getY(v[1]) + A.getY(v[2])) / 3, (A.getZ(v[0]) + A.getZ(v[1]) + A.getZ(v[2])) / 3), uv = cloth.geometry.attributes.uv, patch = f => v => f((uv.getX(v[0]) + uv.getX(v[1]) + uv.getX(v[2])) / 3, (uv.getY(v[0]) + uv.getY(v[1]) + uv.getY(v[2])) / 3);
     for (const p of LIST) {
       p.shells = [];

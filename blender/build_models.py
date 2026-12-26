@@ -11,6 +11,7 @@ Where this hull differs from the real one, a fitting keeps its place relative to
 import bpy, bmesh, sys, os, math
 import numpy as np
 from mathutils import Vector, Matrix
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sailor
@@ -46,6 +47,9 @@ M = dict(
     black=mat("BlackPlastic", (0.018, 0.018, 0.02), 0.45),
     foil=mat("Foil", (0.84, 0.85, 0.84), 0.25, coat=0.5),
     carbon=mat("Carbon", (0.03, 0.03, 0.035), 0.28, 0.0, coat=0.7),
+    well=mat("Cockpit", (0.80, 0.82, 0.82), 0.32, coat=0.35),
+    rail=mat("RailGrey", (0.36, 0.38, 0.40), 0.5),
+    vane=mat("VaneOrange", (0.95, 0.30, 0.01), 0.45),
     trunk=mat("Trunk", (0.42, 0.45, 0.46), 0.5),
     webbing=mat("Webbing", (0.03, 0.04, 0.05), 0.9),
     rope=mat("Rope", (0.80, 0.78, 0.70), 0.85),
@@ -357,7 +361,7 @@ def build_hull():
             c = f.calc_center_median()
             if NB <= i < NB + ND:
                 w = abs(c.y)/beam(s)
-                side = -1.38 < c.x < 0.02 and .54 < w < .93
+                side = -1.38 < c.x < 0.02 and .54 < w < .90
                 fore = 0.62 < c.x < 1.02 and w < .72
                 f.material_index = 3 if (side or fore) else 1
             else:
@@ -368,40 +372,170 @@ def build_hull():
     return from_bm("Hull", bm, ["gel", "deck", "stripe", "grip"])
 
 
-CP_X0, CP_X1, CP_FLOOR = -1.36, -0.06, 0.085
+CP_X0, CP_X1, CP_FLOOR = -1.36, -.060, .085           # the cockpit: aft wall, front wall, sole
+LEDGE_X, LEDGE_Z, TIP_X = -.044, .230, .505           # the deck runs down in a wedge from the front of the daggerboard slot to the cockpit
 
 
-def cockpit_outline(grow=0.0, n=10):
-    """Rounded cockpit well: wider forward, narrower aft."""
-    c = [(CP_X1, .335), (CP_X1, -.335), (CP_X0, -.285), (CP_X0, .285)]
-    r, pts = .10, []
-    for i in range(4):
-        p, a, b = Vector(c[i]), Vector(c[i-1]), Vector(c[(i+1) % 4])
-        d1, d2 = (a - p).normalized(), (b - p).normalized()
-        s, e = p + d1*r, p + d2*r
-        for k in range(n + 1):
-            t = k/n
-            pts.append((1-t)**2*s + 2*t*(1-t)*p + t*t*e)
-    cen = Vector((sum(p.x for p in pts), sum(p.y for p in pts)))/len(pts)
-    return [p + (p - cen).normalized()*grow for p in pts]
+def ledge_z(x):
+    """Height of the slope between the daggerboard and the cockpit."""
+    tip = deck_z((TIP_X + 2.1)/LOA, 0) - .010
+    return LEDGE_Z + (tip - LEDGE_Z)*(x - LEDGE_X)/(TIP_X - LEDGE_X)
+
+
+def side_y(x):
+    return .285 + .055*(x - CP_X0)/(.06 - CP_X0)
 
 
 def build_cockpit_cut(hull):
+    """The cockpit and the wedge in front of it, cut in one go. Every point of the outline has its own depth: the sole aft, the slope
+    in front, and between them the front wall. The cutter also rounds the edge over, so there is no rim standing up from the deck."""
+    A, B, C = (CP_X0, .285), (.06, .340), (TIP_X, .035)
+    R, F = .016, .040
+    wall = [(LEDGE_X - R*math.sin(t), ledge_z(LEDGE_X) - R*(1 - math.cos(t))) for t in np.linspace(0, math.pi/2, 6)] + \
+           [(CP_X1 - .008 - F*(1 - math.cos(t)), CP_FLOOR + F*(1 - math.sin(t))) for t in np.linspace(0, math.pi/2, 6)]
+    step = dict((round(x, 6), z) for x, z in wall)
+    half = corner(A, (CP_X0, 0), B, .10, 10)
+    half += [(x, side_y(x)) for x in np.linspace(half[-1][0] + .1, wall[-1][0] - .05, 10)] + [(x, side_y(x)) for x, _ in wall[::-1]]
+    half += corner(B, A, C, .16, 8)
+    half += [tuple(Vector(half[-1]).lerp(Vector(C), t)) for t in np.linspace(.08, .88, 9)] + corner(C, B, (TIP_X, 0), .030, 6)
+    half = [tuple(p)[:2] for p in half]
+    n = len(half)
+    mid = [(CP_X0, y) for y in (-.12, -.06, 0, .06, .12)]
+    loop = half + [(x, -y) for x, y in half[::-1]] + mid
+    N = len(loop)
+    P = [Vector((x, y, 0)) for x, y in loop]
     bm = bmesh.new()
-    levels = [(CP_FLOOR, -.055), (CP_FLOOR + .008, -.036), (CP_FLOOR + .03, -.02), (.24, -.004), (.60, .006)]
-    rs = [[bm.verts.new((p.x, p.y, z)) for p in cockpit_outline(g)] for z, g in levels]
-    n = len(rs[0])
-    for a, b in zip(rs, rs[1:]):
-        for i in range(n):
-            bm.faces.new((a[i], a[(i+1) % n], b[(i+1) % n], b[i]))
-    bm.faces.new(rs[0][::-1])
-    bm.faces.new(rs[-1])
+    cols = []
+    for i, p in enumerate(P):
+        d = P[(i + 1) % N] - P[i - 1]
+        out = Vector((d.y, -d.x, 0)).normalized()
+        if out.dot(p - Vector((-.6, 0, 0))) < 0:
+            out = -out
+        x = p.x
+        zb = step.get(round(x, 6), CP_FLOOR if x < CP_X1 else ledge_z(x))
+        top = lambda g: deck_z(min(1, (p.x + out.x*g + 2.1)/LOA), p.y + out.y*g)
+        deep = top(0) - zb
+        q, f = min(.022, .42*deep), min(F, .42*deep)
+        dr = .012*min(1, deep/.2)
+        D = top(q)
+        prof = [(q, .7)] + [(q - q*math.cos(t), D - q + q*math.sin(t)) for t in np.linspace(math.pi/2, 0, 6)] + \
+               [(-dr - f + f*math.cos(t), zb + f - f*math.sin(t)) for t in np.linspace(0, math.pi/2, 6)]
+        cols.append([bm.verts.new((p.x + out.x*g, p.y + out.y*g, z)) for g, z in prof])
+    for i in range(N):
+        a, b = cols[i], cols[(i + 1) % N]
+        for k in range(len(a) - 1):
+            bm.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
+    bm.faces.new([c[0] for c in cols])
+    low = [c[-1] for c in cols]
+    port = lambda i: low[2*n - 1 - i]
+    bm.faces.new([low[0], low[1], port(1), port(0)] + low[2*n:])
+    for i in range(1, n - 1):
+        bm.faces.new((low[i], low[i + 1], port(i + 1), port(i)))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    cut = from_bm("CockpitCut", bm, ["deck"])
+    cut = from_bm("CockpitCut", bm, ["well"])
     md = hull.modifiers.new("cockpit", "BOOLEAN")
     md.operation, md.object, md.solver = "DIFFERENCE", cut, "EXACT"
+    md.material_mode = "TRANSFER"
     apply_mods(hull)
     bpy.data.objects.remove(cut)
+    global SURFACE
+    SURFACE = BVHTree.FromPolygons([v.co.copy() for v in hull.data.vertices], [tuple(p.vertices) for p in hull.data.polygons])
+
+
+def top_z(x, y):
+    """Height of whatever is on top at that spot: deck, slope or cockpit sole."""
+    return SURFACE.ray_cast(Vector((x, y, 1)), Vector((0, 0, -1)))[0].z
+
+
+def build_edge():
+    """The deck rolls over the edge of the boat in one curve, all the way round, and ends in a small lip on the topsides."""
+    ss = np.linspace(0, 1, 56)
+    side = [(X(s), beam(s)) for s in ss]
+    port = corner(side[0], (X(0), 0), side[1], .014, 5) + side[1:-1] + corner(side[-1], side[-2], (X(1), 0), .030, 5)
+    port = [tuple(p)[:2] for p in port]
+    path = port + [(x, -y) for x, y in port[::-1]] + [(X(0), y) for y in np.linspace(-.44, .44, 15)]
+    n = len(path)
+    bm, cols = bmesh.new(), []
+    for i in range(n):
+        p, u, v = Vector((*path[i], 0)), Vector((*path[i - 1], 0)), Vector((*path[(i + 1) % n], 0))
+        d = v - u
+        out = Vector((d.y, -d.x, 0)).normalized()
+        if out.dot(p) < 0 and abs(p.x) < 2.05 or p.x < -2.05 and out.dot(Vector((-.3, p.y, 0))) < 0 or p.x > 2.05 and out.dot(Vector((.3, p.y, 0))) < 0:
+            out = -out
+        bend = (p - u).angle(v - p, 0)/max(1e-6, d.length/2)
+        W = min(.055, .5*beam(min(1, max(0, (p.x + 2.1)/LOA))) if p.x > 0 else .055, .9/max(bend, 1e-3) if bend > 8 else 1)
+        W = max(W, .0142)
+        e = .012*min(1, max(0, (p.x - 1.85)/.25))
+        z0 = deck_z(min(1, max(0, (p.x + 2.1)/LOA)), p.y)
+        on = lambda g: deck_z(min(1, max(0, (p.x + out.x*g + 2.1)/LOA)), p.y + out.y*g)
+        prof = [(-W, on(-W) - .002)] + [(-W + (W - .014)*t, on(-W + (W - .014)*t) + .0012) for t in (.10, .4, .7, .97)] + \
+               [(-.014 + .020*math.cos(t) + e*math.cos(t), z0 - .017 + .020*math.sin(t)) for t in np.radians([76, 60, 44, 28, 13, 0])] + \
+               [(.006 + e, z0 - .034), (.0045 + e, z0 - .040), (.000 + e, z0 - .043), (-.012, z0 - .044)]
+        cols.append([bm.verts.new((p.x + out.x*g, p.y + out.y*g, z)) for g, z in prof])
+    for i in range(n):
+        a, b = cols[i], cols[(i + 1) % n]
+        for k in range(len(a) - 1):
+            bm.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
+    f = list(bm.faces)
+    bm.normal_update()
+    up = sum(q.normal.z*q.calc_area() for q in f)
+    if up < 0:
+        bmesh.ops.reverse_faces(bm, faces=f)
+    return from_bm("DeckEdge", bm, ["gel"])
+
+
+def grab_rails():
+    """A grey plastic strip with slanted ends under the edge of the deck on each side of the cockpit, held by five screws."""
+    o = []
+    x0, x1, T, H = -1.05, -.15, .021, .030
+    for k in (-1, 1):
+        pt = lambda x, t, h: (x, k*(side_y(x) + .003 - t), deck_z((x + 2.1)/LOA, side_y(x)) - .050 + h)
+        bm = bmesh.new()
+        rows = []
+        for j, x in enumerate(np.linspace(x0, x1, 10)):
+            cut = .022 if j == 0 else -.022 if j == 9 else 0
+            rows.append([bm.verts.new(pt(x + cut*(1 - h/H), t, h)) for t, h in ((-.004, 0), (T*.70, 0), (T, H*.28), (T, H), (-.004, H))])
+        for a, b in zip(rows, rows[1:]):
+            for i in range(5):
+                bm.faces.new((a[i], a[(i + 1) % 5], b[(i + 1) % 5], b[i]))
+        bm.faces.new(rows[0])
+        bm.faces.new(rows[-1][::-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        long = [e for e in bm.edges if not e.is_boundary and e.calc_face_angle(0) > .4]
+        bmesh.ops.bevel(bm, geom=long, offset=.003, segments=2, affect="EDGES", profile=.5)
+        g = from_bm("GrabRail", bm, ["rail"])
+        sharp(g, 40)
+        o.append(g)
+        for x in np.linspace(x0 + .055, x1 - .055, 5):
+            a, b = pt(x, T - .001, H*.62), pt(x, T + .0016, H*.62)
+            o.append(cyl("RailScrew", a, b, .0052, .0044, "steel", 12))
+    return o
+
+
+def build_vane(root):
+    """Wind vane as sold for this boat: a clamp round the lower mast, two steel rods forward, and a balanced arrow on a pin between them.
+    Origins: the clamp in the middle of the mast, the arrow on its pin, pointing along +X."""
+    X1, Z = VANE_X, .030
+    o = []
+    ring = [(.0390*math.cos(t), .0390*math.sin(t)) for t in np.linspace(math.radians(150), math.radians(-150), 25)]
+    o.append(ribbon("VaneClamp", ring, -.030, .030, .013, "black"))
+    o.append(box("VaneClampNose", (.053, 0, 0), (.026, .034, .076), "black", .005))
+    loop = [(.060, 0, Z), (X1 - .02, 0, Z), (X1 - .005, 0, Z - .002), (X1, 0, Z - .010), (X1, 0, 0), (X1, 0, -Z + .010), (X1 - .005, 0, -Z + .002), (X1 - .02, 0, -Z), (.060, 0, -Z)]
+    o.append(tube("VaneRod", loop, .0023, "steel", 6))
+    o.append(box("VaneBridge", (.150, 0, 0), (.008, .009, 2*Z + .010), "black", .002))
+    m = join(o, "VaneMount")
+    m.location = (1.12, 0, .02 + VANE_Z)
+    m.parent = root
+    v = [cyl("VaneHub", (0, 0, -.015), (0, 0, .015), .0055, .0055, "vane", 12),
+         solid("VaneTail", [(-.004, -.010), (-.004, .010), (-.118, .024), (-.132, -.022)], -.0011, .0011, "vane"),
+         cyl("VaneShaft", (0, 0, 0), (.120, 0, 0), .0030, .0026, "vane", 8),
+         cyl("VaneHead", (.112, 0, 0), (.168, 0, 0), .0110, .0006, "vane", 12)]
+    a = join(v, "Vane")
+    a.location = (1.12 + X1, 0, .02 + VANE_Z)
+    a.parent = root
+
+
+VANE_X, VANE_Z = .300, .850                           # the pin of the wind vane: in front of the mast, and up the mast from its foot
 
 
 def build_stripe(side):
@@ -469,9 +603,9 @@ def deck_fittings():
     o = []
     # moulded lip round the daggerboard slot, and the brake that rubs on the back of the board
     ring = [(SLOT_X + x, y) for x, y in stadium(BOARD_CHORD + .026, BOARD_T + .022)]
-    o.append(tube("SlotLip", [(x, y, deck_z((x + 2.1)/LOA, y) + .001) for x, y in ring + ring[:1]], .0065, "deck", 6))
+    o.append(tube("SlotLip", [(x, y, top_z(x, y) - .0010) for x, y in ring + ring[:1]], .0055, "deck", 6))
     bx = SLOT_X - BOARD_CHORD/2 - .025
-    o.append(box("Brake", (bx, 0, deck_z((bx + 2.1)/LOA, 0) + .005), (.020, .046, .012), "black", .003))
+    o.append(box("Brake", (bx, 0, top_z(bx, 0) + .005), (.020, .046, .012), "black", .003))
     # mast step collar
     zc = deck_z((1.12 + 2.1)/LOA, 0)
     o.append(cyl("MastCollar", (1.12, 0, zc - .01), (1.12, 0, zc + .010), .050, .042, "black", 28))
@@ -496,13 +630,13 @@ def deck_fittings():
             o.append(cyl("CamPin", (x - .006, y + k*.0105, z + .028), (x - .006, y + k*.0105, z + .0315), .0035, .0035, "steel", 8))
         o.append(tube("CamGuide", [(x + .026, y - .012, z + .004), (x + .028, y - .011, z + .026), (x + .028, y, z + .033), (x + .028, y + .011, z + .026), (x + .026, y + .012, z + .004)], .0016, "steel", 4))
     print("CLEAT", x, z + .021)
-    # mainsheet block: its eye strap on the front lip of the cockpit and the spring that holds it up
-    x = -.026
-    z = deck_z((x + 2.1)/LOA, 0)
+    # mainsheet block: its eye strap on the edge of the slope, over the end of the hiking strap, and the spring that holds it up
+    x = -.028
+    z = top_z(x, 0) + .0125
     o.append(box("SheetPlate", (x, 0, z + .001), (.022, .058, .004), "steel", .001))
     o.append(saddle("SheetEye", (x, 0, z + .001), (0, 1, 0), .026, .016, .0024, "steel"))
     o.append(tube("Spring", [(x + .0105*math.cos(t), .0105*math.sin(t), z + .004 + .016*t/(8*math.pi)) for t in np.linspace(0, 8*math.pi, 56)], .0011, "steel", 4, smooth=False))
-    print("TAILS", [(q, round(deck_z((q[0] + 2.1)/LOA, q[1]), 4)) for q in [(.60, .030), (.55, .048), (.48, .070), (.40, .085), (.33, .100), (.27, .125), (.24, .155), (.27, .180), (.32, .170), (.345, .135)]])
+    print("TAILS", [[q[0], round(top_z(*q) + .003, 4), q[1]] for q in [(.600, .030), (.555, .046), (.515, .062), (.475, .076), (.440, .083), (.400, .088), (.350, .096), (.300, .112), (.262, .138), (.268, .168), (.305, .170), (.338, .140), (.340, .110)]])
     print("SHEETEYE", x, z + .017)
     # traveller: a black eye on each quarter, and a clam cleat behind the cockpit. The line runs aft from the cleat, splits
     # at a bowline, goes to both eyes and straight across between them; that last part is drawn by the game, over the tiller
@@ -572,7 +706,7 @@ def build_board(root):
         corner((front(high), high), (front(0), 0), tf, .010, 3) + [tf] + corner((front(back) - w, back), tf, (front(0) - w, 0), .012, 3)
     o = [blade("Daggerboard", out, (front(0), 0), w, BOARD_RAKE, BOARD_T)]
     x = front(back) - w + .046
-    z = deck_z((x + 2.1)/LOA, 0) + .0075 + .0125
+    z = top_z(x, 0) + .0045 + .0125
     o.append(cyl("BoardStop", (x, -.034, z), (x, .034, z), .0125, .0125, "black", 18))
     hx, hz = front(high) - .030, high - .026
     o.append(cyl("BoardHole", (hx, -.0145, hz), (hx, .0145, hz), .0060, .0060, "black", 14))
@@ -661,22 +795,17 @@ def build_boat():
     sharp(hull, 32)
     parts = [hull]
     parts += [build_stripe(-1), build_stripe(1)]
-    # rolled gunwale, right round the bow
-    ss = list(np.linspace(0, 1, 44))
-    rail = [(X(s), -beam(s) - .004, sheer(s) - .004) for s in ss] + \
-           [(X(s), beam(s) + .004, sheer(s) - .004) for s in ss[::-1]]
-    parts.append(tube("Gunwale", rail, .021, "gel", 8))
-    parts.append(tube("TransomLip", [(X(0), y, deck_z(0, y) - .004) for y in np.linspace(-.5, .5, 12)], .016, "gel", 8))
-    # rolled cockpit coaming
-    rim = [(p.x, p.y, deck_z((p.x + 2.1)/LOA, p.y) + .001) for p in cockpit_outline(0.004)]
-    parts.append(tube("Coaming", rim + rim[:1], .013, "deck", 8))
+    parts.append(build_edge())
+    parts += grab_rails()
     # moulded cockpit sole grip, bailer, hiking strap
     parts.append(box("Sole", (-.70, 0, CP_FLOOR + .002), (1.02, .40, .006), "grip", .002))
     parts.append(box("Bailer", (-1.17, 0, CP_FLOOR + .008), (.10, .06, .014), "steel", .005))
-    strap = [(-1.29, 0, .205), (-1.18, 0, .18), (-.9, 0, .185), (-.55, 0, .185), (-.22, 0, .19), (-.055, 0, .235)]
+    lz = ledge_z(LEDGE_X)
+    strap = [(-1.29, 0, .192), (-1.18, 0, .183), (-.9, 0, .185), (-.55, 0, .185), (-.24, 0, .189), (-.13, 0, .206), (-.080, 0, lz - .006), (-.058, 0, lz + .0065), (-.040, 0, lz + .0075), (-.006, 0, ledge_z(-.006) + .0070)]
     o = tube("Strap", strap, .025, "webbing", 6)
-    for v in o.data.vertices:
-        v.co.z = .185 + (v.co.z - .185)*.35
+    for v in o.data.vertices:                         # flat webbing: squeezed towards its middle line
+        c = float(np.interp(v.co.x, [p[0] for p in strap], [p[2] for p in strap]))
+        v.co.z = c + (v.co.z - c)*.24
     parts.append(o)
     # its two eyes on the aft wall of the cockpit, and the line that holds it up
     for y in (-.022, .022):
@@ -689,6 +818,7 @@ def build_boat():
     build_board(root)
     build_rudder(root)
     build_blocks(root)
+    build_vane(root)
 
     # tiller extension: origin at the universal joint, pointing along +X
     e = [cyl("TillerExt", (0, 0, 0), (1.18, 0, 0), .0105, .0105, "carbon", 14),

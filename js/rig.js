@@ -195,7 +195,7 @@
     /** How he sits with his weight t metres out from the middle: hips across the boat, and how far he leans out. His seat stays on the deck; in light air he bends inwards, in a breeze he hangs outside the gunwale. */
     seat(t) { return { z: .475 + .085 * smooth(.1, .5, t) + .225 * smooth(.5, 1.12, t), lean: -.30 + .36 * smooth(-.2, .45, t) + .84 * smooth(.45, 1.12, t) }; }
     /** Height of the hips when he sits at z: on the side deck, and with the thighs across the gunwale further out. */
-    onDeck(z) { return .3945 - .105 * (z - .45) - .02 * smooth(.62, .85, z); }
+    onDeck(z) { return .3945 - .105 * (z - .45) - .036 * smooth(.56, .76, z); }
 
     /* The order of the movements follows the Laser training manual (chapter 8), ilcasailing.org/tacking-a-laser and lasersailingtips.com: weight aft and in, the back foot over the strap and across,
      * turn facing forward, duck under the boom, sit down, feet under the strap, and only then change hands, the tiller hand having come round behind the back. On a run he sits forward, the front foot against the end of the cockpit. */
@@ -281,13 +281,14 @@
   }
 
   /* Where the fixed fittings are, printed by blender/build_models.py. Boat space, metres. */
-  let AT; const places = () => ({ eye: V(-.026, .336, 0), deck: V(1.0, .3731, .024), cam: V(.665, .3586, .024), trav: V(-1.70, .2754, .475), slot: V(.275, .326, 0), hole: V(.479, .428, 0), base: V(.986, .362, 0) });              // made with the first boat: three.js loads after this file
+  let AT; const places = () => ({ eye: V(-.028, .262, 0), deck: V(1.0, .3731, .024), cam: V(.665, .3586, .024), trav: V(-1.70, .2754, .475), slot: V(.275, .326, 0), hole: V(.479, .428, 0), base: V(.986, .362, 0) });              // made with the first boat: three.js loads after this file
   const GOOSE = .945, TANG = .445, SAIL = .995, TILL = .335;         // up the mast from its foot: gooseneck, vang tang, bottom of the sail. TILL: height of the tiller
+  const VANE = [.300, .850];                                          // the pin of the wind vane: in front of the mast, and up the mast from its foot
   const RAKE = Math.atan(135 / 341), LIFT = .36;                     // lean of the daggerboard, and how far it comes up before it meets the vang
   /* Blocks: groove of the wheel, hook to axle, axle to becket. The same numbers as in build_blocks. */
   const BLK = { Main: [.0135, .031], Becket: [.0135, .031, .030], Small: [.0085, .030], Ratchet: [.0245, .044], Micro: [.0075, .017], MicroBecket: [.0075, .017, .018], Double: [.0075, .017, .018] };
-  /* The spare ends of the control lines lie on the foredeck beside the board, each with a loop to pull on. */
-  const TAIL = [[0.632, 0.3595, 0.025], [0.6, 0.3385, 0.03], [0.55, 0.3368, 0.048], [0.48, 0.3345, 0.07], [0.4, 0.3319, 0.085], [0.33, 0.3297, 0.1], [0.27, 0.3276, 0.125], [0.24, 0.3262, 0.155], [0.27, 0.3263, 0.18], [0.32, 0.3279, 0.17], [0.345, 0.3298, 0.135], [0.335, 0.3345, 0.106]];
+  /* The spare ends of the control lines lie beside the board, down the slope to the cockpit, each with a loop to pull on. */
+  const TAIL = [[0.632, 0.3595, 0.025], [0.6, 0.3384, 0.03], [0.555, 0.337, 0.046], [0.515, 0.3356, 0.062], [0.475, 0.3345, 0.076], [0.44, 0.3315, 0.083], [0.4, 0.3105, 0.088], [0.35, 0.3008, 0.096], [0.3, 0.2926, 0.112], [0.262, 0.2864, 0.138], [0.268, 0.2874, 0.168], [0.305, 0.308, 0.17], [0.338, 0.3003, 0.14], [0.34, 0.3035, 0.1]];
 
   /* ---------- one complete boat ---------- */
   class BoatView {
@@ -307,10 +308,10 @@
         if (tint[o.material.name] !== undefined) { let m = recolor.get(o.material.name); if (!m) { m = o.material.clone(); if (m.name === 'Sailor') dress(m, opt.vest || opt.accent, opt.panel || 0x1d5a6b); else m.color.set(tint[m.name]); recolor.set(o.material.name, m); } o.material = m; }
       });
       const get = n => hull.getObjectByName(n);
-      this.rudder = get('Rudder'); this.ext = get('TillerExt'); this.boom = get('Boom'); this.board = get('Daggerboard'); this.mast = get('Mast'); this.boom.rotation.order = 'YZX';
+      this.rudder = get('Rudder'); this.ext = get('TillerExt'); this.boom = get('Boom'); this.board = get('Daggerboard'); this.mast = get('Mast'); this.vaneMount = get('VaneMount'); this.vane = get('Vane'); this.boom.rotation.order = 'YZX';
       AT = AT || places(); this.tails = curve(TAIL.map(p => V(...p)), 34);
       /* with nobody aboard the end of the mainsheet hangs over the lip of the cockpit and lies on the floor */
-      this.spare = curve([[-.0735, .322, -.013], [-.0795, .250, -.02], [-.0880, .155, -.04], [-.105, .100, -.06], [-.14, .0895, -.075], [-.20, .0940, -.09], [-.33, .0940, -.15], [-.47, .0940, -.17], [-.56, .0940, -.09], [-.50, .0940, -.03], [-.40, .0940, -.05], [-.38, .0985, -.13], [-.46, .0985, -.18], [-.62, .0940, -.16]].map(p => V(...p)), 40); this.spare.push(knot(V(-.64, .096, -.15), 2.1));
+      this.spare = curve([[-.0480, .2380, -.013], [-.0660, .2050, -.02], [-.0800, .1500, -.04], [-.105, .100, -.06], [-.14, .0895, -.075], [-.20, .0940, -.09], [-.33, .0940, -.15], [-.47, .0940, -.17], [-.56, .0940, -.09], [-.50, .0940, -.03], [-.40, .0940, -.05], [-.38, .0985, -.13], [-.46, .0985, -.18], [-.62, .0940, -.16]].map(p => V(...p)), 40); this.spare.push(knot(V(-.64, .096, -.15), 2.1));
       /* the blocks come once each in the model and are copied for every place they are used */
       const kit = {}; for (const n of ['BlockMain', 'BlockBecket', 'BlockSmall', 'Ratchet', 'BlockMicro', 'BlockMicroBecket', 'BlockDouble', 'VangFitting']) { kit[n] = get(n); kit[n].removeFromParent(); }
       this.small = new THREE.Group(); this.g.add(this.small); this.hw = {};
@@ -392,14 +393,24 @@
       const bow = this.bow;
       for (const { g, p0 } of this.boomParts) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) a[i + 1] = p0[i + 1] - bow * (p0[i] / 2.6) ** 2; g.attributes.position.needsUpdate = true; }
       this.boom.position.copy(M); this.boom.rotation.set(0, b.boom, -rise);
+      this.turnVane(b, dt, t);
       this.rudder.rotation.y = b.rudder; { const k = LIFT * (1 - b.ctl.board); this.board.position.set(Math.sin(RAKE) * k, Math.cos(RAKE) * k, 0); }
-      const tl = .985, te = V(-2.145 + Math.cos(b.rudder) * tl, TILL + .043, -Math.sin(b.rudder) * tl), rat = V(-.03, .39, 0);
+      const tl = .985, te = V(-2.145 + Math.cos(b.rudder) * tl, TILL + .043, -Math.sin(b.rudder) * tl), rat = V(-.03, .315, 0);
       this.sailor.pose(b, te, rat, dt, { M, dir, side, under: d => onBoom(d, -.045).y });
       this.ext.position.copy(te); this.ext.quaternion.setFromUnitVectors(V(1, 0, 0), this.sailor.handA.clone().sub(te).normalize());
       this.shapeSail(b, dt, t, bs, rise);
       this.rigging(b, { M, dir, side, onBoom, T, over, tw });
       this.uni.uSunV.value.copy(this.world.sun).transformDirection(this.world.cam.matrixWorldInverse);
       this.uni.uWrinkle.value = clamp(.10 + .55 * sh.bend + .25 * Math.min(1, b.load) - .95 * b.ctl.cunningham, 0, .5);
+    }
+    /** The wind vane: its clamp turns with the mast, the arrow points where the wind on the boat comes from. It swings a little past and settles, and shivers in a breeze. */
+    turnVane(b, dt, t) {
+      const c = this.mastAt(VANE[1], b), mc = Math.cos(b.boom), ms = Math.sin(b.boom), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), w = 3 + 1.6 * Math.min(b.aws, 9), v = this.vaneAt || (this.vaneAt = { a: b.awa, r: 0 });
+      this.vaneMount.position.copy(c); this.vaneMount.rotation.y = b.boom; this.vane.position.set(c.x + VANE[0] * mc, c.y, c.z - VANE[0] * ms);
+      for (let left = Math.min(dt, .1); left > 1e-6; left -= 1 / 60) { const h = Math.min(left, 1 / 60); v.r += (w * w * wrap(b.awa - v.a) - .9 * w * v.r) * h; v.a += v.r * h; }
+      if (!Number.isFinite(v.a) || Math.abs(v.r) > 60) { v.a = b.awa; v.r = 0; }
+      const cam = this.world.cam, far = this.close || !cam ? 0 : cam.getWorldPosition(V()).distanceTo(this.g.position); this.vane.scale.setScalar(clamp(far / 4.5, 1, 2.2));      // drawn larger from far off, or it could not be read while sailing
+      this.vane.rotation.y = -(v.a + Math.sin(t * 9) * Math.sin(t * 5.3) * .05 * Math.min(1, b.aws / 6));
     }
     /** Every rope and every loose block, in the order the rigging guide leads them. */
     rigging(b, { M, dir, side, onBoom, T, over, tw }) {
