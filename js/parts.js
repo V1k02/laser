@@ -63,7 +63,7 @@
     { id: 'luff', name: tr`Luff and sleeve`, src: [{ rope: ['sleeve'] }], at: v => v.mastAt(2.9, v.b), view: [4.4, -80, 6],
       does: tr`The luff is the front edge of the sail. It has a sleeve that slides over the mast like a sock.`, use: tr`Watch it when you sail upwind. If it starts to flap, turn away from the wind a little or pull the sail in.` },
     { id: 'leech', name: tr`Leech`, src: [rope('leech'), s(u => u > .9, 'u > .965')], at: v => v.at(NU, 20), view: [4.6, -125, 6], ctl: 'vang', ends: [tr`Open#leech`, tr`Closed#leech`],
-      does: tr`The back edge of the sail, where the wind leaves it.`, use: tr`Tighten the vang to close it for more power and pointing. Ease the vang to open it so gusts spill out of the top.` },
+      does: tr`The back edge of the sail, where the wind leaves it.`, use: tr`In light and medium wind, tighten the vang a little to close it for more power and pointing. In strong wind keep the vang tight and pull the cunningham hard: that opens the top, and gusts spill out there.` },
     { id: 'foot', name: tr`Foot`, src: [s((u, y) => y < 2 / 34, 'y < .034')], at: v => v.at(10, 1), view: [3, -108, 12], ctl: 'outhaul', ends: [tr`Round#foot`, tr`Flat#foot`],
       does: tr`The bottom edge of the sail, along the boom. Only its two ends are attached.`, use: tr`The outhaul sets how round it is. Rounder gives more power, flatter is better in strong wind.` },
     { id: 'headc', name: tr`Head#corner`, src: [s((u, y) => y > .85, 'y > .895 + .02 * u')], at: v => v.at(8, 32), view: [2.2, -100, 0],

@@ -475,7 +475,7 @@
         const fill = lerp(s0.fill, s1.fill, w), dir = lerp(s0.dir || bs, s1.dir || bs, w) * Math.max(fill, .12);
         this.belly[j] += (dir - this.belly[j]) * k; this.flut[j] += ((1 - fill) - this.flut[j]) * k;
         const th = b.boom + bs * P.twistAt(sh, h), c = b.rig.chordAt(h) * (1 - .02 * (1 - b.ctl.outhaul) * (1 - h)), ct = Math.cos(th), st = Math.sin(th), cam = P.camberAt(sh, h) * c, dp = sh.draft;
-        this.mastAt(SAIL + h * b.rig.luff * .999, b, p); const fl = this.flut[j] * c * .085 * Math.min(1.5, .4 + b.aws / 8), foot = Math.exp(-h * 28), y0 = p.y;
+        this.mastAt(SAIL + h * b.rig.luff * .999, b, p); const fl = this.flut[j] * c * .085 * Math.min(1.5, .4 + b.aws / 8) * (1 - .55 * (sh.taut || 0)), foot = Math.exp(-h * 28), y0 = p.y;
         for (let i = 0; i <= NU; i++) {
           const u = i / NU, z = u < dp ? (2 * dp * u - u * u) / (dp * dp) : (1 - 2 * dp + 2 * dp * u - u * u) / ((1 - dp) * (1 - dp));
           const flap = fl * u * (1 - foot * u) * (Math.sin(u * 7.5 - t * 15 + h * 5) + .5 * Math.sin(u * 13 - t * 23 + h * 11)), off = cam * z * this.belly[j] + flap;

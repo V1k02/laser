@@ -116,41 +116,47 @@
     RIGS[id] = { id, name: 'ILCA ' + id, luff, foot, area, aft, mast: luff + .99, chordAt, strips, k: sqrt(area * (.7 + .4 * luff) / (7.06 * (.7 + .4 * 5.13))) };
   }
 
-  /** How the control lines and the wind load set the shape of the sail. */
+  /** How the control lines and the wind load set the shape of the sail.
+   *  vang: holds the boom down when the sheet is eased, so the boom goes out and not up: the mast stays bent, the leech stays straight and the whole sail
+   *        eases as one ("vang sheeting"). Bar tight it bends the mast nearly as far as a sheet that is block to block.
+   *  cunningham: brings the draft forward again when the wind has blown it aft, flattens the head and opens the top of the leech.
+   *  outhaul: flattens the bottom third.
+   *  Sources: World Sailing / ILCA Technical Course for Coaches, ILCA Trim; ilcasailing.org/lasers-in-strong-wind; chewvalleysailing.org.uk, Kicker settings upwind;
+   *  A. Day 2017, Performance prediction for sailing dinghies: a flat dinghy sail has about 60 % of the lift of a full one, what is left over is spilled with the sheet. */
   function sailShape(ctl, load, out = {}) {
     const down = smooth(.70, 1, ctl.sheet);                        // sheet past the corner pulls down, not in
-    const leech = clamp(.85 * ctl.vang + .75 * down, 0, 1.15);
+    const leech = clamp(ctl.vang + .75 * down, 0, 1.15);
     out.leech = leech; out.down = down;
-    out.bend = clamp(.06 + .55 * ctl.vang + .38 * down + .14 * ctl.cunningham, 0, 1);
-    out.twist = (3.5 + (9 + 17 * sqrt(load)) * max(.06, 1 - .86 * leech) + 6 * ctl.cunningham * min(load, 1.4)) * D;
-    out.draft = clamp(.395 + .068 * load + .05 * out.bend - .165 * ctl.cunningham * (.45 + .55 * min(load, 1.3)), .27, .56);
-    out.outhaul = ctl.outhaul; out.cunningham = ctl.cunningham; out.load = load;
+    out.bend = clamp(.06 + .80 * min(1, .92 * ctl.vang + .50 * down) + .14 * ctl.cunningham, 0, 1);
+    out.twist = (3.5 + (9 + 17 * sqrt(load)) * max(.06, 1 - .90 * leech)) * D; out.open = 4 * ctl.cunningham * min(load, 1.4) * D;
+    out.draft = clamp(.395 + .068 * load + .05 * out.bend - .19 * ctl.cunningham * (.45 + .55 * min(load, 1.3)), .27, .56);
+    out.taut = clamp(.55 * leech + .45 * ctl.cunningham, 0, 1); out.outhaul = ctl.outhaul; out.cunningham = ctl.cunningham; out.load = load;
     return out;
   }
   function camberAt(sh, h) {
     const bump = sin(PI * clamp(.14 + .78 * h, 0, 1));
-    let f = (.132 - .022 * h) * (1 - .56 * sh.bend * bump) * (1 - .12 * sh.cunningham) * (1 + .10 * min(sh.load, 1.6));
+    let f = (.132 - .022 * h) * (1 - .62 * sh.bend * bump) * (1 - (.14 + .26 * h * h) * sh.cunningham) * (1 + .10 * min(sh.load, 1.6));
     const w = .92 * (1 - h) * (1 - h);                              // the outhaul owns the bottom third
     return lerp(f, lerp(.155, .028, sh.outhaul), w);
   }
-  const twistAt = (sh, h) => sh.twist * Math.pow(h, 1.25);
+  const twistAt = (sh, h) => sh.twist * Math.pow(h, 1.25) + (sh.open || 0) * h * h * h;
   /* the traveller is tight, so sheeted right in the boom stops over the leeward corner, not on the centreline */
   const BOOM_IN = 8.5, BOOM_RUN = 88 - BOOM_IN;
   const sheetLimit = s => (BOOM_IN + BOOM_RUN * Math.pow(1 - min(1, s / .97), 1.12)) * D;
 
-  /** Stall angle: draft blown aft closes the groove, draft a little forward opens it. */
-  const stallAt = (f, p) => (14 - 38 * max(0, p - .41) + 9 * max(0, .41 - p) + 9 * f) * D;
+  /** Stall angle: a flat sail stalls sooner than a full one, so it cannot pull as hard. Draft blown aft closes the groove, draft a little forward opens it. */
+  const stallAt = (f, p) => (9 - 38 * max(0, p - .41) + 9 * max(0, .41 - p) + 55 * min(f, .13)) * D;
 
   /** Section coefficients of a thin cambered membrane. alpha 0..PI is the angle to the pressure side. */
   function section(alpha, f, p, o, back = 0) {
     let a = alpha, rev = 1;
     if (a > PI / 2) { a = PI - a; rev = .82; }
-    const luffA = (.6 + 15 * (f / p - .08)) * D;                   // rounder or fuller entry luffs sooner
-    const fill = smooth(.15 * luffA, luffA + 3 * D, a) * (1 - back);  // back = 1: cloth is on the wrong side and just flogs
+    const luffA = (.6 + 15 * (f / p - .08)) * D;                   // rounder or fuller entry luffs sooner, a flat sail stays quiet at a smaller angle
+    const fill = smooth(.15 * luffA, luffA + 3 * D * clamp(f / .09, .3, 1), a) * (1 - back);  // back = 1: cloth is on the wrong side and just flogs
     const aS = stallAt(f, p), sep = smooth(aS, aS + 13 * D, a) * (1 - back);
     const fe = f < .085 ? f : .085 + .3 * (f - .085);              // a very deep section separates at the back
     const clA = 3.65 * (a + 1.1 * fe) * fill;
-    const cdA = .016 + 2.3 * f * f + clA * clA / (PI * 3.7) + 3.4 * (p - .40) * (p - .40) * clA + .05 * (1 - fill);
+    const cdA = .016 + 2.3 * f * f + clA * clA / (PI * 3.7) + 3.4 * (p - .40) * (p - .40) * clA + .09 * (1 - fill);
     const sa = sin(a), full = 1 + 1.1 * f;
     const clS = 1.12 * sin(2 * a) * full + 1.4 * f * cos(a), cdS = .07 + 1.28 * sa * sa * full;
     o.cl = lerp(clA, clS, sep) * rev; o.cd = lerp(cdA, cdS, sep); o.fill = fill; o.sep = sep;
@@ -418,8 +424,8 @@
     kn *= rig.k;
     const a = abs(twa) / D, up = 1 - smooth(55, 95, a), run = smooth(110, 155, a), b = smooth(9, 19, kn);
     return {
-      vang: clamp(lerp(lerp(.28, .85, b), lerp(.30, .60, b), 1 - up) - .06 * run, 0, 1),
-      cunningham: lerp(.12, .95, smooth(6, 18, kn)) * up,
+      vang: clamp(lerp(lerp(.26, 1, b), lerp(.27, .54, b), 1 - up) - .06 * run, 0, 1),
+      cunningham: lerp(.12, 1, smooth(6, 18, kn)) * up,
       outhaul: clamp(lerp(.12, lerp(.42, .92, smooth(7, 18, kn)), up) + (kn < 5 ? .12 : 0), 0, 1),
       board: lerp(1, .35, run)
     };

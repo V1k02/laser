@@ -57,6 +57,7 @@ Boats take each other's wind everywhere, in races too. The shadow lies opposite 
 ## Code
 
 - `js/physics.js`: wind, waves, sail shape and boat dynamics. The sail is split into seven strips, each with its own depth, draft position, twist and angle of attack.
+  - Depowering (`sailShape`, `stallAt`): a tight vang keeps the mast bent and the boom down when the sheet is eased, so the whole sail eases as one instead of flogging at the top. The cunningham brings the draft forward and opens the head, the outhaul flattens the foot, and a flat sail has a lower maximum lift and stays quiet at a smaller angle. With all three on, a hiked-out sailor holds an ILCA 6 without flapping to about 20 to 24 knots, an ILCA 7 to about 20 and an ILCA 4 past 24. It follows the [ILCA coaching course on trim](https://media.sailing.org/sailing/wp-content/uploads/2025/10/22112005/ILCA-Trim.pdf), [ILCA](https://ilcasailing.org/lasers-in-strong-wind/) and [A. Day's performance model of the Laser](https://strathprints.strath.ac.uk/59980/1/Day_OE_2017_Performance_prediction_for_sailing_dinghies.pdf).
 - `js/rig.js`: bending mast, cloth sail, ropes, telltales and the sailor.
 - `js/world.js`: sky, sea, coast, wakes and spray.
 - `js/game.js`: input, instruments, trim coach, race flow and rivals.

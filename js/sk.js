@@ -813,7 +813,7 @@
     'Open#leech': 'Otvorený',
     'Closed#leech': 'Zavretý',
     'The back edge of the sail, where the wind leaves it.': 'Tadiaľto vietor plachtu opúšťa.',
-    'Tighten the vang to close it for more power and pointing. Ease the vang to open it so gusts spill out of the top.': 'Pritiahni kiking a okraj sa zavrie: viac sily a ostrejší kurz. Povoľ kiking a okraj sa otvorí, takže poryvy vypustí vrchom.',
+    'In light and medium wind, tighten the vang a little to close it for more power and pointing. In strong wind keep the vang tight and pull the cunningham hard: that opens the top, and gusts spill out there.': 'V slabom a strednom vetre trochu pritiahni kiking a okraj sa zavrie: viac sily a ostrejší kurz. V silnom vetre nechaj kiking napnutý a silno pritiahni predný lem: vrch sa otvorí a poryvy vypustí tadiaľ.',
     'Foot': 'Spodný okraj plachty',
     'Round#foot': 'Oblý',
     'Flat#foot': 'Plochý',
