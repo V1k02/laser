@@ -178,7 +178,7 @@
     /** Where he is on his way across. a: the side he left, q: 0 seated there to 1 seated on the other side, w: 0 to 1 the hands change over once he sits.
      *  He goes when the boom does. When it swings fast, as in a gybe, he is already off the deck and low as it comes. */
     move(b, dt) {
-      const held = !b.push && b.boom * b.awa < 0 && (Math.abs(b.boom) > P.sheetLimit(b.ctl.sheet) - .02 || Math.sin(Math.abs(b.awa) - Math.abs(b.boom)) > .3);      // the wind keeps the boom out: however fast the sheet is hauled in or let go, it will not come over
+      const held = !b.push && !b.body && b.past > 0 ? !b.slip && !b.tug && b.past < P.leeLimit(b.shape.leech) : !b.push && b.boom * b.awa < 0 && (Math.abs(b.boom) > P.sheetLimit(b.ctl.sheet) - .02 || Math.sin(Math.abs(b.awa) - Math.abs(b.boom)) > .3);      // the wind keeps the boom out: however fast the sheet is hauled in or let go, it will not come over
       const want = b.body === 1 ? b.bodySide : b.face, turn = this.ease('turn', held ? 0 : clamp((b.boom - (this.lb ?? b.boom)) / Math.max(dt, .004), -5, 5), 18, dt); this.lb = b.boom; this.turn = turn; this.held = held;
       if (this.fresh) { this.a = want; this.go = this.q = this.vq = this.w = this.wait = 0; }
       const over = want !== this.a, soon = !over && b.body !== 1 && b.boom * this.a < 0 && turn * this.a > .35 && -b.boom * this.a / (turn * this.a) < .5;
@@ -351,10 +351,10 @@
         /* and how it shows through the cloth on the other side */
         const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(7 * 2 * 3), 3)); sg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(7 * 2 * 4), 4)); sg.setIndex(idx);
         const thru = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
-        thru.renderOrder = 1; thru.frustumCulled = false; this.g.add(thru); this.tales.push({ m, h, e, lift: 0, thru });
+        thru.renderOrder = 1; thru.frustumCulled = false; this.g.add(thru); this.tales.push({ m, h, e, lift: 0, way: 1, thru });
         const dim = new THREE.Color(tg[e > 0 ? 0 : 1]).multiplyScalar(.55); for (let i = 0; i < 14; i++) sg.attributes.color.setXYZ(i, dim.r, dim.g, dim.b);
       }
-      this.belly = Array(NV + 1).fill(-1); this.flut = Array(NV + 1).fill(0); this.wake = new Wake(world); this.t = Math.random() * 9;
+      this.shake = 0; this.belly = Array(NV + 1).fill(-1); this.flut = Array(NV + 1).fill(0); this.wake = new Wake(world); this.t = Math.random() * 9;
       const A = this.arr = this.geo.attributes.position.array; this.at = (i, j) => { const k = (j * (NU + 1) + i) * 3; return V(A[k], A[k + 1], A[k + 2]); };
     }
     mastAt(z, b, o = V()) {                                          // z: height above the step
@@ -485,7 +485,7 @@
     /** Brighten the line being worked. */
     glow(id, too) { const m = { sheet: ['sheet'], vang: ['vang1', 'vang2'], cunningham: ['cun1', 'cun2'], outhaul: ['out1', 'out2'] }; for (const k in m) for (const r of m[k]) this.rope[r].mesh.material.emissive.setHex(k === id || k === too ? LINES[k] : 0); }
     shapeSail(b, dt, t, bs, rise) {
-      const A = this.arr, sh = b.shape, k = 1 - Math.exp(-dt * 9), n = b.rig.strips.length, p = V();
+      const A = this.arr, sh = b.shape, k = 1 - Math.exp(-dt * 9), n = b.rig.strips.length, p = V(), lim = P.leeLimit(sh.leech); this.shake += (smooth(lim - 9, lim - 3, b.past) - this.shake) * k;      // too far by the lee: the wind gets behind the leech and it shakes
       for (let j = 0; j <= NV; j++) {
         const h = j / NV, f = clamp(h * n - .5, 0, n - 1), i0 = Math.floor(f), i1 = Math.min(n - 1, i0 + 1), w = f - i0, s0 = b.st[i0], s1 = b.st[i1];
         const fill = lerp(s0.fill, s1.fill, w), dir = lerp(s0.dir || bs, s1.dir || bs, w) * Math.max(fill, .12);
@@ -493,23 +493,23 @@
         const th = b.boom + bs * P.twistAt(sh, h), c = b.rig.chordAt(h) * (1 - .02 * (1 - b.ctl.outhaul) * (1 - h)), ct = Math.cos(th), st = Math.sin(th), cam = P.camberAt(sh, h) * c, dp = sh.draft;
         this.mastAt(SAIL + h * b.rig.luff * .999, b, p); const fl = this.flut[j] * c * .085 * Math.min(1.5, .4 + b.aws / 8) * (1 - .55 * (sh.taut || 0)), foot = Math.exp(-h * 28), y0 = p.y;
         for (let i = 0; i <= NU; i++) {
-          const u = i / NU, z = u < dp ? (2 * dp * u - u * u) / (dp * dp) : (1 - 2 * dp + 2 * dp * u - u * u) / ((1 - dp) * (1 - dp));
-          const flap = fl * u * (1 - foot * u) * (Math.sin(u * 7.5 - t * 15 + h * 5) + .5 * Math.sin(u * 13 - t * 23 + h * 11)), off = cam * z * this.belly[j] + flap;
+          const u = i / NU, flick = this.shake * u ** 5 * Math.sin(Math.PI * Math.min(1, h * .82 + .12)), z = u < dp ? (2 * dp * u - u * u) / (dp * dp) : (1 - 2 * dp + 2 * dp * u - u * u) / ((1 - dp) * (1 - dp));
+          const flap = fl * u * (1 - foot * u) * (Math.sin(u * 7.5 - t * 15 + h * 5) + .5 * Math.sin(u * 13 - t * 23 + h * 11)), off = cam * z * this.belly[j] + flap + flick * .16 * Math.sin(t * 23 - h * 15), cu = c * u - flick * .10 * (1 + Math.sin(t * 23 - h * 15 + 1));      // the leech flicks to and fro, and curls in as it does
           const o = (j * (NU + 1) + i) * 3, shelf = h < .03 ? Math.sin(Math.PI * u) * .03 : 0;
-          A[o] = p.x - ct * c * u + st * off; A[o + 1] = y0 + (u * c * Math.sin(rise) - this.bow * (u * c / 2.6) ** 2) * (1 - h) + shelf - foot * (.016 * u + .030 * b.ctl.cunningham * Math.max(0, 1 - 2.2 * u) ** 2); A[o + 2] = p.z + st * c * u + ct * off;
+          A[o] = p.x - ct * cu + st * off; A[o + 1] = y0 + (u * c * Math.sin(rise) - this.bow * (u * c / 2.6) ** 2) * (1 - h) + shelf - foot * (.016 * u + .030 * b.ctl.cunningham * Math.max(0, 1 - 2.2 * u) ** 2); A[o + 2] = p.z + st * cu + ct * off;
         }
       }
       this.geo.attributes.position.needsUpdate = true; this.geo.computeVertexNormals();
       this.sleeve.set(Array.from({ length: 24 }, (_, i) => this.mastAt(SAIL - .030 * b.ctl.cunningham * (1 - i / 23) ** 6 + (b.rig.luff - .006) * i / 23, b)));
-      /* telltales: stream aft when attached, lift on the windward side when luffing, droop to leeward when stalled */
+      /* telltales: stream aft when attached, and forward to the mast by the lee; lift on the windward side when luffing, droop to leeward when stalled */
       for (const q of this.tales) {
         const u0 = Math.round(.27 * NU) / NU, h0 = q.h + q.e * .045 / b.rig.luff, nx = this.onSail(u0, h0).n; if (nx.z * q.e < 0) nx.negate();      // the green one sits 9 cm above the red one, so neither hides the other
         const st = b.st[clamp(Math.round(q.h * n - .5), 0, n - 1)], leeward = Math.sign(nx.z || 1) === (st.dir || bs), bad = leeward ? st.sep : clamp((1 - st.fill) * 1.6, 0, 1);
-        q.lift += (bad - q.lift) * k; const a = q.m.geometry.attributes.position.array, up = leeward ? -.7 : .9, L = q.lift, chord = b.rig.chordAt(q.h);
+        q.lift += (bad - q.lift) * k; q.way += ((st.rev > .4 ? -1 : 1) - q.way) * k; const a = q.m.geometry.attributes.position.array, up = leeward ? -.7 : .9, L = q.lift, chord = b.rig.chordAt(q.h);
         /* Seen through the sail: its shape on the other face of the cloth, stronger with the sun behind it, fainter where it has lifted off. */
         const thru = q.thru.visible = this.small.visible, g = q.thru.geometry.attributes, G = g.position.array, K = g.color.array, show = thru && lerp(.38, .60, P.smooth(-.1, .5, nx.clone().transformDirection(this.g.matrixWorld).dot(this.world.sun)));
         for (let m = 0; m < 7; m++) {
-          const l = m / 6 * .25, wob = Math.sin(m * 1.3 - t * (18 + 8 * L)) * (.008 + .055 * L) * m / 6, { p: c, n: f } = this.onSail(u0 + l * (1 - .55 * L) / chord, h0 + (up * L * l + wob) / b.rig.luff); if (f.dot(nx) < 0) f.negate();
+          const l = m / 6 * .25, wob = Math.sin(m * 1.3 - t * (18 + 8 * L)) * (.008 + .055 * L) * m / 6, { p: c, n: f } = this.onSail(Math.max(.02, u0 + q.way * l * (1 - .55 * L) / chord), h0 + (up * L * l + wob) / b.rig.luff); if (f.dot(nx) < 0) f.negate();
           if (thru) { const x = c.x - f.x * .005, y = c.y - f.y * .005, z = c.z - f.z * .005; G.set([x, y + .007, z, x, y - .007, z], m * 6); K[m * 8 + 3] = K[m * 8 + 7] = show * (1 - .55 * L * m / 6); }
           c.addScaledVector(f, .012 + .05 * L * m / 6 + Math.abs(wob) * .5); a.set([c.x, c.y + .007, c.z, c.x, c.y - .007, c.z], m * 6);
         }

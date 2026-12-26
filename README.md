@@ -35,7 +35,9 @@ Settings can hand the sheet, vang, cunningham, outhaul and hiking to the boat; m
 
 On a phone or tablet the mainsheet stays out for one thumb while the other steers.
 
-To tack or gybe, hold the turn until the boat passes through the wind and let go. It settles on the new side by itself.
+To tack, hold the turn until the bow passes through the wind; to gybe, until the boom comes across. Then let go, and the boat settles on the new side by itself.
+
+Let go just past dead downwind, with the boom still on the old side, and you sail by the lee: with the boom right out and the vang loose the boat is 4 to 12 % faster than on a dead run, best at some 15° past. When the leech shakes you have gone too far, and a few degrees later the boom swings across.
 
 ## Penalties, wind and the replay
 
@@ -53,7 +55,7 @@ The browsers connect to each other with [PeerJS](https://peerjs.com). Its free p
 
 ## Training
 
-Thirty-five levels, from finding the wind to roll tacks. Each one explains a skill, shows it being sailed, then hands you the boat and scores your attempt. The demonstrations are not recordings: a virtual player sails them through the same controls and physics as you. Long straight stretches play up to three times as fast, marked with two arrows on the small map; turns never do.
+Thirty-six levels, from finding the wind to roll tacks and sailing by the lee. Each one explains a skill, shows it being sailed, then hands you the boat and scores your attempt. The demonstrations are not recordings: a virtual player sails them through the same controls and physics as you. Long straight stretches play up to three times as fast, marked with two arrows on the small map; turns never do.
 
 Four groups are sailed among other boats. Right of way covers the Racing Rules of Sailing 2025-2028: port and starboard (10), windward and leeward (11), clear astern (12), tacking (13), avoiding contact and changing course (14, 16), room at a mark (18) and no room at the start. Race situations covers dirty wind, the lee bow, and attack and defence downwind. A boat that should have kept clear, but made the other one avoid her, has to start again. Penalties covers one turn for touching a buoy, two for a foul, and a penalty at the finish (31, 44). Wind and tactics covers tacking on shifts, sailing toward a wind that keeps turning, the side with more wind, and the better end of the starting line. There another boat makes the opposite choice, and lines on the water, square to the wind, show who is ahead. In the level about the windy side the dark water is drawn more plainly than it looks in reality.
 
@@ -63,6 +65,7 @@ Boats take each other's wind everywhere, in races too. The shadow lies opposite 
 
 - `js/physics.js`: wind, waves, sail shape and boat dynamics. The sail is split into seven strips, each with its own depth, draft position, twist and angle of attack.
   - Depowering (`sailShape`, `stallAt`): a tight vang keeps the mast bent and the boom down when the sheet is eased, so the whole sail eases as one instead of flogging at the top. The cunningham brings the draft forward and opens the head, the outhaul flattens the foot, and a flat sail has a lower maximum lift and stays quiet at a smaller angle. With all three on, a hiked-out sailor holds an ILCA 6 without flapping to about 20 to 24 knots, an ILCA 7 to about 20 and an ILCA 4 past 24. It follows the [ILCA coaching course on trim](https://media.sailing.org/sailing/wp-content/uploads/2025/10/22112005/ILCA-Trim.pdf), [ILCA](https://ilcasailing.org/lasers-in-strong-wind/) and [A. Day's performance model of the Laser](https://strathprints.strath.ac.uk/59980/1/Day_OE_2017_Performance_prediction_for_sailing_dinghies.pdf).
+  - By the lee (`leeFlow`, `leeLimit`): past dead downwind the wind crosses the sail from the leech to the mast and pulls harder. How far past, how loose the vang and where it ends follow [Steve Cockerill](https://www.yachtsandyachting.com/news/245173/Technique-Downwind-Sailing), [Doug Peckover](https://fleet20.blogspot.com/2011/11/downwind-part-5-speed-sailing-by-lee.html) and [SailZing](https://sailzing.com/?p=12775). The size of the gain is a judgement: coaches report a lot, while a [wind-tunnel test of the ILCA 7 sail](https://research.chalmers.se/publication/546299/file/546299_Fulltext.pdf) found none in steady air, but went only 10° past.
 - `js/rig.js`: bending mast, cloth sail, ropes, telltales and the sailor.
 - `js/world.js`: sky, sea, coast, wakes and spray.
 - `js/game.js`: input, instruments, trim coach, race flow and rivals.
@@ -103,7 +106,8 @@ node tests/polar.js polar        # speed at each wind strength and angle
 node tests/polar.js controls     # effect of each control
 node tests/polar.js manoeuvres   # tacks and gybes
 node tests/hike.js               # hiking by hand and automatically
-node tests/helm.js               # tacks and gybes as a player does them
+node tests/helm.js               # tacks, gybes and sailing by the lee as a player does them
+node tests/lee.js                # by the lee against a dead run and a broad reach
 node tests/school.js              # sails every training level
 node tests/race.js garda         # one regatta: three rivals, and a boat that only follows the arrows (no name runs all)
 RIG=7 node tests/helm.js         # the same with another sail: 4, 6 (default) or 7; works for every test above

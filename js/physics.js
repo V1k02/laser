@@ -144,6 +144,16 @@
   const BOOM_IN = 8.5, BOOM_RUN = 88 - BOOM_IN;
   const sheetLimit = s => (BOOM_IN + BOOM_RUN * Math.pow(1 - min(1, s / .97), 1.12)) * D;
 
+  /** By the lee: past dead downwind with the boom still on the old side. The wind now enters at the leech, a clean edge without a mast in front of it, and leaves at the mast,
+   *  and the flow takes hold where on a dead run it only piles up. past: degrees from the stern to the apparent wind, on the side of the boom.
+   *  It wants a few degrees to start, the boom right out and a soft leech; beyond the limit the wind gets behind the sail, the leech shakes and the boom swings across. A tight vang brings that limit closer.
+   *  Sources: S. Cockerill, "Downwind sailing: the 4th dimension" (yachtsandyachting.com 245173); D. Peckover, "Sailing by the lee" (fleet20.blogspot.com and sailzing.com);
+   *  S. Chapin, "Primary Laser advice" (boom at 90, less in a strong wind; vang off a little; heeled to windward); coaches in ILCA clinics: about 15 degrees, and half as much pressure again in the sail.
+   *  Against it: G. Magnander, L. Larsson, "Wind-tunnel investigation of the ILCA 7 MKII sail in downwind conditions" (Journal of Sailing Technology 2023, 8, 118) found no gain on a 1:7 model in steady wind,
+   *  but went only 10 degrees past, measured from the apparent wind. So there is next to none here up to that angle, and beyond it a little less than the coaches claim. */
+  const leeGain = kn => lerp(.42, .30, smooth(12, 19, kn)), leeLimit = leech => lerp(47, 35, smooth(.40, .85, leech));
+  const leeFlow = (past, boom, leech) => smooth(8, 20, past) * (1 - smooth(leeLimit(leech) - 12, leeLimit(leech) - 2, past)) * smooth(56, 77, boom) * (1 - .85 * smooth(.42, .85, leech)) * lerp(.7, 1, smooth(0, .12, leech));
+
   /** Stall angle: a flat sail stalls sooner than a full one, so it cannot pull as hard. Draft blown aft closes the groove, draft a little forward opens it. */
   const stallAt = (f, p) => (9 - 38 * max(0, p - .41) + 9 * max(0, .41 - p) + 55 * min(f, .13)) * D;
 
@@ -216,10 +226,10 @@
     }
     setRig(id) { this.rig = RIGS[id] || RIGS['7']; }
     reset(x, z, heading) {
-      Object.assign(this, { x, z, heading, u: .8, v: 0, r: 0, heel: 0, p: 0, y: 0, pitch: 0, windward: 1, sog: 0, puff: 0, flap: 0, righting: 0, boom: 0, boomV: 0, rudder: 0, crewY: 0,
+      Object.assign(this, { x, z, heading, u: .8, v: 0, r: 0, heel: 0, p: 0, y: 0, pitch: 0, windward: 1, sog: 0, puff: 0, flap: 0, past: 0, rev: 0, slip: false, tug: false, righting: 0, boom: 0, boomV: 0, rudder: 0, crewY: 0,
         capsized: 0, side: 1, slam: 0, body: 0, bodyT: 0, bodySide: 1, squeeze: 0, way: .8, push: 0, stuck: 0, assist: 0, face: 1, aws: 0, awa: 0, tws: 0, twa: 0, vmg: 0, drive: 0, sideForce: 0, leeway: 0, load: .3, crewM: 0, waveSlope: 0, spray: 0, dirty: 0, dirtyBy: null, tack: null });
       this.shape = sailShape(this.ctl, .3);
-      this.st = this.rig.strips.map(() => ({ cl: 0, cd: 0, fill: 1, sep: 0, alpha: 0 }));
+      this.st = this.rig.strips.map(() => ({ cl: 0, cd: 0, fill: 1, sep: 0, alpha: 0, rev: 0 }));
       this._w = {};
     }
 
@@ -234,8 +244,9 @@
     /** Where the sheet has to be for the middle of the sail to sit just under its stall angle. */
     idealSheet() {
       const f = camberAt(this.shape, .4), p = this.shape.draft;
-      const lee = -sign(this.awa) * this.heel, aS = stallAt(f, p), over = clamp((lee - 5 * D) * 1.5 + this.p * -sign(this.awa) * .25, 0, 26 * D);
-      const want = clamp(abs(this.awa) - twistAt(this.shape, .4) - aS + over, 0, 80 * D) / D;
+      const lee = -this.windward * this.heel, aS = stallAt(f, p), over = clamp((lee - 5 * D) * 1.5 + this.p * -this.windward * .25, 0, 26 * D);
+      const most = 80 + 8 * smooth(0, 12, this.past) * (1 - smooth(13, 19, this.tws * KN));      // by the lee square out, but not in a strong wind
+      const want = clamp(abs(this.awa) - twistAt(this.shape, .4) - aS + over, 0, most * D) / D;
       // pinned head to wind with the helm up: ease, or the boat will never bear away
       const pinned = abs(this.u) < 1.1 && this.ctl.tiller * -sign(this.awa) > .5 && abs(this.awa) > 18 * D;
       const q = clamp(((pinned ? 60 : want) - BOOM_IN) / BOOM_RUN, 0, 1);
@@ -273,10 +284,12 @@
       const shape = sailShape(c, this.load, this.shape);
 
       /* boom swings like a wind vane until the sheet stops it */
-      const lim = sheetLimit(c.sheet), eb = sign(this.boom) * min(abs(this.boom), 32 * D);
+      const past = this.past = this.boom * this.awa > 0 && abs(this.awa) > 100 * D ? 180 - abs(this.awa) / D : 0, edge = leeLimit(shape.leech); this.slip = past > edge || this.slip && past > 20;      // slip: the wind has got behind the sail, now it goes all the way
+      const flow = leeFlow(past, abs(this.boom) / D, shape.leech); this.rev += (flow - this.rev) * min(1, dt * (flow > this.rev ? 1.6 : 9));      // takes a moment to settle in, and is gone at once
+      const lim = sheetLimit(c.sheet), eb = sign(this.boom) * min(abs(this.boom), lerp(32, this.slip ? 32 : edge, smooth(0, 12, past)) * D);
       const vane = sin(-this.awa - eb);
       this.boomV += (vane * 1.9 * this.aws * this.aws * .11 - this.boomV * (.9 + .22 * this.aws)) * dt;
-      if (this.body === 1 && this.boom * this.awa > 0 && abs(this.awa) > 115 * D) this.boomV += (-sign(this.boom) * 2.4 - this.boomV) * min(1, dt * 8);   // rolled gybe: a tug on the sheet brings the boom over
+      if ((this.body === 1 || this.tug) && this.boom * this.awa > 0 && abs(this.awa) > 115 * D) this.boomV += (-sign(this.boom) * 2.4 - this.boomV) * min(1, dt * 8);   // a tug on the sheet brings the boom over
       this.boom += this.boomV * dt;
       this.slam *= exp(-dt * 4); this.squeeze *= exp(-dt * .3);
       if (this.push) { this.boom += clamp(this.push * 62 * D - this.boom, -1.3 * dt, 1.3 * dt); this.boomV = 0; }   // held out against the wind by hand
@@ -287,7 +300,7 @@
       }
 
       /* aerodynamic strips */
-      let Fx = 0, Fy = 0, Mh = 0, N = 0, flap = 0;
+      let Fx = 0, Fy = 0, Mh = 0, N = 0, flap = 0; const gain = leeGain(w.speed * KN);
       const bs = this.boom >= 0 ? 1 : -1, { strips, area, aft } = this.rig;
       for (let i = 0; i < strips.length; i++) {
         const s = strips[i], o = this.st[i], arm = s.z - .25, g = Math.pow(s.z / 3, .12);
@@ -302,9 +315,10 @@
         section(al, camberAt(shape, s.h), shape.draft, o, wrong);
         o.alpha = al; o.dir = ns >= 0 ? 1 : -1;
         let lf = nf - sn * ef, ls = ns - sn * es; const ln = hypot(lf, ls) + 1e-6;
-        const q = .5 * RHO_A * V * V * s.s * (this.capsized ? .05 : 1);
+        const cp = lerp(.36 + .2 * (shape.draft - .4), .5, o.sep) * s.c, shake = past ? smooth(edge - 9, edge, past) * s.h : 0;
+        o.rev = this.rev; o.sep *= 1 - .9 * this.rev; o.fill *= 1 - .8 * shake;
+        const q = .5 * RHO_A * V * V * s.s * (1 + gain * this.rev - .35 * shake) * (this.capsized ? .05 : 1);
         const X = q * (o.cl * lf / ln + o.cd * ef), Y = q * (o.cl * ls / ln + o.cd * es);
-        const cp = lerp(.36 + .2 * (shape.draft - .4), .5, o.sep) * s.c;
         Fx += X; Fy += Y * cphi; Mh += Y * arm;
         N += (MAST_X - .055 * s.z - aft * max(0, s.z - 1) - cp * ct) * Y * cphi - (cp * st * cphi + s.z * sphi) * X;
         flap += (1 - o.fill) * s.s / area;
@@ -363,8 +377,8 @@
       const want = -(sailM + hydroM);
       this.crewM += (want - this.crewM) * min(1, dt * 5);
       let yT2;
-      const windward = this.awa >= 0 ? 1 : -1;
-      if (c.autoHike) yT2 = clamp(this.crewM / wMg - 2.0 * (this.heel + windward * -0 * D) - 1.5 * this.p, -REACH, REACH) * this.crewSkill;
+      const tip = this.rev * (1 - smooth(11, 17, this.tws * KN)) * this.face;                        // by the lee the boat is held a few degrees over the sailor: the rudder goes light
+      if (c.autoHike) yT2 = clamp(this.crewM / wMg + .30 * tip - 2.0 * (this.heel - 6 * D * tip) - 1.5 * this.p, -REACH, REACH) * this.crewSkill;
       else yT2 = this.face * lerp(-.25, REACH, c.hike);
       if (T && this.face === T.s) yT2 = T.s * lerp(.22, .5, smooth(-14, 4, -T.s * this.twa / D));      // sits in, then hangs on until the boom is over
       if (this.body) {
@@ -407,7 +421,7 @@
       this.leeway = atan2(this.v, max(.3, this.u));
       const cog = this.heading + this.leeway; this.sog = spd; this.cog = cog;
       this.vmg = spd * cos(wrap(cog - w.from));
-      this.windward = windward;
+      this.windward = abs(this.awa) > 90 * D && abs(this.boom) > 20 * D ? this.face : this.awa >= 0 ? 1 : -1;      // off the wind the side away from the boom, as in the racing rules, by the lee as well
       if (!isFinite(this.u + this.v + this.r + this.heel)) this.reset(this.x || 0, this.z || 0, this.heading || 0);
     }
     /** Throw your weight: on = roll the boat over you, off = cross to the high side and flatten it. */
@@ -437,7 +451,7 @@
     boat.ctl.tiller = clamp(gain * (2.6 * e - 1.1 * boat.r) * 2 / (sp + .6), -.85, .85);
   }
 
-  const api = { Wind, Sea, Boat, RIGS, sailShape, camberAt, twistAt, sheetLimit, section, rigGuide, helm, shadow, hulls, LENGTH, noise, noiseData, NOISE_N, D, KN, clamp, lerp, smooth, wrap };
+  const api = { Wind, Sea, Boat, RIGS, sailShape, camberAt, twistAt, sheetLimit, leeLimit, section, rigGuide, helm, shadow, hulls, LENGTH, noise, noiseData, NOISE_N, D, KN, clamp, lerp, smooth, wrap };
   root.Phys = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

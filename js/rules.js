@@ -16,7 +16,7 @@
 
   /** Called every step for each boat: notices tacks, gybes and hard turns, and counts penalty turns. Returns 'turn' or 'clear' when one was completed. */
   function watch(o, b, t, h, count = true) {
-    const m = o.m || (o.m = { side: Math.sign(b.twa) || 1, tacked: -99, head: [], half: 0, seq: null, spin: 0 }), A = Math.abs(b.twa) / D, s = Math.sign(b.twa) || 1; m.t = t;
+    const m = o.m || (o.m = { side: Math.sign(b.twa) || 1, tacked: -99, head: [], half: 0, seq: null, spin: 0 }), A = Math.abs(b.twa) / D, s = tackOf(b); m.t = t;      // by the lee she has not gybed yet
     if (m.now && m.now !== s && A < 60) { m.tacking = true; m.from = t; } m.now = s; if (m.tacking && (A > 38 || t - m.from > 8)) { m.tacking = false; m.tacked = t; }      // rule 13: until close-hauled
     if (!m.head.length || t - m.head[m.head.length - 1][0] > .2) { m.head.push([t, b.heading]); if (m.head.length > 10) m.head.shift(); }
     m.spin = Math.abs(b.r) > .05 && Math.sign(b.r) !== Math.sign(m.spin) ? b.r * h : m.spin + b.r * h; if (Math.abs(b.r) < .04) m.spin *= 1 - h * .4;

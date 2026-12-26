@@ -34,7 +34,7 @@
       this.b.settle(wind.from); this.leg = 0; this.done = 0; this.missed = 0; this.wear = false; this.trim = [1, .94, .88][i]; this.lane = {}; this.keen = [1, .55, .2][i];
     }
     act(dt, wind, t, race) {
-      const C = race.C, b = this.b, c = b.ctl, up = wind.dir(b.x), U = race.ump, me = this.i + 1, others = U ? U.boats.filter((q, i) => i !== me && !q.o.gone).map(q => q.b) : [];
+      const C = race.C, b = this.b, c = b.ctl; b.tug = b.past > 36; const up = wind.dir(b.x), U = race.ump, me = this.i + 1, others = U ? U.boats.filter((q, i) => i !== me && !q.o.gone).map(q => q.b) : [];
       const g = P.rigGuide(wind.mean * KN, b.twa, b.rig); for (const k in g) c[k] += clamp(g[k] * (k === 'board' ? 1 : this.trim) - c[k], -.3 * dt, .3 * dt);
       if (b.capsized) { if (b.capsized > 3) b.rightUp(); return; }
       if (t < 0) {                                                  // hold below the line, then sheet in to hit it at the gun
@@ -254,7 +254,7 @@
     }
     openLevel(i) {
       const L = window.LEVELS[i]; if (!L) return this.openSchool(); this.enterLevel(i); this.menu(false); this.stowRope(); this.setPause(false);
-      $('lesson').querySelector('h2').textContent = L.name; $('why').textContent = L.why; $('steps').innerHTML = L.steps.map((s, k) => `<li data-n="${k + 1}">${s}</li>`).join(''); $('next').textContent = window.LEVELS[i + 1] ? tr`Next level` : tr`All levels`;
+      $('lesson').querySelector('h2').textContent = L.name; $('why').textContent = L.why; $('steps').innerHTML = L.steps.map((s, k) => `<li data-n="${k + 1}">${s}</li>`).join(''); $('next').textContent = window.LEVELS[i + 1] ? tr`Next level` : tr`All levels`; $('tolevels').hidden = !window.LEVELS[i + 1];
       this.level.mode = 'read'; this.level.run = new window.LevelRun(this, L, false); this.lessonPanel(true); $('lbody').scrollTop = 0; this.fresh();
     }
     enterLevel(i) {
@@ -302,10 +302,10 @@
       if (L.rungs) this.rungs(L, R).at.forEach(([x, z], n) => { g.strokeStyle = n ? '#fff' : '#0b5f9e'; g.lineWidth = 2; g.beginPath(); seg(x, z, U + 90 * D, 55); seg(x, z, U - 90 * D, 55); g.stroke(); });
       for (const [x, z] of L.marks || []) { g.fillStyle = '#e2571b'; g.beginPath(); g.arc(X(x), Z(z), 7, 0, 7); g.fill(); }
       if (L.zone) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.setLineDash([5, 4]); g.beginPath(); g.arc(X(L.marks[0][0]), Z(L.marks[0][1]), L.zone * s, 0, 7); g.stroke(); g.setLineDash([]); }
-      const k = O ? clamp(s * 1.75, 7, 16) : L.marks || L.line_ ? clamp(h * .085, 11, 16) : clamp(h * .13, 17, 25);
+      const k = L.flow ? clamp(h * .2, 27, 40) : O ? clamp(s * 1.75, 7, 16) : L.marks || L.line_ ? clamp(h * .085, 11, 16) : clamp(h * .13, 17, 25);
       if (O && L.shade) { const q = L.shade === 'me' ? b : R.o.b, S = P.shadow(q), G = g.createLinearGradient(X(q.x), Z(q.z), X(q.x + S.dx * S.len), Z(q.z + S.dz * S.len)), at = (d, c) => [X(q.x + S.dx * d + S.dz * c), Z(q.z + S.dz * d - S.dx * c)]; G.addColorStop(0, 'rgba(214,40,24,.5)'); G.addColorStop(1, 'rgba(214,40,24,0)'); g.fillStyle = G; g.beginPath(); g.moveTo(...at(1, 1.2)); g.lineTo(...at(S.len, S.half(S.len) * 1.2)); g.lineTo(...at(S.len, -S.half(S.len) * 1.2)); g.lineTo(...at(1, -1.2)); g.fill(); }
       this.rivals.forEach((r, i) => { const o = r.b; g.save(); g.translate(X(o.x), Z(o.z)); g.rotate(o.heading); g.fillStyle = this.pool[i][2]; g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -k * 1.5); g.bezierCurveTo(k * .5, -k * .8, k * .55, k * .2, k * .4, k * 1.1); g.lineTo(-k * .4, k * 1.1); g.bezierCurveTo(-k * .55, k * .2, -k * .5, -k * .8, 0, -k * 1.5); g.fill(); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -k * .85); g.lineTo(Math.sin(o.boom) * k * 1.7, -k * .85 + Math.cos(o.boom) * k * 1.7); g.stroke(); g.restore(); });
-      g.save(); g.translate(X(b.x), Z(b.z)); g.rotate(b.heading);
+      g.save(); g.translate(X(b.x), Z(b.z)); g.rotate(b.heading); if (L.flow) this.flow(g, k);
       const tilt = Math.sin(b.heel); g.save(); g.translate(-tilt * k * .5, 0); g.scale(Math.max(.45, Math.cos(b.heel)), 1); g.fillStyle = '#fbfaf6'; g.strokeStyle = '#102d38'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(0, -k * 1.5); g.bezierCurveTo(k * .5, -k * .8, k * .55, k * .2, k * .4, k * 1.1); g.lineTo(-k * .4, k * 1.1); g.bezierCurveTo(-k * .55, k * .2, -k * .5, -k * .8, 0, -k * 1.5); g.fill(); g.stroke(); g.restore();
       g.strokeStyle = '#102d38'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, k * 1.1); g.lineTo(Math.sin(b.rudder) * k * .7, k * 1.1 + Math.cos(b.rudder) * k * .7); g.stroke();
       const y0 = -k * .85, x0 = b.capsized ? -tilt * k * .35 : tilt * k * .5, len = k * 1.9, dir = b.st[2].dir || 1; g.strokeStyle = '#c93a16'; g.lineWidth = 3.4; g.beginPath(); for (let t = 0; t <= 1.001; t += .1) { const f = .6 * t * (1 - t) * len * dir * b.st[2].fill; g.lineTo(x0 + Math.sin(b.boom) * len * t + Math.cos(b.boom) * f, y0 + Math.cos(b.boom) * len * t - Math.sin(b.boom) * f); } g.stroke();
@@ -313,6 +313,19 @@
       g.fillStyle = '#102d38'; g.save(); g.translate(18, 21); g.rotate(U - this.wind.from); g.beginPath(); g.moveTo(0, 13); g.lineTo(-7, -1); g.lineTo(7, -1); g.fill(); g.fillRect(-1.5, -13, 3, 13); g.restore(); g.font = '600 13px Barlow, sans-serif'; g.textBaseline = 'middle'; g.fillText(tr`Wind`, 32, 20);
       if (V.mode === 'watch' && R.fast > 1.3) { const x = w - 30, y = h - 18; g.fillStyle = '#102d38'; for (const o of [0, 10]) { g.beginPath(); g.moveTo(x + o, y - 7); g.lineTo(x + o + 10, y); g.lineTo(x + o, y + 7); g.fill(); } }      // playing fast
       const roll = Math.round(Math.abs(b.heel) / D); if (L.body === 'roll' || L.gusts) { g.textAlign = 'right'; g.fillText(tr`Heel ${Math.min(90, roll)}°`, w - 10, 20); g.textAlign = 'left'; }
+    }
+    /** The air round the sail, in the frame of the drawn boat. On a dead run it stops at the sail and spills round both edges, on a reach it leaves at the leech, by the lee it runs from the leech to the mast. */
+    flow(g, k) {
+      const b = this.me, len = k * 1.9, x0 = Math.sin(b.heel) * k * .5, y0 = -k * .85, ex = Math.sin(b.boom), ey = Math.cos(b.boom), fx = Math.sin(b.awa), fy = -Math.cos(b.awa), n = ey * fx - ex * fy > 0 ? 1 : -1, nx = ey * n, ny = -ex * n, A = Math.abs(b.awa) / D;
+      const split = .5 + .75 * b.rev - (b.past ? 0 : .8 * (1 - smooth(140, 168, A))), t = RM ? 0 : this.time, at = (c, h) => [x0 + (ex * c + nx * h) * len, y0 + (ey * c + ny * h) * len], free = Math.min(1, b.rev + (b.past ? 0 : 1 - smooth(140, 168, A)));      // split: where along the boom the air parts. free: does it run on, or pile up?
+      g.save(); g.lineCap = 'round'; g.strokeStyle = g.fillStyle = '#1f62b0';
+      for (let i = 0; i < 7; i++) {
+        const c = -.12 + i * .2, out = c < split ? -1 : 1, edge = out < 0 ? -.13 : 1.13, h = .10 + .05 * Math.abs(c - edge), S = at(c, h), E = at(edge, .1), F = d => [fx * d * len, fy * d * len], up = F(1.25), near = F(.3), off = F(-.42);
+        g.globalAlpha = .75; g.lineWidth = 2; g.setLineDash([9, 7]); g.lineDashOffset = -t * 42; g.beginPath(); g.moveTo(S[0] + up[0], S[1] + up[1]); g.lineTo(S[0] + near[0], S[1] + near[1]); g.stroke();
+        g.globalAlpha = lerp(.38, 1, free); g.lineWidth = lerp(1.6, 3, free); g.lineDashOffset = -t * lerp(14, 72, free); g.beginPath(); g.moveTo(S[0] + near[0], S[1] + near[1]); g.quadraticCurveTo(...S, (S[0] + E[0]) / 2, (S[1] + E[1]) / 2); const T = at(edge + out * .12, 0); g.quadraticCurveTo(...E, ...T); g.quadraticCurveTo(...at(edge + out * .3, -.12), T[0] + ex * out * .3 * len + off[0], T[1] + ey * out * .3 * len + off[1]); g.stroke();
+        if (i === (out < 0 ? 0 : 6) || Math.abs(c - split) < .1) { g.setLineDash([]); window.Course.arrow(g, T[0] + ex * out * .3 * len + off[0], T[1] + ey * out * .3 * len + off[1], Math.atan2(ex * out * .3 + fx * -.42, -(ey * out * .3 + fy * -.42)), 6); }
+      }
+      g.restore();
     }
     levelHud() {
       const V = this.level, on = !!V && V.mode === 'try', R = V && V.run, T = $('task'); T.hidden = !on; if (V && !$('lesson').hidden) this.plan();
@@ -633,21 +646,24 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const b = this.me; if (Math.abs(b.r) > .22 || this.course === undefined) { this.course = b.heading; return clamp(-b.r * .9, -.35, .35); }
       return clamp((2.0 * wrap(this.course - b.heading) - 1.0 * b.r) / (.5 + .4 * Math.max(.5, b.u)), -.3, .3);
     }
-    /** Tacks and gybes. Once the turn is committed, letting go of the helm finishes it on the new side. The sheet is the player's: unless it is on auto, nothing here touches it. */
+    /** Tacks and gybes. Once the turn is committed, letting go of the helm finishes it on the new side. The sheet is the player's: unless it is on auto, nothing here touches it.
+     *  A tack is over when the bow is through the wind, a gybe when the boom is across. Letting go in between, the wind already past the stern, is sailing by the lee: that course is held like any other. */
     turning(dt, s) {
-      const b = this.me, side = Math.sign(b.twa) || 1, A = Math.abs(b.twa) / D; let T = this.turn;
+      const b = this.me, A = Math.abs(b.twa) / D, side = A > 100 ? b.face : Math.sign(b.twa) || 1; let T = this.turn;
+      if (A > 120 && this.wasFace && b.face !== this.wasFace && !T && !b.body && this.wasPast > 20) this.say(tr`The boom swung across. That was too far past the wind`, 4); this.wasFace = b.face; this.wasPast = b.past; b.tug = false;
       if (!T && s && !b.capsized) {
         const kind = s === side && A < 32 ? 'tack' : s === -side && A > 155 ? 'gybe' : '';
-        if (kind) { T = this.turn = { kind, s, side, from: this.lastA ?? A, t: 0, v: Math.max(.6, b.way) }; }
+        if (kind) { T = this.turn = { kind, s, side, from: this.lastA ?? A, t: 0, v: Math.max(.6, b.way), told: b.past > 0 }; }
         else this.lastA = A;                                        // the angle the trim was set for
       } else if (!T) this.lastA = A;
       if (!T) { b.assist = 0; return; }
       T.t += dt; const over = side !== T.side, up = T.kind === 'tack', end = () => { this.turn = undefined; b.assist = 0; };
       if (b.capsized || s === -T.s || T.t > 14) return end();
+      if (!up && !over) { if (s && !T.sure && b.past > (T.t > .8 ? lerp(36, 24, smooth(12, 18, b.tws * KN)) : 36)) { T.sure = true; T.pull = Math.abs(b.boom) > 45 * D; } b.tug = !!T.pull; if (s && !T.sure && !T.told && b.past > 6) { T.told = true; this.say(tr`Past dead downwind. Let go to sail by the lee, or keep turning to gybe`, 3); } }      // turning on, he pulls the boom over before the wind throws it, sooner in a strong wind. Sheeted in it comes by itself
       if (over && !T.over) { T.over = true; if (s) this.say(up ? tr`Through the wind. Let go and the boat settles on the new tack` : tr`Gybed. Let go and the boat settles on the new side`, 2.5); }
       if (!s && !T.go) {
-        if (!T.over && !(up && A < 14 && b.r * T.s > .1)) return end();
-        T.go = true; T.want = T.over ? up ? Math.max(A, 46) : Math.min(A, 165) : up ? 46 : 165;
+        if (!T.over && !T.sure && !(up && A < 14 && b.r * T.s > .1)) return end();
+        T.go = true; T.want = T.over || T.sure ? up ? Math.max(A, 46) : Math.min(A, 165) : up ? 46 : 165;
       }
       /* out of a tack a few degrees low, for speed, then up to close-hauled as it comes back */
       if (T.go) T.course = b.windFrom + T.side * (up ? Math.max(T.want, 46 + 8 * (1 - smooth(.66, .92, b.sog / T.v))) : T.want) * D;
@@ -684,6 +700,13 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       if (b.capsized) return b.righting ? tr`Coming up. Keep the sheet loose` : TOUCH || Keys.none('up') ? tr`Capsized. Press the button to right the boat` : tr`Capsized. Climb on the daggerboard and press ${Keys.of('up')}`;
       if (T < 26 && b.u < .9) return tr`In irons. Hold the helm over and ease the sheet to fall off`;
       if (this.race && b.dirty > .13) return T < 75 ? tr`Dirty wind from another boat. Tack for clear air` : T > 110 ? tr`Somebody is taking your wind. Turn up or gybe` : tr`You are in somebody’s wind shadow. Turn up and get out of it`;
+      if (b.past > 4) {                                             // by the lee
+        if (b.past > P.leeLimit(sh.leech) - 9) return tr`The leech is shaking. Steer back a little, or the boom swings across`;
+        if (c.sheet > .32) return tr`Running. Ease the sheet right out`;
+        if (sh.leech > .6) return tr`By the lee. Ease the vang, so the leech can open`;
+        if (c.board > .75) return tr`Running. Lift the daggerboard part way`;
+        return b.rev > .55 || b.past > 20 ? tr`By the lee, and fast. The wind crosses the sail from the leech to the mast` : tr`Just past dead downwind. A little further and the sail starts to pull`;
+      }
       if (b.flap > .5) return T < 38 ? tr`Pinching. Bear away until the sail fills` : tr`Sail is luffing. Sheet in`;
       if (lee > 13) return c.cunningham < .7 || c.vang < .6 ? tr`Overpowered. Cunningham and vang on, dump some sheet` : tr`Overpowered. Ease the sheet and feather up`;
       if (A < 112 && st[2].sep > .55 && st[3].sep > .5) return tr`Stalled low down. Ease the mainsheet`;
@@ -813,7 +836,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     hud(dt) {
       const b = this.me, c = b.ctl, kn = b.sog * KN, tg = targetSpeed(b.tws * KN, b.twa, b.rig), pct = clamp(kn / Math.max(tg, .5) * 100, 0, 130), lee = -b.windward * b.heel / D;
       $('kn').textContent = num(kn, 1); $('pct').style.width = Math.min(100, pct) + '%'; $('pctv').textContent = Math.abs(b.twa) < 28 * D ? tr`No-go zone` : tr`${Math.round(pct)}% of target`;
-      $('heel').textContent = Math.abs(Math.round(b.heel / D)) + '°' + (Math.abs(b.heel) < 1.5 * D ? '' : ' ' + (lee > 0 ? tr`leeward` : tr`windward`)); $('vmg').textContent = num(b.vmg.toFixed(1) === '-0.0' ? 0 : b.vmg * KN, 1); $('twa').textContent = Math.abs(Math.round(b.twa / D)) + '°'; $('tws').textContent = (b.tws * KN).toFixed(0);
+      $('heel').textContent = Math.abs(Math.round(b.heel / D)) + '°' + (Math.abs(b.heel) < 1.5 * D ? '' : ' ' + (lee > 0 ? tr`leeward` : tr`windward`)); $('vmg').textContent = num(b.vmg.toFixed(1) === '-0.0' ? 0 : b.vmg * KN, 1); $('twa').textContent = Math.abs(Math.round(b.twa / D)) + '°'; const word = b.past > 6 ? tr`By the lee` : tr`Wind angle`, label = $('twa').previousElementSibling; if (label.textContent !== word) label.textContent = word; $('tws').textContent = (b.tws * KN).toFixed(0);
       const g = P.rigGuide(b.tws * KN, b.twa, b.rig); g.sheet = b.idealSheet(); if (c.autoHike) c.hike = clamp((b.crewY * b.face + .25) / 1.41, 0, 1);
       for (const q of CONTROLS) { $('c-' + q.id).style.setProperty('--v', Math.round(c[q.id] * 100) + '%'); const gg = $('g-' + q.id); gg.hidden = !this.assist.coach || g[q.id] === undefined; if (!gg.hidden) gg.style.left = (g[q.id] * 100).toFixed(1) + '%'; }
       $('stick').style.transform = `rotate(${c.tiller * 34}deg)`;
