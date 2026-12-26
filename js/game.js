@@ -400,8 +400,8 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
         const q = pts.get(e.pointerId); if (e.pointerType === 'mouse') { this.mouse = [e.clientX, e.clientY]; if (!q) this.hover(); } if (!q) return; if (tap && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) > 6) tap = null; const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY;
         if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.cams.zoom = clamp(this.cams.zoom * pinch / d, .35, 4); pinch = d; return; }
         if (this.cams.mode === 1 && this.mouse && e.pointerType === 'mouse') return;      // there the view follows the mouse by itself
-        /* a swipe looks the way it goes, or drags the picture (Settings, Controls); a mouse turns the boat's surroundings as it always did */
-        const c = this.cams, finger = e.pointerType !== 'mouse', drag = this.ui.look === 'drag'; c.az += dx * .0055 * (finger && !drag ? 1 : -1); c.el = clamp(c.el + dy * .004 * (finger && drag ? -1 : 1), -.9, 1.1); if (c.mode === 1) c.az = clamp(c.az, -3.1, 3.1);
+        /* the view turns the way the finger or the mouse goes; a finger can drag the picture instead (Settings, Controls) */
+        const c = this.cams, w = e.pointerType !== 'mouse' && this.ui.look === 'drag' ? -1 : 1; c.az += dx * .0055 * w; c.el = clamp(c.el + dy * .004 * w, -.9, 1.1); if (c.mode === 1) c.az = clamp(c.az, -3.1, 3.1);
       });
       for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, e => { pts.delete(e.pointerId); pinch = 0; if (tap && k === 'pointerup') { const id = this.pickLine(e.clientX, e.clientY, e.pointerType === 'mouse' ? this.reach() : 20); if (id) this.openRope(id, true); else if ($('more').classList.contains('open')) this.menu(false); else if (!(TOUCH && this.line && this.line.id === 'sheet')) this.stowRope(); } tap = null; });
       s.addEventListener('pointerleave', () => this.hover(true));
