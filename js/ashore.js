@@ -2,9 +2,9 @@
 (function () {
   'use strict';
   const $ = id => document.getElementById(id), D = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), RM = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const EYE = 1.66, REACH = 3.4, INK = '#102d38', PAPER = '#f6f2e6', RED = '#c93a16', SEA = '#0f5a68';
+  const EYE = 1.66, HAND = 12, REACH = 3.4, INK = '#102d38', PAPER = '#f6f2e6', RED = '#c93a16', SEA = '#0f5a68';
   let G, S, W, on = false, ready = false, gone = false, booted = false;
-  const me = { x: 17.2, z: -5.6, y: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, step: 0 }, keys = {}, stick = { id: null, x: 0, y: 0 }, view = { id: null }; let path = null, goal = null, turn = null, near = null, used = false;
+  const me = { x: -13, z: -2, y: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, step: 0 }, keys = {}, stick = { id: null, x: 0, y: 0 }, view = { id: null }; let path = null, goal = null, turn = null, near = null, used = false;
 
   /* ---------- the floor: a height for every 15 cm, or nothing ---------- */
   function floor(q) { const h = new Float32Array(q.nx * q.ny); let o = 0; for (let i = 0; i < q.r.length; i += 2) { const v = q.r[i], n = q.r[i + 1]; if (v) h.fill(q.lo + v * q.q, o, o + n); o += n; } W = { ...q, h }; }
@@ -40,7 +40,7 @@
     ];
     const door = { id: 'door', at: [-3, 4.9, -6.2], r: 0, stand: [-3, -10.4], name: tr`Clubhouse`, walk: 1 }, out = { id: 'out', at: [-3, 2.9, -8.5], r: 0, in: 1, stand: [-2.4, -4.6], name: tr`Outside`, walk: 1 };
     for (const t of [...THINGS]) { const s = nearest(t.stand[0], t.stand[1], 20); if (s >= 0) t.stand = mid(s); else console.warn('no place to stand:', t.id); } THINGS.push(door, out);
-    $('cpins').innerHTML = THINGS.map(t => `<button class="cpin" data-t="${t.id}" tabindex="-1" hidden><i></i><span>${t.name}</span></button>`).join(''); for (const e of $('cpins').children) { const t = THINGS.find(q => q.id === e.dataset.t); t.pin = e; e.onclick = () => { if (t.walk) grab(); choose(t); }; }
+    $('cpins').innerHTML = THINGS.map(t => `<button class="cpin" data-t="${t.id}" tabindex="-1" hidden><i></i><span>${t.name}</span></button>`).join(''); for (const e of $('cpins').children) { const t = THINGS.find(q => q.id === e.dataset.t); t.pin = e; e.onclick = () => { if (fresh()) return; if (t.walk) grab(); choose(t); }; }
   }
   function choose(t) { used = true; winds(false); if (!t) return; const d = Math.hypot(t.at[0] - me.x, t.at[2] - me.z); if (!t.walk && d < (t.reach || REACH)) { path = null; face(t); return use(t); } walk(t.stand, t); }
   function face(t) { turn = [Math.atan2(-(t.at[0] - me.x), -(t.at[2] - me.z)), Math.atan2(t.at[1] - (me.y + EYE), Math.hypot(t.at[0] - me.x, t.at[2] - me.z))]; }
@@ -65,8 +65,9 @@
   /* ---------- the mouse looks around, as in a first-person game ----------
      A click hands the mouse to the view (pointer lock): the cursor is gone and a dot marks what is aimed at. Before that, and where the browser refuses, the view follows the cursor as far as the window goes.
      Any page or panel that needs the cursor gives it back (sync), and closing it takes it again. */
-  let mouse = false, held = false, wants = false, had = false, freed = 0, looked = -9, edge = 0;
+  let mouse = false, held = false, wants = false, had = false, freed = 0, came = 0, looked = -9, edge = 0;
   const free = () => on && !covered() && ['settings', 'card', 'clist', 'cwinds'].every(i => $(i).hidden);
+  const fresh = () => performance.now() - came < 700;      // the end of a double click on the button that led here
   function grab() { const c = $('club'); if (held || !mouse || !c.requestPointerLock) return; try { c.requestPointerLock()?.catch?.(() => {}); } catch (e) { /* the view then follows the free cursor */ } }
   function sync() { const w = free(); if (!w && held) document.exitPointerLock(); if (w === wants) return; wants = w; if (w && had) grab(); }
   function look(dx, dy) { const k = .0023 * (S.cam.fov / 64), m = 150; me.yaw -= clamp(dx, -m, m) * k; me.pitch = clamp(me.pitch - clamp(dy, -m, m) * k, -1.35, 1.35); looked = S.t; turn = null; }
@@ -75,11 +76,11 @@
 
   /* ---------- hands: mouse, finger, keys ---------- */
   function hands() {
-    const c = $('club'), pads = () => matchMedia('(pointer:coarse)').matches;
+    const c = $('club'), pads = () => matchMedia('(pointer:coarse)').matches, corner = e => { const q = $('cstick').getBoundingClientRect(); return e.clientX < q.right + 10 && e.clientY > q.top - 10; };      // the walking stick only listens in its corner
     c.addEventListener('pointerdown', e => {
       mouse = e.pointerType === 'mouse'; if (e.target !== c) return; const was = free(); list(false); winds(false); document.activeElement?.blur?.();
-      if (mouse) { if (e.button) return; if (held) { const t = aim(); t ? choose(t) : tapAt(innerWidth / 2, innerHeight / 2); return; } const t = was && pick(e.clientX, e.clientY); t ? choose(t) : grab(); return; }
-      if (e.pointerType !== 'mouse' && stick.id === null && e.clientX < innerWidth * .42 && e.clientY > innerHeight * .42) { stick.id = e.pointerId; stick.x0 = e.clientX; stick.y0 = e.clientY; stick.x = stick.y = 0; stick.t = performance.now(); const s = $('cstick'); s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.classList.add('held'); c.setPointerCapture(e.pointerId); return; }
+      if (mouse) { if (e.button) return; if (fresh()) return grab(); if (held) { const t = aim(); t ? choose(t) : tapAt(innerWidth / 2, innerHeight / 2); return; } const t = was && pick(e.clientX, e.clientY); t ? choose(t) : grab(); return; }
+      if (e.pointerType !== 'mouse' && stick.id === null && corner(e)) { stick.id = e.pointerId; stick.x0 = e.clientX; stick.y0 = e.clientY; stick.x = stick.y = 0; stick.t = performance.now(); const s = $('cstick'); s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.classList.add('held'); c.setPointerCapture(e.pointerId); return; }
       if (view.id !== null) return; view.id = e.pointerId; view.x = view.x0 = e.clientX; view.y = view.y0 = e.clientY; view.t = performance.now(); view.far = 0; view.touch = e.pointerType !== 'mouse'; c.setPointerCapture(e.pointerId); turn = null; c.classList.add('drag');
     });
     c.addEventListener('pointermove', e => {
@@ -87,7 +88,7 @@
       if (e.pointerId === view.id) { const dx = e.clientX - view.x, dy = e.clientY - view.y, k = (view.touch ? .0052 : .0034) * (S.cam.fov / 60); view.x = e.clientX; view.y = e.clientY; view.far = Math.max(view.far, Math.hypot(e.clientX - view.x0, e.clientY - view.y0)); if (view.far > 5) { const w = G.ui.look === 'drag' ? 1 : -1; me.yaw += dx * k * w; me.pitch = clamp(me.pitch + dy * k * w, -1.25, 1.25); } /* a swipe turns the head that way, or drags the picture: Settings, Controls */ return; }
       mouse = e.pointerType === 'mouse'; if (mouse && !held && e.target === c && !((c.n = (c.n || 0) + 1) % 3)) { const h = pick(e.clientX, e.clientY); c.style.cursor = h ? 'pointer' : ''; over(h); }
     });
-    const up = e => { if (e.pointerId === stick.id) { const tap = performance.now() - stick.t < 300 && Math.hypot(stick.x, stick.y) < .16; stick.id = null; stick.x = stick.y = 0; const s = $('cstick'); s.classList.remove('held'); s.firstElementChild.style.transform = ''; if (tap && e.type === 'pointerup') tapAt(e.clientX, e.clientY); } if (e.pointerId === view.id) { view.id = null; c.classList.remove('drag'); if (view.far < 7 && performance.now() - view.t < 450 && e.type === 'pointerup') tapAt(e.clientX, e.clientY); } };
+    const up = e => { if (e.pointerId === stick.id) { const tap = performance.now() - stick.t < 300 && Math.hypot(stick.x, stick.y) < .16; stick.id = null; stick.x = stick.y = 0; const s = $('cstick'); s.classList.remove('held'); s.style.left = s.style.top = ''; s.firstElementChild.style.transform = ''; if (tap && e.type === 'pointerup') tapAt(e.clientX, e.clientY); } if (e.pointerId === view.id) { view.id = null; c.classList.remove('drag'); if (view.far < 7 && performance.now() - view.t < 450 && e.type === 'pointerup') tapAt(e.clientX, e.clientY); } };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('keyup', e => { delete keys[e.code]; }); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
     document.addEventListener('mousemove', e => { if (!mouse || !free()) return; look(e.movementX, e.movementY); const x = e.clientX / innerWidth; edge = held || c.requestPointerLock || e.target !== c ? 0 : x < .03 ? 1 : x > .97 ? -1 : 0; });
@@ -98,7 +99,7 @@
   const ray = () => { const r = S.ray ??= new THREE.Raycaster(); return r; };
   function pick(px, py) {
     const r = ray(); r.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), S.cam); const o = r.ray.origin, d = r.ray.direction, room = inside(); let best = null, bd = 40;
-    for (const t of THINGS) { if (!t.r || !!t.in !== room) continue; const v = new THREE.Vector3(...t.at).sub(o), a = v.dot(d); if (a < 0) continue; const m = Math.sqrt(Math.max(0, v.lengthSq() - a * a)); if (m < t.r && a < bd) { bd = a; best = t; } } return best;
+    for (const t of THINGS) { if (!t.r || !!t.in !== room) continue; const v = new THREE.Vector3(...t.at).sub(o), a = v.dot(d); if (a < 0) continue; const m = Math.sqrt(Math.max(0, v.lengthSq() - a * a)); if (m < t.r && a < Math.min(bd, HAND)) { bd = a; best = t; } } return best;
   }
   function tapAt(px, py) {
     used = true; const t = pick(px, py); if (t) return choose(t); const o = S.ray.ray.origin, d = S.ray.ray.direction, H = Marina.HOUSE, ins = (x, z) => x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1; let was = ins(o.x, o.z);
@@ -217,13 +218,15 @@
   const wanted = g => g.ui.club ?? !(navigator.connection?.saveData || location.protocol === 'file:');
   const covered = () => ['levels', 'regattas', 'site', 'parts', 'replay'].some(i => !$(i).hidden);
   function wait(open, p = 0) { $('cwait').hidden = !open; if (open) { $('cwaitbar').style.setProperty('--v', Math.round(p * 100) + '%'); $('cwaitbar').setAttribute('aria-valuenow', Math.round(p * 100)); } }
+  /** At the end of the quay, the clubhouse and the boat to the left: nothing within reach, and nothing in the middle where a hasty click would land. */
+  function spawn() { const [x, z] = mid(nearest(-13, -2)); Object.assign(me, { x, z, y: level(x, z), yaw: (innerWidth < innerHeight ? -87 : innerHeight > 500 ? -94 : -103) * D, pitch: innerWidth > innerHeight ? .02 : .1 }); came = performance.now(); }
   function enter() {
-    if (!G.home || !wanted(G)) return; const C = document.body.classList; wait(false); C.add('club'); C.remove('ashoring'); $('club').hidden = false; on = true; stop(); near = null; $('cuse').hidden = true; sign(); paint(); S.jump = 1; S.sun.shadow.needsUpdate = true;
+    if (!G.home || !wanted(G)) return; spawn(); const C = document.body.classList; wait(false); C.add('club'); C.remove('ashoring'); $('club').hidden = false; on = true; stop(); near = null; $('cuse').hidden = true; sign(); paint(); S.jump = 1; S.sun.shadow.needsUpdate = true;
   }
   /** The game is at its main menu. Shows the club if it is wanted, loading it the first time. */
   async function arrive(g) {
     G = g; if (!booted) { booted = true; menu(); hands(); } if (!wanted(g) || gone) return choice(); if (on) { dirty = Object.keys(S.boards); return; } if (ready) return enter(); document.body.classList.add('ashoring'); wait(!covered(), 0); $('csimple').focus({ preventScroll: true });
-    try { await Marina.load(g, p => { if (!$('cwait').hidden) wait(true, p); }); if (!ready) { ready = true; floor(S.man.walk); things(); const s = nearest(17.2, -5.6), [x, z] = mid(s); Object.assign(me, { x, z, y: level(x, z), yaw: 78 * D, pitch: .02 }); } enter(); }
+    try { await Marina.load(g, p => { if (!$('cwait').hidden) wait(true, p); }); if (!ready) { ready = true; floor(S.man.walk); things(); } enter(); }
     catch (e) { console.warn('club:', e); gone = true; choice(); }
   }
   function leave() { if (on) Marina.sleep(); on = false; edge = 0; stop(); sync(); list(false); winds(false); wait(false); over(null); document.body.classList.remove('club', 'ashoring'); $('club').hidden = true; }
