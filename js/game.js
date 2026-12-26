@@ -96,7 +96,7 @@
   /* lines that can look after themselves; touching one by hand takes it back */
   const AUTO = { sheet: 'autoSheet', vang: 'autoVang', cunningham: 'autoCunningham', outhaul: 'autoOuthaul', hike: 'autoHike' };
   /* what the player can change about the screen; null means pick by screen size */
-  const UI = { gfx: 'auto', sharp: 100, shadow: true, mirror: true, style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, club: null, hide: ['route'], keys: {}, signs: {}, v: 2 };      // v: settings from before the arrows were off by default have none
+  const UI = { gfx: 'auto', sharp: 100, shadow: true, mirror: true, style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, look: 'turn', club: null, hide: ['route'], keys: {}, signs: {}, v: 2 };      // v: settings from before the arrows were off by default have none
   const GFX = { low: { sharp: 50, shadow: false, mirror: false }, medium: { sharp: 70, shadow: true, mirror: true }, high: { sharp: 100, shadow: true, mirror: true } };
   const WINDS = [[6, tr`Light#wind`], [11, tr`Steady#wind`], [16, tr`Fresh#wind`], [21, tr`Strong#wind`]];
   const PARTS = [...CONTROLS.map(c => [c.id, c.name]), ['guide', tr`Set for me`], ['air', tr`Wind dial`], ['cuts', tr`Sail from above`], ['details', tr`Speed details`], ['route', tr`Yellow arrows in races`]];
@@ -143,7 +143,7 @@
     buildSettings() {
       const row = (k, name, min, max) => `<label class="slide"><span>${name}</span><output id="o-${k}"></output><input type="range" id="u-${k}" min="${min}" max="${max}" step="5"></label>`;
       const seg = (k, name, opts) => `<div class="seg" role="radiogroup" aria-label="${name}"><span>${name}</span><div>${opts.map(([v, n]) => `<button role="radio" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`;
-      $('setui').innerHTML = seg('style', tr`Trim buttons`, [['full', tr`Full#buttons`], ['compact', tr`Compact#buttons`]]) + row('size', tr`Button size`, 60, 130) + row('rope', tr`Rope size`, 60, 130) + row('pad', tr`Steering pad size`, 70, 140) + row('solid', tr`Panel solidity`, 35, 100) + seg('flip', tr`Buttons on the`, [['0', tr`Left#side`], ['1', tr`Right#side`]]);
+      $('setui').innerHTML = seg('style', tr`Trim buttons`, [['full', tr`Full#buttons`], ['compact', tr`Compact#buttons`]]) + row('size', tr`Button size`, 60, 130) + row('rope', tr`Rope size`, 60, 130) + row('pad', tr`Steering pad size`, 70, 140) + row('solid', tr`Panel solidity`, 35, 100) + seg('flip', tr`Buttons on the`, [['0', tr`Left#side`], ['1', tr`Right#side`]]) + `<div class="thumb">${seg('look', tr`Swipe left to look`, [['turn', tr`Left#look`], ['drag', tr`Right#look`]])}<p>${tr`In the club and in helm view. Up and down follow along.`}</p></div>`;
       $('setgfx').innerHTML = seg('gfx', tr`Quality`, [['auto', tr`Auto#quality`], ['low', tr`Low#quality`], ['medium', tr`Mid#quality`], ['high', tr`High#quality`]]) + row('sharp', tr`Sharpness`, 40, 100) + seg('shadow', tr`Shadows`, [['0', tr`Off#shown`], ['1', tr`On#shown`]]) + seg('mirror', tr`Reflections`, [['0', tr`Off#shown`], ['1', tr`On#shown`]]) + '<p id="gfxnow"></p>';
       $('u-sharp').addEventListener('input', e => this.setGfx('sharp', +e.target.value));
       $('setgfx').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) this.setGfx(b.dataset.k, b.dataset.k === 'gfx' ? b.dataset.v : b.dataset.v === '1'); });
@@ -174,7 +174,7 @@
     }
     /** Reset touches only the section on show. */
     resetTab() {
-      const keys = { gfx: ['gfx', 'sharp', 'shadow', 'mirror'], ctl: ['style', 'size', 'rope', 'pad', 'solid', 'flip'], show: ['hide', 'club'] }[this.tab];
+      const keys = { gfx: ['gfx', 'sharp', 'shadow', 'mirror'], ctl: ['style', 'size', 'rope', 'pad', 'solid', 'flip', 'look'], show: ['hide', 'club'] }[this.tab];
       if (this.tab === 'keys') { Keys.ask(null); Keys.load({}); Keys.changed(); return; }
       if (keys) { for (const k of keys) this.ui[k] = k === 'hide' ? [...UI.hide] : UI[k]; this.applyUI(); if (this.tab === 'show') window.Ashore?.choice(); return; }
       for (const e of $('p-sail').querySelectorAll('[type=checkbox]')) { e.checked = e.id === 'a-hike' || e.id === 'a-coach' || e.id === 'a-rules'; e.dispatchEvent(new Event('change')); }
@@ -214,7 +214,7 @@
     }
     applyUI() {
       this.applyGfx(); this.showGfx();
-      const u = this.ui, small = this.small.matches, v = { style: u.style ?? (small ? 'compact' : 'full'), size: u.size ?? (small ? 90 : 100), rope: u.rope ?? (small ? 80 : 100), pad: u.pad, solid: u.solid, flip: u.flip }, S = document.body.style, C = document.body.classList;
+      const u = this.ui, small = this.small.matches, v = { style: u.style ?? (small ? 'compact' : 'full'), size: u.size ?? (small ? 90 : 100), rope: u.rope ?? (small ? 80 : 100), pad: u.pad, solid: u.solid, flip: u.flip, look: u.look }, S = document.body.style, C = document.body.classList;
       for (const [k, n] of [['size', '--k'], ['rope', '--p'], ['pad', '--g'], ['solid', '--o']]) { S.setProperty(n, v[k] / 100); $('u-' + k).value = v[k]; $('o-' + k).textContent = v[k] + '%'; }
       C.toggle('compact', v.style === 'compact'); C.toggle('flip', v.flip);
       for (const b of document.querySelectorAll('#setui [data-k]')) b.setAttribute('aria-checked', b.dataset.v === (b.dataset.k === 'flip' ? (v.flip ? '1' : '0') : v[b.dataset.k]));
@@ -400,6 +400,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
         const q = pts.get(e.pointerId); if (e.pointerType === 'mouse') { this.mouse = [e.clientX, e.clientY]; if (!q) this.hover(); } if (!q) return; if (tap && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) > 6) tap = null; const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY;
         if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.cams.zoom = clamp(this.cams.zoom * pinch / d, .35, 4); pinch = d; return; }
         if (this.cams.mode === 1 && this.mouse && e.pointerType === 'mouse') return;      // there the view follows the mouse by itself
+        if (this.cams.mode === 1) { const w = this.ui.look === 'drag' ? -1 : 1; this.cams.az = clamp(this.cams.az + dx * .0055 * w, -3.1, 3.1); this.cams.el = clamp(this.cams.el + dy * .004 * w, -.9, 1.1); return; }      // from the sailor's eyes a swipe turns the head
         this.cams.az -= dx * .0055; this.cams.el = clamp(this.cams.el + dy * .004, -.9, 1.1);
       });
       for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, e => { pts.delete(e.pointerId); pinch = 0; if (tap && k === 'pointerup') { const id = this.pickLine(e.clientX, e.clientY, e.pointerType === 'mouse' ? this.reach() : 20); if (id) this.openRope(id, true); else if ($('more').classList.contains('open')) this.menu(false); else if (!(TOUCH && this.line && this.line.id === 'sheet')) this.stowRope(); } tap = null; });
