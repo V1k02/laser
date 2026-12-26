@@ -115,7 +115,7 @@
     'Swipe left to look': 'Potiahnutím vľavo sa pozrieš',
     'Left#look': 'Doľava',
     'Right#look': 'Doprava',
-    'In the club and in helm view. Up and down follow along.': 'V klube a v pohľade od kormidla. Rovnako to platí hore a dole.',
+    'In the club and while sailing. Up and down follow along.': 'V klube aj pri plachtení. Rovnako to platí hore a dole.',
     'Left#side': 'Vľavo',
     'Right#side': 'Vpravo',
     'Quality': 'Kvalita',
