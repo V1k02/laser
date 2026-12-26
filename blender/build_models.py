@@ -527,8 +527,8 @@ def deck_fittings():
     # bow eye
     x = 1.81
     z = deck_z((x + 2.1)/LOA, 0)
-    o.append(box("BowPlate", (x, 0, z), (.050, .026, .005), "steel", .0015))
-    o.append(saddle("BowEye", (x, 0, z), (1, 0, 0), .030, .022, .0032, "steel"))
+    o.append(box("BowPlate", (x, 0, z), (.050, .026, .005), "black", .0015))
+    o.append(saddle("BowEye", (x, 0, z), (1, 0, 0), .030, .022, .0050))
     # gudgeons: two plastic brackets on the transom, each a ring for a rudder pin, and the spring clip that keeps the rudder on
     for z in PINTLES:
         o.append(box("Gudgeon", (-2.1025, 0, z - .028), (.008, .040, .058), "black", .002))

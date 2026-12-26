@@ -19,7 +19,7 @@
     { id: 'cockpit', name: tr`Cockpit`, src: [h('Nonskid', (x, y) => y < .2), h('Deck', (x, y, z) => well(x, y, z))], at: () => V(-.42, .09, .14), view: [2.2, -140, 48],
       does: tr`The well in the middle for your feet and the spare rope.`, use: tr`Keep the end of the mainsheet loose on the floor and out from under your feet, so it can run out in a gust.` },
     { id: 'strap', name: tr`Hiking strap`, src: [h('Webbing'), h('Rope', x => x > -1.36), h('Steel', (x, y) => x < -1.34 && x > -1.38)], at: () => V(-.7, .2, 0), view: [1.9, -130, 42],
-      does: tr`Holds your feet, so you can lean your whole body out to keep the boat flat.`, use: tr`Hook both feet under it before you lean back. Check its knots before you go out, because it holds all your weight.` },
+      does: tr`Holds your feet, so you can lean your whole body out to keep the boat flat.`, use: tr`Hook both feet under it before you lean back. You can adjust it: looser upwind, so you can lean right out, and tighter downwind, so it holds you firmly. Check its knots before you go out, because it holds all your weight.` },
     { id: 'bailer', name: tr`Self-bailer`, src: [h('Steel', (x, y) => x > -1.3 && x < -1 && y < .16)], at: () => V(-1.17, .1, 0), view: [1, -150, 52],
       does: tr`A small hatch in the floor that sucks water out of the cockpit while the boat is moving.`, use: tr`Push it down once you are sailing. Pull it up before you stop or land, or water comes in and the beach breaks it.` },
     { id: 'case', name: tr`Daggerboard case`, src: [h('Trunk'), h('Deck', (x, y, z) => y > .325 && x > .06 && x < .49 && Math.abs(z) < .036), h('BlackPlastic', (x, y, z) => x > .04 && x < .08)], at: () => V(.468, .335, 0), view: [1.3, -120, 45],
@@ -28,8 +28,8 @@
       does: tr`The hole in the deck that the foot of the mast stands in. Nothing else holds the mast up.`, use: tr`Clean the hole and the end of the mast before you rig. Grit in here slowly grinds through the hull.` },
     { id: 'cleats', name: tr`Cleats and deck blocks`, src: [h('Steel BlackPlastic', (x, y, z) => x > .6 && x < 1.04 && Math.abs(z) < .06)], at: () => V(.665, .385, .024), view: [1.1, -130, 45],
       does: tr`The blocks lead the outhaul and the cunningham back to you. The cleats grip the ropes and hold them.`, use: tr`Pull the rope towards you and down into the jaws to lock it. Pull it up and out to let it go.` },
-    { id: 'eye', name: tr`Bow eye`, src: [h('Steel', x => x > 1.7)], at: () => V(1.81, .41, 0), view: [1.1, -50, 28],
-      does: tr`A strong metal loop at the front of the boat.`, use: tr`Tie the painter here. That is the rope for towing the boat and for tying it to a dock.` },
+    { id: 'eye', name: tr`Bow eye`, src: [h('BlackPlastic', x => x > 1.7)], at: () => V(1.81, .41, 0), view: [1.1, -50, 28],
+      does: tr`A loop at the front of the boat, usually made of plastic.`, use: tr`Tie the bow to the trailer here, so the boat cannot slip off. The rope for towing goes here too, and sometimes the elastic that holds the daggerboard.` },
 
     { group: tr`Steering and foils` },
     { id: 'tiller', name: tr`Tiller`, src: [of('Rudder', 'Carbon BlackPlastic Rope')], at: v => v.rudder.localToWorld(V(.62, .35, 0)), view: [2.5, -158, 34], ctl: 'tiller', ends: [tr`Left#to`, tr`Right#to`],
@@ -89,11 +89,11 @@
     { id: 'tblock', name: tr`Traveller block`, src: [hw('trav', 'trav2')], at: v => v.trav.position.clone(), view: [1.1, -140, 16], ctl: 'sheet', ends: [tr`Out#sheet`, tr`In#sheet`],
       does: tr`Two pulleys joined together. One runs along the traveller and the other carries the mainsheet.`, use: tr`It has to slide across by itself when you tack. If it sticks, check that the traveller is tight and not twisted.` },
     { id: 'vang', name: tr`Vang`, src: [rope('vang1', 'vang2'), hw('vfit', 'key', 'casc'), of('Boom', 'Steel', (x, y) => x < -.4 && x > -.7), of('Mast', 'Steel', (x, y) => y < .6)], line: 1, at: v => v.lines.vang[0].clone().lerp(v.lines.vang[1], .5), view: [2.1, -112, 10], ctl: 'vang', ends: [tr`Loose#rope`, tr`Tight#rope`],
-      does: tr`Pulls the boom down, so the sail keeps its shape when it is let out. Many people call it the kicker.`, use: tr`Loose in light wind and tight in strong wind. Let some off before you turn downwind, or the end of the boom can hit the water.` },
+      does: tr`Pulls the boom down, so the sail keeps its shape when it is let out. Many people call it the kicker.`, use: tr`Loose in light wind, tight in strong wind. Ease it before you turn downwind: a tight vang makes the boat hard to turn, and in strong wind it can capsize you, bend the mast or tear the sail. Downwind, more vang is steadier, less is faster.` },
     { id: 'cunningham', name: tr`Cunningham`, src: [rope('cun1', 'cun2'), hw('cunUp', 'cunLow'), { ring: 0 }], line: 1, at: v => v.lines.cunningham[2].clone().lerp(v.lines.cunningham[3], .35), view: [2, -84, 14], ctl: 'cunningham', ends: [tr`Loose#rope`, tr`Tight#rope`],
       does: tr`Pulls the front edge of the sail down. That moves the power forward and lets the top of the sail open.`, use: tr`Leave it loose until there is too much wind. Pull it on hard when you cannot hold the boat flat, and let it off downwind.` },
     { id: 'outhaul', name: tr`Outhaul`, src: [rope('out1', 'out2', 'clew'), hw('out1', 'out2', 'out3'), of('Boom', 'BlackPlastic', (x, y) => y > .025 && x < -1), { ring: 1 }], line: 1, at: v => v.boom.localToWorld(V(-2.3, .036, 0)), view: [3, -118, 20], ctl: 'outhaul', ends: [tr`Loose#rope`, tr`Tight#rope`],
-      does: tr`Pulls the back corner of the sail along the boom. It makes the bottom of the sail flat or round.`, use: tr`Tight in strong wind and very light wind. Ease it for more power in medium wind, and when you turn downwind.` }
+      does: tr`Pulls the back corner of the sail along the boom. It makes the bottom of the sail flat or round.`, use: tr`Tight only in strong wind, looser in medium wind and looser still in light wind. Ease it when you turn downwind and tighten it again upwind.` }
   ];
   const LIST = PARTS.filter(p => p.id), GROUPS = PARTS.filter(p => p.group).map(p => p.group);
   { let g = ''; for (const p of PARTS) p.group ? g = p.group : p.in = g; }
