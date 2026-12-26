@@ -8,15 +8,20 @@ A single-handed dinghy sailing simulator in the browser, built with Three.js and
 
 | Control | Keys |
 |---|---|
-| Steer | Left / Right |
-| Mainsheet | Up / Down |
+| Steer | Left / Right or A / D |
+| Mainsheet, or the rope you clicked | W / S or Up / Down |
+| Back to the mainsheet | Space |
 | Vang | R / F |
 | Cunningham | T / G |
 | Outhaul | Y / H |
-| Hiking | E / Q |
+| Hike right out while held | Shift |
+| Move further out or in | E / Q |
 | Daggerboard | B / N |
 | Roll the boat, or push the boom out in irons (hold) | X |
-| View, pause, right a capsize | C, P, Space |
+| Next view, or chase, helm, sail and overhead view | C, or 1 to 4 |
+| Pause, right a capsize | P, Space |
+
+Every key can be changed in Settings, under Keys. `js/keys.js` holds the list, and every text that names a key asks it. In helm view the camera follows the mouse.
 
 The buttons under the speed bring up each line: drag its handle down for more, up for less. You can also press the ropes and the daggerboard on the boat itself.
 
@@ -26,7 +31,7 @@ Profile is a page in the manner of a sailing association website from about 2003
 
 With an account (email and password, on Firebase) progress follows the player to other devices, and Profile shows the other players and a ranking of clubs. A player's best place at each regatta gives 10, 7, 5 or 3 points; a club has the points of its best five sailors, among the 300 best players. Races are sailed and scored in the player's own browser, so the server can only refuse impossible results, not prove that a race was really sailed.
 
-Settings can hand the sheet, vang, cunningham, outhaul and hiking to the boat; moving one yourself takes it back. It has four sections: Sailing (automatic trim, coach tips, steering), Graphics (quality, sharpness, shadows, reflections), Controls (size, style, side and solidity) and Screen (what is shown). Reset applies to the open section only.
+Settings can hand the sheet, vang, cunningham, outhaul and hiking to the boat; moving one yourself takes it back. It has five sections: Sailing (automatic trim, coach tips, steering), Graphics (quality, sharpness, shadows, reflections), Controls (size, style, side and solidity), Keys (on a computer) and Screen (what is shown). Reset applies to the open section only.
 
 On a phone or tablet the mainsheet stays out for one thumb while the other steers.
 

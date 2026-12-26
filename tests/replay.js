@@ -1,7 +1,7 @@
 // node tests/replay.js [race id|all] [wind seed]   Sails a race headless, records it, and checks the story of gains and losses: whatever two boats are compared, the parts must add up to the difference between
 // their finishing times, and the gap at the end must be that difference. V=1 prints the story.
 const P = require('../js/physics.js'); globalThis.window = globalThis; window.Phys = P; globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {};
-for (const f of ['i18n', 'targets', 'races', 'tactics', 'rules', 'replay', 'game']) require(`../js/${f}.js`);
+for (const f of ['i18n', 'keys', 'targets', 'races', 'tactics', 'rules', 'replay', 'game']) require(`../js/${f}.js`);
 const ids = !process.argv[2] ? ['mladez', 'kristal'] : process.argv[2] === 'all' ? RACES.map(r => r.id) : [process.argv[2]]; let bad = 0; const no = t => { bad++; console.log('  WRONG', t); };
 for (const id of ids) {
   const V = RACES.find(r => r.id === id), C = COURSES[id], wind = new P.Wind(V.kn || 12, 0); wind.gust = V.gust; wind.chop = V.chop; wind.t = 20; wind.plan = Tactics.plan(V, +process.argv[3] || 20); wind.plan.gun = 60; const sea = new P.Sea(wind), h = 1 / 60;

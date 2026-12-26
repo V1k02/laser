@@ -4,13 +4,17 @@
   const P = window.Phys, { clamp, lerp, smooth, wrap, D, KN } = P, $ = id => document.getElementById(id);
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const CONTROLS = [
-    { id: 'sheet', name: tr`Mainsheet`, short: tr`Sheet#button`, keys: ['KeyW', 'KeyS'], hint: tr`W in, S out`, tip: tr`Boom angle. The last bit pulls the boom down and closes the leech.` },
-    { id: 'vang', name: tr`Vang`, short: tr`Vang`, keys: ['KeyR', 'KeyF'], hint: tr`R on, F off`, tip: tr`Holds the boom down: less twist, more mast bend, flatter sail.` },
-    { id: 'cunningham', name: tr`Cunningham`, short: tr`Cunn.`, keys: ['KeyT', 'KeyG'], hint: tr`T on, G off`, tip: tr`Luff tension: pulls the draft forward and opens the head.` },
-    { id: 'outhaul', name: tr`Outhaul`, short: tr`Outhaul#button`, keys: ['KeyY', 'KeyH'], hint: tr`Y on, H off`, tip: tr`Foot tension: depth of the bottom third.` },
-    { id: 'hike', name: tr`Hiking`, short: tr`Hike#button`, keys: ['KeyE', 'KeyQ'], hint: tr`E out, Q in`, tip: tr`Body weight to windward. Moving it turns automatic hiking off.` },
-    { id: 'board', name: tr`Daggerboard`, short: tr`Board#button`, keys: ['KeyB', 'KeyN'], hint: tr`B down, N up`, tip: tr`Down to go upwind, part up when running.` }
+    { id: 'sheet', name: tr`Mainsheet`, short: tr`Sheet#button`, tip: tr`Boom angle. The last bit pulls the boom down and closes the leech.` },
+    { id: 'vang', name: tr`Vang`, short: tr`Vang`, tip: tr`Holds the boom down: less twist, more mast bend, flatter sail.` },
+    { id: 'cunningham', name: tr`Cunningham`, short: tr`Cunn.`, tip: tr`Luff tension: pulls the draft forward and opens the head.` },
+    { id: 'outhaul', name: tr`Outhaul`, short: tr`Outhaul#button`, tip: tr`Foot tension: depth of the bottom third.` },
+    { id: 'hike', name: tr`Hiking`, short: tr`Hike#button`, tip: tr`Body weight to windward. Moving it turns automatic hiking off.` },
+    { id: 'board', name: tr`Daggerboard`, short: tr`Board#button`, tip: tr`Down to go upwind, part up when running.` }
   ];
+  /** The two keys that work a line, more first, and how to say so. In hand: the line was clicked, so the mainsheet keys work it. Up lifts the daggerboard, although up is more on a rope. */
+  const keysOf = (id, inHand) => id === 'sheet' || inHand ? ['in', 'out'] : [id + '+', id + '-'];
+  const hintOf = (id, inHand) => { const [a, b] = keysOf(id, inHand).map(k => Keys.of(k)); return id === 'sheet' ? tr`${a} in, ${b} out` : id === 'hike' ? tr`${a} out, ${b} in` : id === 'board' ? inHand ? tr`${a} up, ${b} down` : tr`${a} down, ${b} up` : inHand ? tr`${a} tighter, ${b} looser` : tr`${a} on, ${b} off`; };
+  const SIT = .4;                                                   // hiking by hand: sitting upright on the side deck
   const TOUCH = matchMedia('(pointer: coarse)').matches;            // no keyboard to hand: the mainsheet stays out, ready for a thumb
   const lineOf = id => CONTROLS.find(c => c.id === id), colour = id => '#' + (window.LINE_COLORS[id] ?? 0x5d6b70).toString(16).padStart(6, '0');
   function targetSpeed(kn, twa, rig) {
@@ -92,7 +96,7 @@
   /* lines that can look after themselves; touching one by hand takes it back */
   const AUTO = { sheet: 'autoSheet', vang: 'autoVang', cunningham: 'autoCunningham', outhaul: 'autoOuthaul', hike: 'autoHike' };
   /* what the player can change about the screen; null means pick by screen size */
-  const UI = { gfx: 'auto', sharp: 100, shadow: true, mirror: true, style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, hide: ['route'], v: 2 };      // v: settings from before the arrows were off by default have none
+  const UI = { gfx: 'auto', sharp: 100, shadow: true, mirror: true, style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, hide: ['route'], keys: {}, signs: {}, v: 2 };      // v: settings from before the arrows were off by default have none
   const GFX = { low: { sharp: 50, shadow: false, mirror: false }, medium: { sharp: 70, shadow: true, mirror: true }, high: { sharp: 100, shadow: true, mirror: true } };
   const WINDS = [[6, tr`Light#wind`], [11, tr`Steady#wind`], [16, tr`Fresh#wind`], [21, tr`Strong#wind`]];
   const PARTS = [...CONTROLS.map(c => [c.id, c.name]), ['guide', tr`Set for me`], ['air', tr`Wind dial`], ['cuts', tr`Sail from above`], ['details', tr`Speed details`], ['route', tr`Yellow arrows in races`]];
@@ -117,7 +121,7 @@
     }
     /* ---------- main menu: the boat sails itself behind it ---------- */
     goHome() {
-      window.Rooms?.leave(); this.leaveLevel(); if (this.race) this.endRace(); this.menu(false); this.settings(false); this.setPause(false); $('card').hidden = true; this.keys = {}; this.pad = undefined; this.turn = undefined;
+      window.Rooms?.leave(); this.leaveLevel(); if (this.race) this.endRace(); this.menu(false); this.settings(false); this.setPause(false); $('card').hidden = true; this.keys = {}; this.sitUp(); this.hover(true); this.pad = undefined; this.turn = undefined;
       this.home = { sheet: this.me.ctl.sheet, side: Math.sign(this.me.twa) || 1, a: 0 }; this.cams.blend = 0; if (this.me.capsized) this.launchBoat();
       document.body.classList.add('home'); $('home').hidden = false; $('over').hidden = true;
     }
@@ -126,7 +130,7 @@
       const H = this.home; if (!H) return; this.settings(false); $('card').hidden = true; this.home = null; this.me.assist = 0; this.course = undefined; if (!this.me.ctl.autoSheet) this.me.ctl.sheet = H.sheet;
       document.body.classList.remove('home'); $('home').hidden = true; document.activeElement?.blur?.();
       const c = this.cams; c.mode = 0; c.az = c.el = 0; c.zoom = 1; $('cam').textContent = tr`Chase view`;
-      if (race === 'level') return; const [ox, oz] = [this.me.x, this.me.z]; $('regattas').hidden = true; if (race) this.startRace(race.C, race.net); else { this.launchBoat(); if (!this.me.ctl.autoSheet) this.me.ctl.sheet = this.me.idealSheet(); this.say(TOUCH ? tr`Drag the pad to steer, the rope to trim` : tr`Left and Right to steer, Up and Down for the mainsheet`, 6); }
+      if (race === 'level') return; const [ox, oz] = [this.me.x, this.me.z]; $('regattas').hidden = true; if (race) this.startRace(race.C, race.net); else { this.launchBoat(); if (!this.me.ctl.autoSheet) this.me.ctl.sheet = this.me.idealSheet(); this.say(TOUCH ? tr`Drag the pad to steer, the rope to trim` : tr`${Keys.of('left')} and ${Keys.of('right')} to steer, ${Keys.of('in')} and ${Keys.of('out')} for the mainsheet`, 6); }
       if (this.homeCam) for (const v of this.homeCam.slice(0, 2)) { v.x += this.me.x - ox; v.z += this.me.z - oz; }   // the swing in starts beside the boat, wherever it was put
       c.jump = 1; c.blend = RM ? 0 : 1; c.first = null;
     }
@@ -169,11 +173,12 @@
     /** Reset touches only the section on show. */
     resetTab() {
       const keys = { gfx: ['gfx', 'sharp', 'shadow', 'mirror'], ctl: ['style', 'size', 'rope', 'pad', 'solid', 'flip'], show: ['hide'] }[this.tab];
+      if (this.tab === 'keys') { Keys.ask(null); Keys.load({}); Keys.changed(); return; }
       if (keys) { for (const k of keys) this.ui[k] = k === 'hide' ? [...UI.hide] : UI[k]; this.applyUI(); return; }
       for (const e of $('p-sail').querySelectorAll('[type=checkbox]')) { e.checked = e.id === 'a-hike' || e.id === 'a-coach' || e.id === 'a-rules'; e.dispatchEvent(new Event('change')); }
     }
     settings(open) {
-      if (open === !$('settings').hidden) return; $('settings').hidden = !open; document.body.classList.toggle('tuning', open); this.menu(false);
+      Keys.ask(null); if (open === !$('settings').hidden) return; $('settings').hidden = !open; document.body.classList.toggle('tuning', open); this.menu(false);
       if (open) { this.wasPaused = this.paused; if (!this.home) this.setPause(true); $('setdone').focus({ preventScroll: true }); } else { if (!this.home) this.setPause(!!this.wasPaused); this.save(); }
     }
     /* ---------- graphics: Auto starts sharp and only gives something up if that really makes it smoother ---------- */
@@ -312,7 +317,7 @@
     levelHud() {
       const V = this.level, on = !!V && V.mode === 'try', R = V && V.run, T = $('task'); T.hidden = !on; if (V && !$('lesson').hidden) this.plan();
       const b = this.me, irons = Math.abs(b.twa) < 32 * D && b.sog < .8 || b.push, show = !b.capsized && !this.home && (on ? !!V.L.body : !V && TOUCH && !!(this.turn || b.body || irons && !this.race)), B = $('body');
-      B.hidden = !show; if (show) { const txt = irons ? TOUCH ? tr`Hold to push the boom out` : tr`Hold X to push the boom out` : TOUCH ? tr`Hold to roll` : tr`Hold X to roll`; if (B.textContent !== txt) B.textContent = txt; B.classList.toggle('on', b.body === 1 || !!b.push); }
+      B.hidden = !show; if (show) { const byHand = TOUCH || Keys.none('roll'), txt = irons ? byHand ? tr`Hold to push the boom out` : tr`Hold ${Keys.of('roll')} to push the boom out` : byHand ? tr`Hold to roll` : tr`Hold ${Keys.of('roll')} to roll`; if (B.textContent !== txt) B.textContent = txt; B.classList.toggle('on', b.body === 1 || !!b.push); }
       const G = on ? V.L.goals[Math.min(R.i, V.L.goals.length - 1)] : null, P0 = G && G.mark !== undefined && !R.finished ? V.L.marks[G.mark] : null;
       if (this.pointer) { this.pointer.visible = !!P0; if (P0) this.pointer.position.set(P0[0], 3.6 + (RM ? 0 : .3 * Math.sin(this.time * 2.4)), P0[1]); }
       if (!on) return ''; const n = V.L.goals.length, t = R.finished ? tr`Done#task` : `${n > 1 ? `${R.i + 1}/${n}  ` : ''}${G.t}${P0 ? `, ${Math.round(R.dist(G.mark))}\u00a0m` : ''}`; if (T.firstChild.textContent !== t) T.firstChild.textContent = t;
@@ -330,9 +335,10 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
 
     /* ---------- interface ---------- */
     buildUI() {
-      $('lines').innerHTML = CONTROLS.map(c => `<button class="line" id="c-${c.id}" style="--c:${colour(c.id)}" title="${c.tip}" aria-label="${c.name}" aria-pressed="false"><span class="name"><span class="long">${c.name}</span><span class="brief">${c.short}</span></span><small>${c.keys.map(k => k.slice(3)).join(' / ')}</small><span class="track"><i id="g-${c.id}"></i></span></button>`).join('');
+      $('lines').innerHTML = CONTROLS.map(c => `<button class="line" id="c-${c.id}" style="--c:${colour(c.id)}" title="${c.tip}" aria-label="${c.name}" aria-pressed="false"><span class="name"><span class="long">${c.name}</span><span class="brief">${c.short}</span></span><small></small><span class="track"><i id="g-${c.id}"></i></span></button>`).join('');
       for (const c of CONTROLS) $('c-' + c.id).onclick = () => this.toggleRope(c.id);
-      $('stow').onclick = () => this.stowRope(); if (TOUCH) $('righting').textContent = tr`Right the boat`;
+      $('stow').onclick = () => this.stowRope(); Keys.boot(this);
+      document.addEventListener('click', e => { if (e.detail && !this.home) e.target.closest?.('#left button,#top button,#say button')?.blur(); });      // or Space would press the same button again
       $('menu').onclick = () => this.menu(!$('more').classList.contains('open'));
       /* on a phone the wind setting moves into Settings, out of the way of the ropes */
       this.small = matchMedia('(max-width:600px),(max-height:500px)'); this.small.addEventListener('change', () => this.applyUI());
@@ -348,9 +354,8 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       $('snd').onclick = () => { this.sound.on ? this.sound.stop() : this.sound.start(); $('snd').setAttribute('aria-pressed', this.sound.on); $('snd').textContent = this.sound.on ? tr`Sound on` : tr`Sound off`; };
       $('pause').onclick = () => this.setPause(!this.paused); $('righting').onclick = () => this.me.rightUp();
       $('guide').onclick = () => { const g = P.rigGuide(this.me.tws * KN, this.me.twa, this.me.rig); for (const k in g) this.me.ctl[k] = g[k]; this.me.ctl.sheet = this.me.idealSheet(); };
-      const code = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'Space', ...CONTROLS.flatMap(c => c.keys)]);
       addEventListener('keydown', e => {
-        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return; if (!e.target.closest?.('input,select,textarea')) Keys.learn(e);
         if (e.code === 'Space' && e.target.closest?.('button,input')) return;
         if (window.Parts?.on) { window.Parts.key(e); return; }
         if (window.Replay.on) { window.Replay.key(e); return; }
@@ -359,11 +364,13 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
         if (!$('regattas').hidden) { if (e.code === 'Escape' && !$('room').hidden) { if (!window.Rooms.room) $('rback').click(); return; } if (e.code === 'Escape') $('brief').hidden ? $('regattas').hidden = true : this.openRaces(); return; } if (e.code === 'Escape' && !$('over').hidden) { $('over').hidden = true; return; }
         if (!$('levels').hidden || !$('lesson').hidden || !$('result').hidden) return;
         if (this.home || !$('settings').hidden) { if (e.code === 'Enter' && this.home && $('settings').hidden && $('card').hidden && !e.target.closest?.('button,input')) this.setSail(false); if (e.code === 'Escape') { $('settings').hidden ? $('card').hidden = true : this.settings(false); } return; }
-        if (code.has(e.code)) { e.preventDefault(); this.keys[e.code] = 1; }
+        const on = id => Keys.has(id, e.code); if (Keys.any(e.code)) { e.preventDefault(); this.keys[e.code] = 1; }
         if (e.repeat) return;
-        if (e.code === 'KeyX') this.body(true); if (e.code === 'KeyC') this.nextCam(); if (e.code === 'KeyP') this.setPause(!this.paused); if (e.code === 'Space' && this.readyToRight()) this.me.rightUp(); if (e.code === 'Escape') { $('card').hidden = true; this.menu(false); this.stowRope(); }
+        if (on('roll')) this.body(true); if (on('view')) this.nextCam(); for (let i = 0; i < 4; i++) if (on('view' + i)) this.setCam(i); if (on('pause')) this.setPause(!this.paused);
+        if (on('up') && this.me.capsized) { if (this.readyToRight()) this.me.rightUp(); } else if (on('back')) this.openRope('sheet', TOUCH);
+        if (e.code === 'Escape') { $('card').hidden = true; this.menu(false); this.stowRope(); }
       });
-      addEventListener('keyup', e => { this.keys[e.code] = 0; if (e.code === 'KeyX' && !this.home && !this.showing()) this.body(false); }); addEventListener('blur', () => { this.keys = {}; if (!this.showing()) this.body(false); });
+      addEventListener('keyup', e => { this.keys[e.code] = 0; if (Keys.has('roll', e.code) && !this.home && !this.showing()) this.body(false); }); addEventListener('blur', () => { this.keys = {}; if (!this.showing()) this.body(false); });
       document.addEventListener('visibilitychange', () => { this.last = performance.now(); this.keys = {}; if (document.hidden) this.save(); });
       /* tiller pad */
       const pad = $('tiller'), mv = e => { const r = pad.getBoundingClientRect(); this.pad = clamp(((e.clientX - r.left) / r.width - .5) * 2.3, -1, 1); };
@@ -373,22 +380,36 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const s = $('sea'), pts = new Map(); let pinch = 0, tap = null;
       s.addEventListener('pointerdown', e => { tap = pts.size ? null : [e.clientX, e.clientY]; pts.set(e.pointerId, [e.clientX, e.clientY]); s.setPointerCapture(e.pointerId); });
       s.addEventListener('pointermove', e => {
-        const q = pts.get(e.pointerId); if (!q) { if (e.pointerType === 'mouse') s.style.cursor = this.pickLine(e.clientX, e.clientY, 9) ? 'pointer' : ''; return; } if (tap && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) > 6) tap = null; const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY;
+        const q = pts.get(e.pointerId); if (e.pointerType === 'mouse') { this.mouse = [e.clientX, e.clientY]; if (!q) this.hover(); } if (!q) return; if (tap && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) > 6) tap = null; const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY;
         if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.cams.zoom = clamp(this.cams.zoom * pinch / d, .35, 4); pinch = d; return; }
+        if (this.cams.mode === 1 && this.mouse && e.pointerType === 'mouse') return;      // there the view follows the mouse by itself
         this.cams.az -= dx * .0055; this.cams.el = clamp(this.cams.el + dy * .004, -.9, 1.1);
       });
-      for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, e => { pts.delete(e.pointerId); pinch = 0; if (tap && k === 'pointerup') { const id = this.pickLine(e.clientX, e.clientY, e.pointerType === 'mouse' ? 9 : 20); if (id) this.openRope(id, true); else if ($('more').classList.contains('open')) this.menu(false); else if (!(TOUCH && this.line && this.line.id === 'sheet')) this.stowRope(); } tap = null; });
+      for (const k of ['pointerup', 'pointercancel']) s.addEventListener(k, e => { pts.delete(e.pointerId); pinch = 0; if (tap && k === 'pointerup') { const id = this.pickLine(e.clientX, e.clientY, e.pointerType === 'mouse' ? this.reach() : 20); if (id) this.openRope(id, true); else if ($('more').classList.contains('open')) this.menu(false); else if (!(TOUCH && this.line && this.line.id === 'sheet')) this.stowRope(); } tap = null; });
+      s.addEventListener('pointerleave', () => this.hover(true));
       s.addEventListener('dblclick', () => { this.cams.az = this.cams.el = 0; this.cams.zoom = 1; });
       s.addEventListener('wheel', e => { e.preventDefault(); this.cams.zoom = clamp(this.cams.zoom * Math.exp(e.deltaY * .001), .35, 4); }, { passive: false });
     }
     /* ---------- the rope in your hands: press a control line and pull its tail down to tighten, let it up to loosen ---------- */
     openRope(id, pin) {
-      const L = this.line; if (L && L.id === id) { L.pin = L.pin || pin; L.idle = 0; return; }
+      const L = this.line; if (L && L.id === id) { if (pin && !L.pin) { L.pin = true; this.ropeKeys(); } L.idle = 0; return; }
       if (L && L.held) return;
       const q = lineOf(id); this.line = { id, pin, idle: 0, grab: 0, held: false, col: colour(id) };
-      $('pullname').innerHTML = `<span class="long">${q.name}</span><span class="brief">${q.short}</span>`; $('pullkeys').textContent = id === 'sheet' ? tr`Up in, Down out` : q.hint; $('pull').hidden = false; $('cord').setAttribute('aria-label', tr`${q.name}. Drag down for more, up for less, or press ${q.hint}.`); this.view.glow(id); this.pressed();
+      $('pullname').innerHTML = `<span class="long">${q.name}</span><span class="brief">${q.short}</span>`; this.ropeKeys(); $('pull').hidden = false; this.view.glow(id, this.over); this.pressed();
     }
-    stowRope(all) { if (!this.line) return; const id = this.line.id; this.line = undefined; if (TOUCH && id !== 'sheet' && !(this.level && this.me.ctl.autoSheet) && !all) return this.openRope('sheet', true); $('pull').hidden = true; this.view.glow(); this.pressed(); }
+    /** The rope that was clicked is the one in hand; otherwise it is the mainsheet. */
+    inHand() { return this.line && this.line.pin ? this.line.id : 'sheet'; }
+    ropeKeys() {
+      const L = this.line; if (!L) return; const own = L.pin && L.id !== 'sheet', t = hintOf(L.id, own); $('pullkeys').textContent = t; $('pullback').textContent = own && !Keys.none('back') ? tr`${Keys.of('back')}: mainsheet` : ''; $('cord').setAttribute('aria-label', tr`${lineOf(L.id).name}. Drag down for more, up for less, or press ${t}.`);
+    }
+    /** Writes the keys the player has chosen into everything that names one. */
+    nameKeys() {
+      for (const c of CONTROLS) $('c-' + c.id).querySelector('small').textContent = keysOf(c.id).map(k => Keys.of(k)).join(' / ');
+      for (const e of document.querySelectorAll('[data-keys]')) e.textContent = e.dataset.keys.split(' ').map(k => Keys.of(k)).join(', ');
+      const k = id => Keys.of(id); $('righting').textContent = TOUCH || Keys.none('up') ? tr`Right the boat` : tr`Right the boat (${k('up')})`; $('steerkeys').textContent = tr`Steer: ${k('left')} ${k('right')} or drag`;
+      $('keyhelp').textContent = tr`Click a rope, and ${k('in')} and ${k('out')} work that one; ${k('back')} takes you back to the mainsheet. Hold ${k('lean')} to hike right out. In helm view you look around with the mouse.`; $('keyhelp2').textContent = tr`${k('view')} changes the view, ${k('pause')} pauses and ${k('up')} rights a capsized boat. You can change every key in Settings.`; this.ropeKeys();
+    }
+    stowRope(all) { if (!this.line) return; const id = this.line.id; this.line = undefined; if (TOUCH && id !== 'sheet' && !(this.level && this.me.ctl.autoSheet) && !all) return this.openRope('sheet', true); $('pull').hidden = true; this.view.glow(this.over); this.pressed(); }
     toggleRope(id) { this.line && this.line.id === id && this.line.pin ? this.stowRope() : this.openRope(id, true); }
     pressed() { for (const { id } of CONTROLS) $('c-' + id).setAttribute('aria-pressed', !!this.line && this.line.id === id); }
     menu(open) { $('more').classList.toggle('open', open); $('menu').setAttribute('aria-expanded', open); }
@@ -406,6 +427,14 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
         }
       }
       return id;
+    }
+    /** How near a rope the mouse has to be, in pixels. From the helm the ropes are close, and the view moves with the mouse. */
+    reach() { return this.cams.mode === 1 ? 16 : 9; }
+    /** Shows which rope a click would take. */
+    hover(off) {
+      off = off || !!this.home;
+      const m = !off && this.mouse, id = m ? this.pickLine(m[0], m[1], this.reach()) : null, T = $('ropename'); if (m) T.style.transform = `translate(${Math.min(m[0] + 16, this.w - 130)}px,${Math.min(m[1] + 18, this.h - 40)}px)`;
+      if (off) this.away = true; else this.away = false; if (id === (this.over || null)) return; this.over = id || undefined; $('sea').style.cursor = id ? 'pointer' : ''; T.hidden = !id; if (id) T.textContent = lineOf(id).name; this.view.glow(this.line && this.line.id, this.over);
     }
     drawRope(dt) {
       const L = this.line; if (!L) return; L.idle += dt; if (!L.pin && L.idle > 2.2) return this.stowRope();
@@ -443,7 +472,13 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       g.fillStyle = 'rgba(12,80,96,.82)'; g.fillRect(-w, deck, w * 3, h - deck); g.fillStyle = '#f3f1ea'; g.fillRect(-w, deck - 7, w * 3, 8); g.fillStyle = '#14191b'; g.fillRect(x - 32, deck - 7, 64, 8);
       g.fillStyle = held ? '#fff' : '#f3f1ea'; g.beginPath(); g.roundRect(x - 38, y - 12, 76, 23, 11); g.fill(); g.fillStyle = '#5d6b70'; g.beginPath(); g.roundRect(x - 13, y - 5, 26, 9, 4); g.fill();
     }
-    setCtl(id, v) { const c = this.me.ctl; c[id] = clamp(v, 0, 1); if (c[AUTO[id]]) { c[AUTO[id]] = false; $('a-' + id).checked = false; } }
+    setCtl(id, v) { const c = this.me.ctl; if (id === 'hike') this.lean = null; c[id] = clamp(v, 0, 1); if (c[AUTO[id]]) { c[AUTO[id]] = false; $('a-' + id).checked = false; } }
+    /** Hiking for as long as the key is held: right out, and back when it is let go. Back to the boat's own hiking if that is on, or else to sitting on the side deck. */
+    leanOut(dt, on) {
+      const c = this.me.ctl; if (on && !this.lean) { this.lean = { auto: c.autoHike }; c.autoHike = false; } const L = this.lean; if (!L) return;
+      if (on) c.hike += clamp(1 - c.hike, 0, 2.4 * dt); else if (L.auto) this.sitUp(); else { c.hike += clamp(SIT - c.hike, -2.4 * dt, 2.4 * dt); if (Math.abs(c.hike - SIT) < .005) this.sitUp(); }
+    }
+    sitUp() { const L = this.lean; if (!L) return; this.lean = null; if (L.auto) this.me.ctl.autoHike = true; else this.me.ctl.hike = SIT; }
     showing() { return !!this.level && this.level.mode === 'watch'; }
     /** Body weight and hands: rolls the boat through a tack or gybe or, stopped head to wind, pushes the boom out. */
     body(on) {
@@ -457,9 +492,10 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     }
     setWind(kn) { this.wind.set(kn); $('wind').value = kn; $('windv').textContent = tr`${kn} kn`; for (const b of $('winds').children) b.setAttribute('aria-checked', +b.dataset.kn === kn); clearTimeout(this.wt); this.wt = setTimeout(() => { this.sea.build(this.wind); this.world.u.uOvercast.value = smooth(13, 24, kn) * .75; this.world.light.intensity = 3.3 - 1.5 * smooth(13, 24, kn); this.world.bakeEnv(); this.save(); }, 120); }
     setPause(p) { if (this.race && this.race.net) p = false; this.paused = p; $('pause').textContent = p ? tr`Resume` : tr`Pause`; }
-    nextCam() { const c = this.cams; c.mode = (c.mode + 1) % 4; c.az = c.el = 0; c.zoom = 1; c.jump = 1; $('cam').textContent = [tr`Chase view`, tr`Helm view`, tr`Sail view`, tr`Overhead`][c.mode]; }
+    nextCam() { this.setCam((this.cams.mode + 1) % 4); }
+    setCam(i) { const c = this.cams; c.mode = i; c.mx = c.my = 0; this.hover(true); this.mouse = null; c.az = c.el = 0; c.zoom = 1; c.jump = 1; $('cam').textContent = [tr`Chase view`, tr`Helm view`, tr`Sail view`, tr`Overhead`][c.mode]; }
     say(t, s = 4) { this.msg = t; this.msgT = s; }
-    state() { const m = this.me; return { ctl: this.keep ? { ...this.keep.ctl, tiller: 0 } : { ...m.ctl, tiller: 0, sheet: this.home ? this.home.sheet : m.ctl.sheet }, kn: this.keep ? this.keep.kn : this.race && (this.race.C.race.kn || this.race.net) ? this.race.kn0 : Math.round(this.wind.mean * KN), stars: this.stars, coach: this.assist.coach, push: this.assist.push, rules: this.assist.rules, ui: this.ui, bests: this.bests, profile: this.profile, log: this.log, visits: this.visits, pos: [m.x, m.z, m.heading, m.u] }; }
+    state() { const m = this.me; return { ctl: this.keep ? { ...this.keep.ctl, tiller: 0 } : { ...m.ctl, tiller: 0, sheet: this.home ? this.home.sheet : m.ctl.sheet, ...(this.lean && this.lean.auto ? { autoHike: true } : {}) }, kn: this.keep ? this.keep.kn : this.race && (this.race.C.race.kn || this.race.net) ? this.race.kn0 : Math.round(this.wind.mean * KN), stars: this.stars, coach: this.assist.coach, push: this.assist.push, rules: this.assist.rules, ui: this.ui, bests: this.bests, profile: this.profile, log: this.log, visits: this.visits, pos: [m.x, m.z, m.heading, m.u] }; }
     save() { try { const { pos, ...s } = this.state(); localStorage.setItem('catspaw', JSON.stringify(s)); } catch (e) { /* storage is optional */ } window.Online?.dirty(); }
     /** Takes over the player's details and results as they are in the account. */
     adopt(s) {
@@ -472,7 +508,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const h = window.claude && window.claude.hot; if (h && h.data && h.data.ctl) s = h.data;
       if (s.ctl) for (const k in this.me.ctl) if (typeof s.ctl[k] === typeof this.me.ctl[k]) this.me.ctl[k] = s.ctl[k];
       if (s.pos) { [this.me.x, this.me.z, this.me.heading, this.me.u] = s.pos; const sh = this.me.ctl.sheet; this.me.settle(this.wind.from); this.me.ctl.sheet = sh; }
-      if (s.ui) for (const k in UI) if (k in s.ui) this.ui[k] = s.ui[k]; if (!Array.isArray(this.ui.hide)) this.ui.hide = [...UI.hide]; if (s.ui && !s.ui.v && !this.ui.hide.includes('route')) this.ui.hide.push('route'); this.ui.v = UI.v;
+      if (s.ui) for (const k in UI) if (k in s.ui) this.ui[k] = s.ui[k]; if (!Array.isArray(this.ui.hide)) this.ui.hide = [...UI.hide]; if (s.ui && !s.ui.v && !this.ui.hide.includes('route')) this.ui.hide.push('route'); this.ui.v = UI.v; Keys.load(this.ui.keys, this.ui.signs); Keys.changed(); Keys.note();
       this.assist.coach = s.coach ?? true; this.assist.push = s.push ?? false; this.assist.rules = s.rules ?? true; this.bests = s.bests && typeof s.bests === 'object' ? s.bests : s.best ? { club: s.best } : {}; this.stars = s.stars && typeof s.stars === 'object' ? s.stars : {};
       for (const id in AUTO) $('a-' + id).checked = !!this.me.ctl[AUTO[id]]; $('a-coach').checked = this.assist.coach; $('a-push').checked = this.assist.push; $('a-rules').checked = this.assist.rules;
       this.profile = s.profile && typeof s.profile === 'object' ? s.profile : {}; this.setRig(P.RIGS[this.profile.rig] ? this.profile.rig : '6'); this.log = Array.isArray(s.log) ? s.log : []; this.visits = +s.visits || 0; this.view.setNumber(this.profile.num || '218604', this.profile.nat || '');
@@ -626,7 +662,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       return clamp(((up ? 4 : 2.6) * e - 1.3 * b.r) * 2 / (Math.max(.8, b.u) + .6), -hard, hard);
     }
     input(dt) {
-      const k = this.keys, c = this.me.ctl; let s = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0); if (this.assist.push) s = -s;
+      const k = this.keys, c = this.me.ctl; const on = id => Keys.held(id, k); let s = (on('right') ? 1 : 0) - (on('left') ? 1 : 0); if (this.assist.push) s = -s;
       const helm = this.pad !== undefined ? this.pad * (this.assist.push ? -1 : 1) : s, auto = this.turning(dt, Math.abs(helm) > .3 ? Math.sign(helm) : 0);
       /* luffing up for a tack the rudder only follows the boat round: a little at first, more once the sail starts to flap */
       const m = this.me, A = Math.abs(m.twa) / D, luff = helm * m.twa > 0 && A < 62; this.luffT = luff ? (this.luffT || 0) + dt : 0;
@@ -635,16 +671,17 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       if (s || this.pad !== undefined) this.course = undefined;
       c.tiller += clamp(t - c.tiller, -rate * dt, rate * dt);
       for (const q of CONTROLS) {
-        const up = k[q.keys[0]] || (q.id === 'sheet' && k.ArrowUp), dn = k[q.keys[1]] || (q.id === 'sheet' && k.ArrowDown);
+        const [more, less] = keysOf(q.id), mine = this.inHand() === q.id, flip = q.id === 'board'; let up = q.id !== 'sheet' && on(more), dn = q.id !== 'sheet' && on(less); if (mine) { up = up || on(flip ? 'out' : 'in'); dn = dn || on(flip ? 'in' : 'out'); }
         if ((up || dn) && (q.id !== 'sheet' || this.line && this.line.id === q.id)) this.openRope(q.id, false);
         if (up || dn) this.setCtl(q.id, c[q.id] + (up ? 1 : -1) * dt * (q.id === 'sheet' ? (dn ? .75 : .45) : .5));
       }
+      this.leanOut(dt, on('lean') && !this.me.capsized);
     }
 
     /* ---------- the coach reads the same strip data the forces come from ---------- */
     advice() {
       const b = this.me, c = b.ctl, A = Math.abs(b.awa) / D, T = Math.abs(b.twa) / D, st = b.st, sh = b.shape, g = P.rigGuide(b.tws * KN, b.twa, b.rig), lee = -b.windward * b.heel / D;
-      if (b.capsized) return b.righting ? tr`Coming up. Keep the sheet loose` : TOUCH ? tr`Capsized. Press the button to right the boat` : tr`Capsized. Climb on the daggerboard and press Space`;
+      if (b.capsized) return b.righting ? tr`Coming up. Keep the sheet loose` : TOUCH || Keys.none('up') ? tr`Capsized. Press the button to right the boat` : tr`Capsized. Climb on the daggerboard and press ${Keys.of('up')}`;
       if (T < 26 && b.u < .9) return tr`In irons. Hold the helm over and ease the sheet to fall off`;
       if (this.race && b.dirty > .13) return T < 75 ? tr`Dirty wind from another boat. Tack for clear air` : T > 110 ? tr`Somebody is taking your wind. Turn up or gybe` : tr`You are in somebody’s wind shadow. Turn up and get out of it`;
       if (b.flap > .5) return T < 38 ? tr`Pinching. Bear away until the sail fills` : tr`Sail is luffing. Sheet in`;
@@ -670,6 +707,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       if (V && V.mode === 'watch' && !this.paused) { const all = dt * V.run.pace(dt), n = Math.ceil(all * 40); for (let k = 0; k < n; k++) this.advance(all / n); this.ran = all; }      // in small steps, so that the helm keeps up when it runs fast
       else this.advance(this.race && this.race.net ? this.race.net.due(this.race.t, this.acc) : this.paused || window.Replay.on && this.race && this.race.rec.over ? 0 : dt);
       if (window.Replay.on) { this.race ? window.Replay.frame(dt) : window.Replay.close(); return; } if ($('site').hidden) this.draw(this.ran, dt);
+      if (this.cams.mode === 1 && this.mouse && !this.away && !this.home && (this.fc || 0) % 4 === 0) this.hover();      // the ropes move under a mouse that stands still
       this.fps += (1 / dt - this.fps) * .04; this.fc = (this.fc || 0) + 1;                 // keep it smooth on slower machines
       if (this.fc % 90 === 0 && this.fc > 170 && !document.hidden && this.ui.gfx === 'auto') this.tuneGfx();
       if (this.fc % 20 === 0 && !$('settings').hidden) this.showGfx();
@@ -760,7 +798,10 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       else if (c.mode === 3) set(0, 1.28, 34, 0, 6);
       else {
         const s = this.view.sailor, e = g.localToWorld(s.head.clone()); this.eye.copy(e);
-        const a = b.heading + c.az - .42 * w, el = c.el * -1 + .10; this.look.set(e.x + Math.sin(a) * Math.cos(el), e.y + Math.sin(el), e.z - Math.cos(a) * Math.cos(el)); this.cam.up.set(Math.cos(b.heading) * Math.sin(b.heel) * .5, 1, Math.sin(b.heading) * Math.sin(b.heel) * .5).normalize();
+        let ma = 0, me = 0; if (this.mouse) {                        // look where the mouse points: gently in the middle, right round to the side at the edge
+          const x = clamp(this.mouse[0] / this.w * 2 - 1, -1, 1), q = clamp(this.mouse[1] / this.h * 2 - 1, -1, 1), f = 1 - Math.exp(-dt * 11); c.mx = lerp(c.mx || 0, 1.1 * x + .8 * x * x * x, f); c.my = lerp(c.my || 0, q < 0 ? -.95 * q : -1.15 * q, f); ma = c.mx; me = c.my;
+        }
+        const a = b.heading + c.az + ma - .42 * w, el = clamp(c.el * -1 + .10 + me, -1.35, 1.35); this.look.set(e.x + Math.sin(a) * Math.cos(el), e.y + Math.sin(el), e.z - Math.cos(a) * Math.cos(el)); this.cam.up.set(Math.cos(b.heading) * Math.sin(b.heel) * .5, 1, Math.sin(b.heading) * Math.sin(b.heel) * .5).normalize();
       }
       const head = this.view.g.getObjectByName('Head'); if (head) head.scale.setScalar(c.mode === 1 ? .001 : 1);
       this.eye.y = Math.max(this.eye.y, this.sea.height(this.eye.x, this.eye.z) + .28); let slide = 0;

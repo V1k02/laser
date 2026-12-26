@@ -483,7 +483,7 @@
       return { n: b.clone().sub(a).cross(c.clone().sub(a)).normalize(), p: a.lerp(b, x).lerp(c.lerp(d, x), y) };
     }
     /** Brighten the line being worked. */
-    glow(id) { const m = { sheet: ['sheet'], vang: ['vang1', 'vang2'], cunningham: ['cun1', 'cun2'], outhaul: ['out1', 'out2'] }; for (const k in m) for (const r of m[k]) this.rope[r].mesh.material.emissive.setHex(k === id ? LINES[k] : 0); }
+    glow(id, too) { const m = { sheet: ['sheet'], vang: ['vang1', 'vang2'], cunningham: ['cun1', 'cun2'], outhaul: ['out1', 'out2'] }; for (const k in m) for (const r of m[k]) this.rope[r].mesh.material.emissive.setHex(k === id || k === too ? LINES[k] : 0); }
     shapeSail(b, dt, t, bs, rise) {
       const A = this.arr, sh = b.shape, k = 1 - Math.exp(-dt * 9), n = b.rig.strips.length, p = V();
       for (let j = 0; j <= NV; j++) {

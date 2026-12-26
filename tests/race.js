@@ -2,7 +2,7 @@
 // RIG=4, 6 (default) or 7 picks the sail. BLIND=1: "you" keeps clear of nobody. Every boat must finish, and must have done every turn it owed.
 const P = require('../js/physics.js'); const rig = process.env.RIG || '6';
 globalThis.window = globalThis; window.Phys = P; globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {};
-for (const f of ['i18n', 'targets', 'races', 'tactics', 'rules', 'game']) require(`../js/${f}.js`);
+for (const f of ['i18n', 'keys', 'targets', 'races', 'tactics', 'rules', 'game']) require(`../js/${f}.js`);
 const ids = !process.argv[2] || process.argv[2] === 'all' ? RACES.map(r => r.id) : [process.argv[2]]; let bad = 0;
 for (const id of ids) {
   const V = RACES.find(r => r.id === id), C = window.COURSE = COURSES[id], kn = +process.argv[3] || V.kn || 12, wind = new P.Wind(kn, 0); wind.gust = V.gust; wind.chop = V.chop; wind.t = 20; wind.plan = Tactics.plan(V, +process.argv[4] || 20); wind.plan.gun = 60; const sea = new P.Sea(wind);

@@ -156,13 +156,16 @@ body{--ks:max(.74,var(--k))}
 #settings header button{background:#e3e7e0;min-height:40px}#settings #setdone{background:var(--sea);color:#fff;padding:0 18px}
 #setbody{overflow:auto;padding:14px 16px 16px;touch-action:pan-y;overscroll-behavior:contain}
 #settings h3{font:700 18px/1 var(--head);margin:18px 0 8px}#setbody h3:first-child{margin-top:0}
-#settabs{display:grid;grid-template-columns:repeat(4,auto);margin:0 16px;border-bottom:2px solid #d5dad2;flex:none}#settabs button{background:none;border-radius:0;padding:0 2px;min-height:42px;margin-bottom:-2px;border-bottom:3px solid transparent;font-size:15px;color:var(--dim)}#settabs button[aria-selected=true]{color:var(--sea);border-color:var(--sea)}#settabs button:focus-visible{outline-offset:-3px}
+#settabs{display:grid;grid-auto-flow:column;grid-auto-columns:auto;margin:0 16px;border-bottom:2px solid #d5dad2;flex:none}#settabs button{background:none;border-radius:0;padding:0 2px;min-height:42px;margin-bottom:-2px;border-bottom:3px solid transparent;font-size:15px;color:var(--dim)}#settabs button[aria-selected=true]{color:var(--sea);border-color:var(--sea)}#settabs button:focus-visible{outline-offset:-3px}
 .line[data-auto] .long::after{content:" auto";font-size:13px;font-weight:500;color:var(--dim)}
 #setui,#setgfx{display:grid;gap:10px}#gfxnow{margin:0;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}#setgfx .seg button{padding:0 12px}
 .slide{display:grid;grid-template-columns:1fr auto;font-weight:600;font-size:15px}.slide output{font-variant-numeric:tabular-nums;color:var(--dim)}.slide input{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--sea);touch-action:pan-y}
 .seg{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600;font-size:15px}.seg>div{display:flex;background:#dfe3dd;border-radius:5px;padding:3px}
 .seg button{background:none;min-height:36px;padding:0 14px}.seg button[aria-checked=true]{background:#fff;box-shadow:0 1px 4px rgba(4,30,38,.3)}
 .checks{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}.checks input{flex:none}.checks label{display:flex;gap:9px;align-items:center;min-height:38px;font-weight:600;font-size:15px;cursor:pointer}.checks label.wide,.checks label.keys{grid-column:1/-1}
+#p-keys h3,#p-keys h3:first-child{margin:16px 0 4px}#keynote{position:sticky;top:-14px;z-index:1;margin:-14px -16px 0;padding:12px 16px 10px;background:var(--cloth);border-bottom:1px solid #d5dad2;font-size:14px;color:var(--dim)}
+.bind{display:grid;grid-template-columns:1fr 92px 92px;gap:6px;align-items:center;min-height:42px;font-weight:600;font-size:15px}.bind button{min-height:34px;padding:0 4px;font-size:14px;line-height:1.05;background:#fff;box-shadow:inset 0 0 0 1px #bcc6c0,inset 0 -3px 0 #d5dad2}.bind button:hover{background:#eef3ef}.bind .free{background:none;box-shadow:inset 0 0 0 1px #d5dad2;color:var(--dim)}.bind button.wait,.bind button.wait:hover{background:var(--sea);color:#fff;box-shadow:none}
+#ropename{position:fixed;left:0;top:0;z-index:2;pointer-events:none;background:rgba(9,49,60,.88);color:#fff;border-radius:4px;padding:4px 9px;font-weight:600;font-size:14px;white-space:nowrap}
 #windset{margin:0}#setbody #windset{margin-top:14px;font-size:15px}
 /* while settings are open the live controls stay in view on the other side */
 .tuning #say,.tuning #top{visibility:hidden}
@@ -337,34 +340,37 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
   <section id="speed" class="pan" aria-label="Boat speed"><b id="kn">0.0</b><span>knots</span><div id="bar"><div id="pct"></div></div><span id="pctv"></span>
     <dl><dt>Heel</dt><dd id="heel"></dd><dt>Upwind VMG</dt><dd id="vmg"></dd><dt>Wind angle</dt><dd id="twa"></dd></dl></section>
   <section id="trim" aria-label="Sail trim"><div id="lines"></div><button id="guide" aria-label="Set for me"><span class="long">Set for me</span><span class="brief">Set</span></button>
-    <div id="pull" hidden role="group" aria-label="Rope in hand"><div id="tag"><span id="pullname"></span> <span id="pullv"></span><small id="pullkeys"></small></div><div id="well"><canvas id="cord" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100"></canvas></div><button id="stow">Done</button></div></section>
+    <div id="pull" hidden role="group" aria-label="Rope in hand"><div id="tag"><span id="pullname"></span> <span id="pullv"></span><small id="pullkeys"></small><small id="pullback"></small></div><div id="well"><canvas id="cord" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100"></canvas></div><button id="stow">Done</button></div></section>
 </div>
 
 <section id="air" class="pan" aria-label="Wind"><canvas id="dial" aria-label="Boat from above with true wind (dark arrow), apparent wind (blue arrow) and sail"></canvas>
   <div id="now">Wind <span id="tws"></span> kn<span class="nw"> now</span></div><div id="lift" hidden></div><canvas id="veer" hidden aria-hidden="true"></canvas><div id="windset"><label for="wind"><span>Average</span><span id="windv"></span></label><input id="wind" type="range" min="4" max="24" step="1" aria-label="Average wind strength"></div>
   <canvas id="chart" aria-label="Chart of the course. Darker water is a gust."></canvas></section>
 
-<div id="say"><div id="clock" hidden></div><div id="nav" hidden><svg id="navarrow" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l14 17h-8v17H14V20H6z"/></svg><div><b id="navto"></b><span id="navsub"></span></div></div><button id="showres" hidden>Show result</button><div id="task" hidden><b></b><i></i></div><div id="tell" role="status" hidden></div><button id="righting" hidden>Right the boat (Space)</button><button id="body" hidden></button></div>
+<div id="say"><div id="clock" hidden></div><div id="nav" hidden><svg id="navarrow" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l14 17h-8v17H14V20H6z"/></svg><div><b id="navto"></b><span id="navsub"></span></div></div><button id="showres" hidden>Show result</button><div id="task" hidden><b></b><i></i></div><div id="tell" role="status" hidden></div><button id="righting" hidden></button><button id="body" hidden></button></div>
 
 <section id="right" class="pan" aria-label="Sail sections and tiller"><h2>Sail from above</h2><canvas id="cuts" aria-label="Sail cross-sections at head, middle and foot, showing depth, draft position and twist"></canvas>
-  <div id="tiller" role="group" aria-label="Steering. Drag left or right, or use the arrow keys."><div id="stick"></div><span class="keys">Steer: arrow keys or drag</span><span class="thumb">Drag to steer</span></div></section>
+  <div id="tiller" role="group" aria-label="Steering. Drag left or right, or use the keys."><div id="stick"></div><span class="keys" id="steerkeys"></span><span class="thumb">Drag to steer</span></div></section>
 
+<div id="ropename" aria-hidden="true" hidden></div>
 <section id="card" class="pan" hidden aria-label="How to sail"><h2>How to sail</h2>
   <p>The wind blows from the top of the chart. You can't sail within about 40° of it, so zigzag upwind and trim the sail until it just stops luffing. Dark ruffled patches on the water are gusts.</p>
   <p>The buttons under the speed bring up each line. Drag its handle down for more, up for less. You can also press the ropes and the daggerboard on the boat itself.</p>
   <p>To tack or gybe, hold the turn until the bow (or stern) passes through the wind, then let go. The boat settles on the new side. The mainsheet stays where you left it, unless it is set to auto: in a strong wind, ease it a little and pull it back in as the boat speeds up.</p>
-  <p>In light wind, roll the boat with your weight: hold the roll button<span class="nk"> (X)</span> as you pass through the wind, and let go once the boom is across. Training in the main menu teaches this and 28 other skills.</p>
-  <dl><dt>Steer<kbd>Left, Right</kbd></dt><dd>Drag the pad at the bottom, or use the keys.</dd><dt>Mainsheet<kbd>Up, Down</kbd></dt><dd>All the way in bends the boom down until the two blocks meet. Too far in stalls the sail, too far out makes it luff.</dd><dt>Vang<kbd>R, F</kbd></dt><dd>More when it's windy: less twist, more mast bend, a flatter sail.</dd><dt>Cunningham<kbd>T, G</kbd></dt><dd>More when it's windy: stops the draft blowing aft and opens the head. Off in light air and downwind.</dd><dt>Outhaul<kbd>Y, H</kbd></dt><dd>Eased for power on reaches and runs, tighter upwind and in strong wind.</dd><dt>Hiking<kbd>E, Q</kbd></dt><dd>Lean out to keep the boat flat. Automatic unless you move it. Settings can also trim the sheet, vang, cunningham and outhaul for you.</dd><dt>Daggerboard<kbd>B, N</kbd></dt><dd>Down upwind, part up on a run.</dd></dl>
-  <p class="keys">C changes the view, P pauses and Space rights a capsized boat.</p>
+  <p>In light wind, roll the boat with your weight: hold the roll button<span class="nk"> (<span data-keys="roll"></span>)</span> as you pass through the wind, and let go once the boom is across. Training in the main menu teaches this and 28 other skills.</p>
+  <dl><dt>Steer<kbd data-keys="left right"></kbd></dt><dd>Drag the pad at the bottom, or use the keys.</dd><dt>Mainsheet<kbd data-keys="in out"></kbd></dt><dd>All the way in bends the boom down until the two blocks meet. Too far in stalls the sail, too far out makes it luff.</dd><dt>Vang<kbd data-keys="vang+ vang-"></kbd></dt><dd>More when it's windy: less twist, more mast bend, a flatter sail.</dd><dt>Cunningham<kbd data-keys="cunningham+ cunningham-"></kbd></dt><dd>More when it's windy: stops the draft blowing aft and opens the head. Off in light air and downwind.</dd><dt>Outhaul<kbd data-keys="outhaul+ outhaul-"></kbd></dt><dd>Eased for power on reaches and runs, tighter upwind and in strong wind.</dd><dt>Hiking<kbd data-keys="hike+ hike-"></kbd></dt><dd>Lean out to keep the boat flat. Automatic unless you move it. Settings can also trim the sheet, vang, cunningham and outhaul for you.</dd><dt>Daggerboard<kbd data-keys="board+ board-"></kbd></dt><dd>Down upwind, part up on a run.</dd></dl>
+  <p class="keys" id="keyhelp"></p>
+  <p class="keys" id="keyhelp2"></p>
   <p>The dark tick on each button is the coach's suggested setting. On the sail, red and green telltales stream straight back when the flow is attached.</p>
   <button id="close">Got it</button></section>
 
 <section id="settings" class="pan" hidden role="dialog" aria-label="Settings"><header><h2>Settings</h2><button id="reset">Reset</button><button id="setdone">Done</button></header>
-  <div id="settabs" role="tablist" aria-label="Settings sections"><button role="tab" id="t-sail" aria-controls="p-sail">Sailing</button><button role="tab" id="t-gfx" aria-controls="p-gfx">Graphics</button><button role="tab" id="t-ctl" aria-controls="p-ctl">Controls</button><button role="tab" id="t-show" aria-controls="p-show">Screen</button></div>
+  <div id="settabs" role="tablist" aria-label="Settings sections"><button role="tab" id="t-sail" aria-controls="p-sail">Sailing</button><button role="tab" id="t-gfx" aria-controls="p-gfx">Graphics</button><button role="tab" id="t-ctl" aria-controls="p-ctl">Controls</button><button role="tab" id="t-keys" class="keys" aria-controls="p-keys">Keys</button><button role="tab" id="t-show" aria-controls="p-show">Screen</button></div>
   <div id="setbody"><div role="tabpanel" id="p-sail" aria-labelledby="t-sail"><h3>Let the boat handle</h3><div class="checks"><label><input type="checkbox" id="a-sheet">Auto sheet</label><label><input type="checkbox" id="a-vang">Auto vang</label><label><input type="checkbox" id="a-cunningham">Auto cunningham</label><label><input type="checkbox" id="a-outhaul">Auto outhaul</label><label><input type="checkbox" id="a-hike">Auto hike</label></div>
-  <h3>Help and steering</h3><div class="checks"><label class="wide"><input type="checkbox" id="a-coach">Coach tips and marks</label><label class="wide"><input type="checkbox" id="a-rules">Penalties in races</label><label class="keys"><input type="checkbox" id="a-push">Arrow keys push the tiller, so the boat turns the other way</label></div><i id="windhome"></i></div>
+  <h3>Help and steering</h3><div class="checks"><label class="wide"><input type="checkbox" id="a-coach">Coach tips and marks</label><label class="wide"><input type="checkbox" id="a-rules">Penalties in races</label><label class="keys"><input type="checkbox" id="a-push">Steering keys push the tiller, so the boat turns the other way</label></div><i id="windhome"></i></div>
   <div role="tabpanel" id="p-gfx" aria-labelledby="t-gfx" hidden><div id="setgfx"></div></div>
   <div role="tabpanel" id="p-ctl" aria-labelledby="t-ctl" hidden><div id="setui"></div></div>
+  <div role="tabpanel" id="p-keys" aria-labelledby="t-keys" hidden><p id="keynote" role="status"></p><div id="setkeys"></div></div>
   <div role="tabpanel" id="p-show" aria-labelledby="t-show" hidden><h3>Show while sailing</h3><div id="setshow" class="checks"></div></div></div></section>
 
 <main id="home" hidden>
@@ -419,6 +425,7 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
 <script src="js/sk.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/physics.js"></script>
+<script src="js/keys.js"></script>
 <script src="js/targets.js"></script>
 <script src="js/models.js"></script>
 <script src="js/world.js"></script>

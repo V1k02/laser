@@ -1,7 +1,7 @@
 // node tests/helm.js   Tacks and gybes the way a player does them: hold the arrow key, let go at some point, touch nothing else. RIG=4, 6 (default) or 7 picks the sail
 const P = require('../js/physics.js'); const rig = process.env.RIG || '6';
 globalThis.window = globalThis; window.Phys = P; globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {};
-require('../js/i18n.js'); require('../js/targets.js'); require('../js/races.js'); require('../js/game.js');
+require('../js/i18n.js'); require('../js/keys.js'); require('../js/targets.js'); require('../js/races.js'); require('../js/game.js');
 const { D, KN, wrap } = P, dt = 1 / 120;
 let bad = 0;
 
