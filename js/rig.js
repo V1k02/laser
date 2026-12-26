@@ -122,7 +122,7 @@
       for (const s of 'LR') Object.assign(parent, { ['UpperArm' + s]: 'Chest', ['Forearm' + s]: 'UpperArm' + s, ['Twist' + s]: 'Forearm' + s, ['Hand' + s]: 'Forearm' + s, ['Grip' + s]: 'Hand' + s, ['Thigh' + s]: 'Hips', ['Shin' + s]: 'Thigh' + s, ['Foot' + s]: 'Shin' + s });
       for (const n in parent) { const bone = obj.getObjectByName(n); this.b[n] = { bone, parent: parent[n], off: bone.position.clone(), P: V(), Q: new THREE.Quaternion() }; }
       for (const s of 'LR') { const T = this.b['Twist' + s], H = this.b['Hand' + s]; T.rest = T.bone.quaternion.clone(); T.hand = H.bone.quaternion.clone().invert(); }
-      this.s = 1; this.y = 0; this.head = V(); this.handF = V(); this.handA = V();
+      this.v = {}; this.arm = {}; this.fresh = true; this.off = false; this.duck = 0; this.head = V(); this.handF = V(); this.handA = V();
     }
     aim(n, dir, pole, root) {
       const b = this.b[n], pa = this.b[b.parent];
@@ -143,14 +143,20 @@
       const { d1, d2, side } = this.bend(up, lo, end, target, pole), bp = side.multiplyScalar(polesign);
       this.aim(up, d1, bp); this.aim(lo, d2, bp); this.aim(end, endDir || d2, endPole || bp);
     }
-    /** Closes fist c round something that comes from `from`, passes `at` and leaves by the thumb. The arm follows the wrist, and half of the hand's turn is taken up in the forearm. */
-    hold(c, at, from, pole) {
-      const A = ['UpperArm' + c, 'Forearm' + c, 'Hand' + c], off = this.b['Grip' + c].off, z = unit(from, at).multiplyScalar(c === 'L' ? 1 : -1), y = V(), q = new THREE.Quaternion(); let w = at.clone(), x;
-      for (let i = 0; i < 7; i++) {
-        const { d2 } = this.bend(...A, w, pole), k = clamp(d2.dot(z), -.72, .72); y.copy(d2).addScaledVector(z, -d2.dot(z)).normalize().multiplyScalar(Math.sqrt(1 - k * k * .16)).addScaledVector(z, k * .4);      // the wrist gives a little towards the forearm
-        x = y.clone().cross(z).normalize(); w.lerp(at.clone().sub(off.clone().applyQuaternion(q.copy(basis(y, x)))), i ? .55 : 1);
-      }
-      this.limb(...A, w, pole, -1, y, x);
+    /** Turns the unit vector v about the axis k towards `to`: rate is the share of the way, most the largest angle. Where `to` lies along the axis it says nothing, and v stays. */
+    swing(v, k, to, rate, most) {
+      v.addScaledVector(k, -v.dot(k)); const p = to.clone().addScaledVector(k, -to.dot(k)), l = p.length() / to.length(); if (v.lengthSq() < 1e-6) v.copy(p); v.normalize();
+      return l < .02 ? v : v.applyAxisAngle(k, clamp(Math.atan2(k.dot(v.clone().cross(p)), v.dot(p)) * rate * smooth(.03, .4, l), -most, most)).normalize();
+    }
+    /** Closes fist c round something that comes from `from`, passes `at` and leaves by the thumb. The arm follows the wrist, and half of the hand's turn is taken up in the forearm.
+     *  The fist turns round the bar, and the elbow round the arm, no faster than a man can, so neither ever snaps over. */
+    hold(c, at, from, pole, dt = 1) {
+      const A = ['UpperArm' + c, 'Forearm' + c, 'Hand' + c], off = this.b['Grip' + c].off, U = this.b[A[0]], C = this.b.Chest, z = unit(from, at).multiplyScalar(c === 'L' ? 1 : -1), q = new THREE.Quaternion(), first = this.fresh || !this.arm[c], W = this.arm[c] = first ? { y: null, t: 0, e: pole.clone() } : this.arm[c];
+      const arm = at.clone().sub(U.off.clone().applyQuaternion(C.Q).add(C.P)).normalize(), rate = first ? .55 : 1 - Math.exp(-dt * 7); this.swing(W.e, arm, pole, first ? 1 : 1 - Math.exp(-dt * 10), first ? 9 : 9 * dt);
+      const lay = () => { const y = W.y.clone().multiplyScalar(Math.sqrt(1 - W.t * W.t)).addScaledVector(z, W.t), x = y.clone().cross(z).normalize(); return [y, x, at.clone().sub(off.clone().applyQuaternion(q.copy(basis(y, x))))]; };
+      if (!W.y) W.y = this.swing(arm.clone(), z, arm, 1, 9); else this.swing(W.y, z, W.y, 0, 0);
+      for (let i = 0; i < (first ? 9 : 2); i++) { const { d2 } = this.bend(...A, lay()[2], W.e); this.swing(W.y, z, d2, rate, first ? 9 : 5 * dt); W.t += (clamp(d2.dot(z), -.72, .72) * .4 - W.t) * rate; }      // the wrist gives a little towards the forearm
+      const [y, x, w] = lay(); this.limb(...A, w, W.e, -1, y, x);
       const T = this.b['Twist' + c], F = this.b[A[1]], H = this.b[A[2]], d = F.Q.clone().invert().multiply(H.Q).multiply(T.hand); let a = 2 * Math.atan2(d.y, d.w); if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI;
       turnY(T.bone.quaternion, a / 2).multiply(T.rest); return off.clone().applyQuaternion(H.Q).add(H.P);
     }
@@ -164,36 +170,101 @@
       for (const c of 'LR') { const e = c === 'L' ? d : -d, at = V(x + e * .21, .24, -d * .70); this.hold(c, at, at.clone().add(V(e, 0, 0)), V(e * .8, 0, 0).addScaledVector(up, -.5)); }
       this.head.copy(this.b.Head.P); this.handA.set(-1.0, .42, -d * .05); this.handF.set(-.1, .30, 0);
     }
-    pose(boat, tillerEnd, ratchet, dt) {
-      const k = 1 - Math.exp(-dt * 9);
-      /* seat runs from .06, crouched in the middle, to 1.06, flat out over the side; always on the side away from the boom so the sail is in front */
-      const f = boat.face, seat = f * (.06 + clamp((boat.crewY * f + .25) / 1.41, 0, 1)); this.y += (seat - this.y) * (seat * this.y < 0 ? 1 - Math.exp(-dt * 4) : k); this.s += (f - this.s) * (1 - Math.exp(-dt * 4));
-      this.off = boat.capsized > 0 && Math.abs(boat.heel) > .85; if (this.off) return this.standOnBoard(boat);      // off the boat: the mainsheet has been let go
-      const y = this.y, s = this.s < 0 ? -1 : 1, ay = Math.abs(y), hike = smooth(.40, 1.04, ay), tuck = 1 - smooth(.06, .46, ay), cross = 1 - Math.min(1, Math.abs(this.s) * 1.05);
-      const F = V(.30, 0, -this.s - .001 * s).normalize(), out = V(0, 0, s), up = V(0, 1, 0);
-      /* he crouches over the cockpit, sits on the side deck, and hiking hangs outside the gunwale with his thighs across it */
-      const hz = (lerp(.12, .42, 1 - tuck) + .43 * hike) * smooth(0, .12, ay), root = V(-.56, lerp(.465, .405, smooth(.24, .38, hz)) - .015 * smooth(.42, .6, hz) - .055 * smooth(.64, .85, hz) - .03 * cross + (boat.capsized ? .1 : 0), s * hz);
-      /* leaning out bends him at the hips with the stomach held tight; crouching rounds the back */
-      const lean = lerp(-.05, 1.02, hike) - tuck * .42 * (1 - cross) - cross * .75, back = Math.max(lean, 0), curl = Math.min(lean, 0), tilt = a => up.clone().multiplyScalar(Math.cos(a)).addScaledVector(out, Math.sin(a) * (cross > .5 ? 0 : 1)).addScaledVector(F, cross > .1 ? cross * .7 : 0).normalize();
-      /* chest and head turn to the middle of the sail wherever the boom is */
-      const sail = V(1.10 - Math.cos(boat.boom) * 1.1, 1.95, Math.sin(boat.boom) * 1.1).sub(root).setY(0).normalize(), T = F.clone().lerp(sail, .6 * (1 - cross)).normalize();
-      this.aim('Hips', tilt(back + curl * .45), F, root); this.aim('Spine', tilt(back * .92 + curl * .8 - .07), F.clone().lerp(T, .5).normalize()); this.aim('Chest', tilt(back * .84 + curl * 1.1 - .13), T);
-      const hd = tilt(back * .38 + curl * .45 - .03), look = sail.clone().lerp(V(1, 0, 0), cross).setY(.28 + .12 * hike).normalize(); this.aim('Neck', tilt(back * .62 + curl * .8 - .10), T.clone().lerp(look, .4)); this.aim('Head', hd, look.addScaledVector(hd, -look.dot(hd)).normalize());
-      for (const c of 'LR') {                                       // feet under the hiking strap
-        const e = c === 'L' ? 1 : -1, fx = -.56 + e * s * .13 + .02;
-        this.limb('Thigh' + c, 'Shin' + c, 'Foot' + c, V(fx, .164, s * .075 * (1 - cross)), V(e * s * .16, 1, s * .1), 1, V(e * s * .12, .06, -s), up);
-      }
-      /* the hands work in front of the lifejacket: the aft one on the extension, near its end when he is out, the other on the mainsheet */
-      const C = this.b.Chest, fwd = s > 0 ? 'R' : 'L', aft = s > 0 ? 'L' : 'R', along = V(0, 1, 0).applyQuaternion(C.Q), front = F.clone().addScaledVector(along, -F.dot(along)).normalize(), by = (x, f, y) => C.P.clone().add(V(x, 0, 0)).addScaledVector(front, f).addScaledVector(along, y);
-      if (front.y < 0) front.y *= .2;                                  // crouched he still holds them above his knees
-      const pull = (boat.ctl.sheet - (this.ls ?? boat.ctl.sheet)); this.ls = boat.ctl.sheet; this.pull = lerp(this.pull || 0, clamp(pull / Math.max(dt, .004) * .25, -.16, .16), k);
-      const ha = by(lerp(-.27, -.12, cross) + .06 * (1 - hike), .33, lerp(.02, -.04, hike)), dir = ha.clone().sub(tillerEnd); if (dir.length() > 1.12) ha.copy(tillerEnd).addScaledVector(dir.normalize(), 1.12);
-      const hf = by(.13, .32, lerp(.05, -.04, hike) + this.pull * .8).lerp(ratchet, .10);
-      this.handA.copy(this.hold(aft, ha, tillerEnd, V(-.6, -1, s * .4))); this.handF.copy(this.hold(fwd, hf, ratchet, V(.5, -1, s * .4)));
-      const h = this.b['Hand' + fwd].Q, thumb = V(0, 0, fwd === 'L' ? 1 : -1).applyQuaternion(h), palm = V(1, 0, 0).applyQuaternion(h), P = (a, b, c) => this.handF.clone().addScaledVector(thumb, a).addScaledVector(palm, b).add(V(0, 0, -s * c));
-      this.tail = [...curve([P(.05, 0, 0), P(.085, .012, .015), P(.075, .035, .06), P(.02, .05, .13), P(-.10, .05, .17), V(-.27, .16, -s * .12), V(-.23, .100, -s * .10), V(-.16, .0935, -s * .04)], 18), knot(V(-.17, .095, s * .06), 2.1)];      // the spare sheet comes out past the thumb and hangs to the floor
-      this.head.copy(V(.10, .045, 0).applyQuaternion(this.b.Head.Q)).add(this.b.Head.P);      // his eyes
+    /** A value that follows its target without a jolt, however long the frame: critically damped, w is its quickness. */
+    ease(k, to, w, dt) {
+      const o = this.v[k] || (this.v[k] = { x: to, d: 0 }); if (this.fresh) { o.x = to; o.d = 0; }
+      const a = o.x - to, c = o.d + w * a, e = Math.exp(-w * dt); o.x = to + (a + c * dt) * e; o.d = (o.d - w * c * dt) * e; return o.x;
     }
+    /** Where he is on his way across. a: the side he left, q: 0 seated there to 1 seated on the other side, w: 0 to 1 the hands change over once he sits.
+     *  He goes when the boom does. When it swings fast, as in a gybe, he is already off the deck and low as it comes. */
+    move(b, dt) {
+      const want = b.body === 1 ? b.bodySide : b.face, turn = this.ease('turn', clamp((b.boom - (this.lb ?? b.boom)) / Math.max(dt, .004), -5, 5), 18, dt); this.lb = b.boom; this.turn = turn;
+      if (this.fresh) { this.a = want; this.go = this.q = this.vq = this.w = this.wait = 0; }
+      const over = want !== this.a, soon = !over && b.body !== 1 && b.boom * this.a < 0 && turn * this.a > .35 && -b.boom * this.a / (turn * this.a) < .5;
+      this.wait = over ? this.wait + dt : 0;                          // a boom that only shakes about the middle leaves him where he is
+      const back = this.go === 0, go = this.go = this.q > .4 && this.q < 1 ? back && !(over && this.q > .6) ? 0 : 1 : over && (Math.abs(b.boom) > .06 || this.wait > .15 || this.q > .02) ? 1 : soon ? .30 : 0;      // past the middle he finishes what he has begun
+      if (this.q === 1) {                                             // seated on the new side
+        if (!over && this.w < .35) { this.w = Math.max(0, this.w - dt / .5); if (!this.w) { this.q = .999; this.go = 0; } }
+        else if ((this.w += dt / .95) >= 1) { this.a = -this.a; this.q = this.vq = this.w = 0; [this.v.in, this.v.out] = [this.v.out, this.v.in]; }
+        return;
+      }
+      const v = clamp((go - this.q) * 9, -.95, .95); this.vq += (v - this.vq) * (1 - Math.exp(-dt * 12)); this.q = clamp(this.q + this.vq * dt, 0, 1);
+      if (go === 1 && this.q > .985) { this.q = 1; this.vq = 0; } if (!go && this.q < .004) this.q = this.vq = 0;
+    }
+    /** How he sits with his weight t metres out from the middle: hips across the boat, and how far he leans out. His seat stays on the deck; in light air he bends inwards, in a breeze he hangs outside the gunwale. */
+    seat(t) { return { z: .475 + .085 * smooth(.1, .5, t) + .225 * smooth(.5, 1.12, t), lean: -.30 + .36 * smooth(-.2, .45, t) + .84 * smooth(.45, 1.12, t) }; }
+    /** Height of the hips when he sits at z: on the side deck, and with the thighs across the gunwale further out. */
+    onDeck(z) { return .3945 - .105 * (z - .45) - .02 * smooth(.62, .85, z); }
+
+    /* The order of the movements follows the Laser training manual (chapter 8), ilcasailing.org/tacking-a-laser and lasersailingtips.com: weight aft and in, the back foot over the strap and across,
+     * turn facing forward, duck under the boom, sit down, feet under the strap, and only then change hands, the tiller hand having come round behind the back. On a run he sits forward, the front foot against the end of the cockpit. */
+    pose(boat, tillerEnd, ratchet, dt, boom) {
+      const off = boat.capsized > 0 && Math.abs(boat.heel) > .85, far = !this.at || Math.hypot(boat.x - this.at[0], boat.z - this.at[1]) > 4; this.at = [boat.x, boat.z];
+      if (off !== this.off || far) { if (!far) { this.old = Object.values(this.b).map(b => [b.bone, b.bone.quaternion.clone(), b.bone.position.clone()]); this.fade = 0; } this.fresh = !off; } this.off = off;
+      if (off) { this.standOnBoard(boat); this.blend(dt); return; }      // off the boat: the mainsheet has been let go
+      this.move(boat, dt);
+      const { a, q, w } = this, sm = smooth, mix = (A, B, k) => A.clone().lerp(B, k), up = V(0, 1, 0), bez = (A, B, C, E, t) => { const u = 1 - t; return A.clone().multiplyScalar(u * u * u).addScaledVector(B, 3 * u * u * t).addScaledVector(C, 3 * u * t * t).addScaledVector(E, t * t * t); };
+      const cross = sm(.06, .34, q) * (1 - sm(.66, .94, q)), run = this.ease('run', sm(.65, 1.15, Math.abs(boat.boom)), 2.5, dt), aft = this.ease('aft', sm(3, 5.2, boat.u), 1.5, dt);
+      const t0 = this.ease('in', clamp(boat.crewY * a, -.25, 1.16), 6, dt), t1 = this.ease('out', clamp(-boat.crewY * a, -.25, 1.16), 6, dt), S0 = this.seat(t0), S1 = this.seat(t1);
+      /* hips: along the side deck, back and low through the cockpit, down on the other deck */
+      const eh = sm(.15, .82, q), z = a * lerp(S0.z, -S1.z, eh), ay = Math.abs(z), X = t => lerp(-.46 - .05 * sm(.5, 1.1, t), -.40, run) - .14 * aft, xs = lerp(X(t0), X(t1), eh), lift = sm(.10, .36, q) * (1 - sm(.62, .86, q));
+      const root = V(lerp(xs, -.76, sm(.08, .44, q) * (1 - sm(.54, .92, q))), lerp(this.onDeck(Math.max(ay, .45)), .47, lift), z);
+      /* he turns through forward: head first, then shoulders, then hips. Ducking he folds towards the bow: bending inwards would bring his head against the boom */
+      const side0 = lerp(1.28, .85, run), yaw = e => { const g = a * side0 * (2 * e - 1); return V(Math.cos(g), 0, Math.sin(g)); }, F = yaw(sm(.16, .84, q)), fold = (this.duck || 0) * (1 - sm(.15, .62, q)), Fc = yaw(1 - (1 - sm(.10, .78, q)) * (1 - .30 * fold)), el = Math.PI * sm(.14, .84, q) + 1.15 * fold, out = V(-Math.sin(el), 0, a * Math.cos(el));
+      const heel = clamp(boat.heel, -.45, .45), sky = V(0, Math.cos(heel), -Math.sin(heel)), tilt = (l, k) => mix(up, sky, k).multiplyScalar(Math.cos(l)).addScaledVector(out, Math.sin(l)).normalize();      // his back and head stay upright when the boat heels
+      const UP = [0, .3, .5, .6, .85].map(k => k * (1 - .6 * (this.duck || 0))), bends = l => { const o = Math.max(l, 0), c = Math.min(l, 0); return [o + c * .45, o * .92 + c * .8 - .07, o * .84 + c * 1.05 - .13, o * .62 + c * .8 - .10, o * .38 + c * .42 - .03]; };
+      /* under the boom: bend until the back and the cap are clear of it */
+      let lean = lerp(S0.lean, S1.lean, sm(.1, .9, q)); lean = lerp(lean, -.75, cross);
+      if (boom) {
+        const L = [.139, .207, .213, .102, .215], tops = l => { const B = bends(l), p = root.clone(); let back; B.forEach((x, i) => { p.addScaledVector(tilt(x, UP[i]), L[i]); if (i === 2) back = p.clone().addScaledVector(up, .18 * Math.abs(Math.sin(x)) + .02); }); return [p, back]; };
+        const rel = p => { const d = p.clone().sub(boom.M); return [d.dot(boom.dir), d.dot(boom.side)]; }, free = p => boom.under(clamp(rel(p)[0], 0, 2.7)) - .05 - p.y;
+        const [d, l] = rel(tops(lean)[0]), l2 = l - this.turn * .40 * d, near = l * l2 < 0 ? 0 : Math.min(Math.abs(l), Math.abs(l2)), duck = this.ease('duck', d > 0 && d < 2.9 ? Math.max(cross, 1 - sm(.32, .55, near)) : 0, 13, dt);
+        if (duck > .01) { let lo = -1.35, hi = lean; const clear = x => tops(x).every(p => free(p) > 0); if (!clear(hi)) { for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; clear(m) ? lo = m : hi = m; } lean = lerp(lean, lo, duck); } }
+        this.duck = duck;
+      }
+      const B = bends(lean), sail = V(1.10 - Math.cos(boat.boom) * 1.1, 1.95, Math.sin(boat.boom) * 1.1).sub(root).setY(0).normalize(), still = 1 - cross, T = mix(Fc, sail, .5 * still).normalize();      // chest and head turn to the middle of the sail wherever the boom is
+      const lay = new THREE.Quaternion(), put = (n, dir, face) => this.aim(n, dir, face.clone().setY(0).normalize().applyQuaternion(lay.setFromUnitVectors(up, dir)), root);      // the way he faces is tilted along with him, so that no bend can turn him round
+      put('Hips', tilt(B[0], UP[0]), F); put('Spine', tilt(B[1], UP[1]), mix(F, T, .5)); put('Chest', tilt(B[2], UP[2]), T);
+      const look = mix(sail, yaw(sm(.02, .66, q)), Math.max(cross, .35 * run)); put('Neck', tilt(B[3], UP[3]), mix(T, look, .45)); put('Head', tilt(B[4], UP[4]), look);
+
+      /* feet: under the strap when seated. The old back foot leads across and becomes the front one */
+      const strap = (s, e, x) => { const r = e > 0 ? run : 0; return { p: V(lerp(x + e * .13, x + .055, r), lerp(.164, .172, r), s * lerp(.045, .10, r)), d: V(lerp(e * .12, .95, r), lerp(.06, .30, r), -s * lerp(1, .12, r)).normalize() }; };
+      const x0 = X(t0), x1 = X(t1), foot = c => {
+        const lead = (c === 'L') === (a > 0), from = strap(a, lead ? -1 : 1, x0), to = strap(-a, lead ? 1 : -1, x1), out0 = from.p.clone().add(V(0, .03, a * .13)), in1 = to.p.clone().add(V(0, .06, -a * .14));
+        if (lead) { const m = V(-.64, .164, -a * .17), dm = V(1, 0, -a * .25).normalize(), k = sm(.05, .36, q), n = sm(.70, .95, q); return k < 1 ? { p: bez(from.p, out0, m.clone().add(V(0, .26, a * .06)), m, k), d: mix(from.d, dm, sm(.12, .40, q)).normalize() } : { p: bez(m, m.clone().add(V(.05, .12, -a * .03)), in1, to.p, n), d: mix(dm, to.d, n).normalize() }; }
+        const dm = V(1, 0, a * .1).normalize(), k = sm(.42, .74, q); return { p: bez(from.p, out0.setY(.26), in1.setY(.36), to.p, k), d: q < .5 ? mix(from.d, dm, sm(.16, .5, q)).normalize() : mix(dm, to.d, sm(.5, .78, q)).normalize() };
+      };
+      for (const c of 'LR') {
+        const f = foot(c), U = this.b['Thigh' + c], h = U.off.clone().applyQuaternion(this.b.Hips.Q).add(this.b.Hips.P), d = f.p.clone().sub(h), H = V(d.x, 0, d.z), ahead = H.dot(F), R = V(-F.z, 0, F.x).multiplyScalar(c === 'R' ? 1 : -1);
+        this.limb('Thigh' + c, 'Shin' + c, 'Foot' + c, f.p, F.clone().multiplyScalar(Math.max(-d.y, .02)).addScaledVector(up, Math.max(ahead, .05)).normalize().addScaledVector(R, .30 - .20 * sm(.6, 1.1, Math.max(t0, t1))), 1, f.d, mix(up, F, .0));      // the knee folds square to the line from hip to foot, so it never swings round
+      }
+
+      /* hands: they work in front of the lifejacket, the back one on the extension, the front one on the sheet. Their places hang from the shoulders, a bent arm away; when he is folded up they hang down before his knees */
+      const C = this.b.Chest, ax = (x, y, z) => V(x, y, z).applyQuaternion(C.Q), front = ax(1, 0, 0), right = V(-Fc.z, 0, Fc.x), lat = c => right.clone().multiplyScalar(c === 'R' ? 1 : -1), folded = sm(.05, .75, -front.y);
+      const c1 = a > 0 ? 'L' : 'R', c2 = a > 0 ? 'R' : 'L', hike = sm(.5, 1.1, Math.max(t0, t1)), shoulder = c => this.b['UpperArm' + c].off.clone().applyQuaternion(C.Q).add(C.P), low = (c, s = -.05, f = .20) => shoulder(c).addScaledVector(lat(c), s).addScaledVector(Fc, f).add(V(0, -.26, 0));
+      const at = (c, s, f, y, to) => shoulder(c).add(ax(f, y, c === 'R' ? s : -s)).lerp(to, folded), by = (c, s, f, y) => root.clone().addScaledVector(lat(c), s).addScaledVector(Fc, f).add(V(0, y, 0));
+      const pull = boat.ctl.sheet - (this.ls ?? boat.ctl.sheet); this.ls = boat.ctl.sheet; const haul = this.ease('haul', clamp(pull / Math.max(dt, .004) * .25, -.13, .13), 9, dt);
+      const tiller = c => at(c, .046 - .05 * hike, .242, lerp(-.197, -.087, hike), low(c, .12, .03)), sheet = c => at(c, -.084, .232, lerp(-.057, -.147, hike) + haul, low(c)).lerp(ratchet, .10);
+      const reach = p => { const d = p.clone().sub(tillerEnd), l = d.length(); return l > 1.12 ? tillerEnd.clone().addScaledVector(d, 1.12 / l) : p; };
+      const back = by(c1, -.02, -.20, .13), kb = sm(.52, .92, q), ka = sm(.08, .42, q);
+      const t1c = tiller(c1), hip = by(c1, .31, -.06, .16);
+      let A1 = reach(mix(bez(t1c, t1c.clone().addScaledVector(lat(c1), .20), hip.clone().addScaledVector(lat(c1), .10).addScaledVector(Fc, .14), hip, ka), back, kb)), F2 = mix(sheet(c2), low(c2), cross), from1 = tillerEnd, from2 = ratchet, held = 0, given = 0;
+      if (w > 0) {                                                    // the sheet hand takes the extension too, the other lets go, comes round and takes the sheet
+        const g = tillerEnd.clone().addScaledVector(unit(tillerEnd, A1), A1.distanceTo(tillerEnd) - .17), end = reach(tiller(c2)), L2 = lat(c2), L1 = lat(c1), k1 = sm(0, .36, w), k2 = sm(.40, .86, w), k3 = sm(.42, .90, w);
+        F2 = w < .4 ? mix(F2, g, k1) : bez(g, g.clone().addScaledVector(L2, .12).add(V(0, .26, 0)), end.clone().addScaledVector(L2, .16).add(V(0, .20, 0)), end, k2);
+        if (w > .42) { held = 1; A1 = bez(back, back.clone().addScaledVector(L1, .34), sheet(c1).addScaledVector(L1, .28).add(V(0, -.06, 0)), sheet(c1), k3); }
+        from2 = mix(ratchet, tillerEnd, sm(.08, .36, w)); from1 = mix(tillerEnd, ratchet, sm(.46, .80, w)); given = sm(.68, .84, w);
+      }
+      const elbow = (c, k) => lat(c).multiplyScalar(.6 - .1 * k).addScaledVector(Fc, -.4 - .6 * k).add(V(0, -1 + .75 * k, 0)), H1 = this.hold(c1, A1, from1, elbow(c1, kb * (1 - sm(.42, .8, w))), dt), H2 = this.hold(c2, F2, from2, elbow(c2, 0), dt);
+      this.handA.copy(held ? H2 : H1); this.handF.copy(H2).lerp(H1, given);
+      const hq = this.b['Hand' + (given > .5 ? c1 : c2)].Q, ks = this.fresh || !this.thumb ? 1 : 1 - Math.exp(-dt * 12), th = V(0, 0, (given > .5 ? c1 : c2) === 'L' ? 1 : -1).applyQuaternion(hq), pa = V(1, 0, 0).applyQuaternion(hq); this.thumb = this.thumb ? this.thumb.lerp(th, ks) : th; this.palm = this.palm ? this.palm.lerp(pa, ks) : pa;
+      const sd = a * Math.cos(Math.PI * eh), P = (x, y, c) => this.handF.clone().addScaledVector(this.thumb, x).addScaledVector(this.palm, y).addScaledVector(F, c);
+      this.tail = [...curve([P(.05, 0, 0), P(.085, .012, .015), P(.075, .035, .06), P(.02, .05, .13), P(-.10, .05, .17), V(-.27, .16, -sd * .12), V(-.23, .100, -sd * .10), V(-.16, .0935, -sd * .04)], 18), knot(V(-.17, .095, sd * .06), 2.1)];      // the spare sheet comes out past the thumb and hangs to the floor
+      this.head.copy(V(.10, .045, 0).applyQuaternion(this.b.Head.Q)).add(this.b.Head.P);      // his eyes
+      this.fresh = false; this.blend(dt);
+    }
+    /** From the daggerboard into the boat and back: the last pose fades into the new one. */
+    blend(dt) { if (!this.old) return; const k = smooth(0, .7, this.fade += dt); if (k >= 1) { this.old = null; return; } for (const [bone, q, p] of this.old) { bone.quaternion.copy(q.clone().slerp(bone.quaternion, k)); bone.position.copy(p.clone().lerp(bone.position, k)); } }
   }
 
   /* The sailor's kit is painted in one pair of colours; the red and blue of the roughness map say where the lifejacket's and the wetsuit's own go instead, with the same light and shade. */
@@ -287,14 +358,15 @@
       this.t += dt; const t = this.t, sh = b.shape;
       this.g.position.set(b.x, b.y + .10 * Math.abs(Math.sin(b.heel)), b.z); this.g.rotation.set(b.heel, Math.PI / 2 - b.heading, b.pitch); this.g.updateMatrixWorld(true);
       this.wake.update(dt, b);
-      if (!full) return; if (this.opt.rig !== b.rig.id) { this.opt.rig = b.rig.id; this.paint(); }
+      if (!full) { this.lag = (this.lag || 0) + dt; return; } dt += this.lag || 0; this.lag = 0;      // a boat far away is drawn every third time
+      if (this.opt.rig !== b.rig.id) { this.opt.rig = b.rig.id; this.paint(); }
       /* spars */
       const p = V(), cut = 6.12 - b.rig.mast, tall = y => y > 2.8 ? y - cut : y > 1.2 ? 1.2 + (y - 1.2) * (1 - cut / 1.6) : y;   // a smaller rig has a shorter lower mast
       const mc = Math.cos(b.boom), ms = Math.sin(b.boom);            // nothing stays the mast, so it turns in its step with the boom
       for (const { g, p0 } of this.mastParts) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) { const y = tall(p0[i + 1]); this.mastAt(y, b, p); a[i] = p0[i] * mc + p0[i + 2] * ms + p.x - 1.12; a[i + 1] = y; a[i + 2] = p0[i + 2] * mc - p0[i] * ms + p.z; } g.attributes.position.needsUpdate = true; }
       /* the boom turns with the mast, about its middle. d: metres aft of that, y above the boom's middle, s to starboard of it */
       const sb = ms, cb = mc, dir = V(-cb, 0, sb), side = V(sb, 0, cb), bs = b.boom >= 0 ? 1 : -1, M = this.mastAt(GOOSE, b);
-      this.down += (sh.down * (1 - smooth(11 * D, 20 * D, Math.abs(b.boom))) - this.down) * (1 - Math.exp(-dt * 10));
+      this.down += (sh.down * (1 - smooth(11 * D, 20 * D, Math.abs(b.boom))) * (1 - .9 * this.sailor.duck) - this.down) * (1 - Math.exp(-dt * 10));
       const dn = this.down, rise = -.112 * dn + (1 - dn) * (1 - Math.min(1, sh.leech)) * (.05 + .07 * Math.min(1.2, b.load)) + .015 * (1 - dn), sr = Math.sin(rise), cr = Math.cos(rise);
       const onBoom = (d, y = 0, s = 0) => M.clone().addScaledVector(dir, d * cr - y * sr).addScaledVector(side, s).setY(M.y + d * sr + y * cr - this.bow * (d / 2.6) ** 2);
       /* tight traveller: its block slides along the line to the corner under the boom, and is only lifted a little by the sheet */
@@ -316,7 +388,7 @@
       this.boom.position.copy(M); this.boom.rotation.set(0, b.boom, -rise);
       this.rudder.rotation.y = b.rudder; { const k = LIFT * (1 - b.ctl.board); this.board.position.set(Math.sin(RAKE) * k, Math.cos(RAKE) * k, 0); }
       const tl = .985, te = V(-2.145 + Math.cos(b.rudder) * tl, TILL + .043, -Math.sin(b.rudder) * tl), rat = V(-.03, .39, 0);
-      this.sailor.pose(b, te, rat, dt);
+      this.sailor.pose(b, te, rat, dt, { M, dir, side, under: d => onBoom(d, -.045).y });
       this.ext.position.copy(te); this.ext.quaternion.setFromUnitVectors(V(1, 0, 0), this.sailor.handA.clone().sub(te).normalize());
       this.shapeSail(b, dt, t, bs, rise);
       this.rigging(b, { M, dir, side, onBoom, T, over, tw });
