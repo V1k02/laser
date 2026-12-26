@@ -102,7 +102,7 @@
   const LIST = PARTS.filter(p => p.id), GROUPS = PARTS.filter(p => p.group).map(p => p.group);
   { let g = ''; for (const p of PARTS) p.group ? g = p.group : p.in = g; }
 
-  let G, S, on = false, pick = null, over = null, want = {}, ctl = {}, seen = null, wander = true;
+  let G, S, from = false, on = false, pick = null, over = null, want = {}, ctl = {}, seen = null, wander = true;
   const cam = { az: -128, el: 12, size: 1, to: null, T: null, off: [0, 0], free: [1, 1], zoom: 1, pan: [0, 0, 0], home: true };
 
   /* ---------- the room and the boat in it ---------- */
@@ -242,13 +242,14 @@
   window.Parts = {
     LIST,
     get on() { return on; },
-    open(game) {
+    open(game, home) {
+      from = home; $('pback').textContent = home ? tr`Main menu` : tr`Training`;
       G = game; if (!S) { build(game); hands(); seen = new Set(); }
       const v = S.view, o = game.view.opt; v.b = new P.Boat({ rig: game.me.rig.id, heading: Math.PI / 2 }); Object.assign(v.b, { u: 0, aws: 5, load: .45, boom: .2, st: v.b.st.map(q => ({ ...q, fill: 1, sep: 0, dir: 1 })) }); v.setNumber(o.number, o.nat);
       ctl = { ...REST }; pick = over = null; wander = true; Object.assign(cam, { az: -128, el: 12, to: null, zoom: 1, pan: [0, 0, 0], home: true, T: null, d: undefined, jump: true }); S.light.castShadow = game.world.light.castShadow; S.scene.environment = game.world.env;
       $('levels').hidden = true; $('parts').hidden = false; on = true; list(); light(); game.sound.update({ aws: 0, u: 0, flap: 0 }, 0); $('pbody').querySelector('h3').focus({ preventScroll: true });
     },
-    close() { on = false; $('parts').hidden = true; G.openSchool(true); },
+    close() { on = false; $('parts').hidden = true; if (!from) G.openSchool(true); },
     key(e) { if (e.code === 'Escape') pick ? choose(null) : this.close(); else if (e.target.id !== 'pslide' && (e.code === 'ArrowRight' || e.code === 'ArrowLeft')) { e.preventDefault(); step(e.code === 'ArrowRight' ? 1 : -1); } },
     frame(dt) {
       rig(dt); look(dt); S.rest = (S.rest || 0) - dt; if (S.mouse && !TOUCH && S.rest <= 0) { S.rest = .08; const p = find(...S.mouse); S.mouse = null; if (p !== over) { over = p; light(); $('pview').style.cursor = p ? 'pointer' : ''; } }

@@ -61,6 +61,12 @@ Four groups are sailed among other boats. Right of way covers the Racing Rules o
 
 Boats take each other's wind everywhere, in races too. The shadow lies opposite the *apparent* wind of the boat that makes it, ten boat lengths long in light air and five in a strong wind, and a boat close ahead to leeward heads you. In training the shadow is drawn on the water in red. See `shadow` and `spoil` in `js/physics.js`.
 
+## The club
+
+The main menu is a small sailing club by a lake that you walk around in: W A S D or the arrow keys, or click where you want to go; drag to look around. On a phone, tap the ground, or put a thumb at the bottom left to walk. What you can use carries a label: your own rigged boat on its trolley (Set sail), the hull on trestles (Boat parts), the chalkboard (wind), and in the clubhouse the race calendar, the training board, the notice board (How to sail), the computer (Profile), the radio (Race online), the panel by the door (Settings) and the bell. The boards show your own times, stars and wind. The Menu button lists everything without walking.
+
+Settings, Screen, Main menu switches between the club and the simple menu. The simple menu also comes by itself if the club cannot load, on a connection that asks to save data, and when the page is opened as a file. The club loads about 8 MB the first time, about 4 MB on a phone.
+
 ## Code
 
 - `js/physics.js`: wind, waves, sail shape and boat dynamics. The sail is split into seven strips, each with its own depth, draft position, twist and angle of attack.
@@ -80,9 +86,13 @@ Boats take each other's wind everywhere, in races too. The shadow lies opposite 
 - `js/club.js`: the profile pages.
 - `js/rooms.js`: online races: the room, the messages between browsers, the shared clock and the other players' boats.
 - `js/online.js`: accounts, saving to the account, players and clubs. `js/firebase-config.js` names the Firebase project; `firestore.rules` decides who may read and write what.
+- `js/marina.js`: draws the club. It unpacks `club/`, adds the baked light to Three.js materials, and draws the sun with one still shadow map, the water with its mirror image, haze, light shafts, flags, and the glow around bright things. It is only started when the club is shown.
+- `js/ashore.js`: the player in the club: walking (a grid of floor heights, and the shortest way on it), the things to use, what is written on the boards, the menu and the loading screen.
+- `club/`: what `blender/club` makes: `club.bin.gz` (geometry), `club.json` (what is where), light maps, and textures in two sizes, `hi` for computers and `lo` for phones.
 - `blender/build_models.py`: builds every model and exports `models.glb`. The fittings, foils and spars follow the measurement diagrams of the ILCA class rules. It prints where the fixed fittings ended up (`DECKBLOCK`, `CLEAT`, `SHEETEYE`, `TRAVEYE`, `BOARD`, `TAILS`); if they move, copy the numbers to `AT` and `TAIL` in `js/rig.js`. The cockpit and the slope in front of it are cut in one piece (`build_cockpit_cut`), and `build_edge` rolls the deck over the sides. The wind vane is two objects, the clamp and the arrow; its place (`VANE_X`, `VANE_Z`) is repeated as `VANE` in `js/rig.js`.
 - `blender/sailor.py`: the sailor, called by `build_models.py`. It poses the body in `sailor_base.npz`, cuts and sews the kit around it (wetsuit, lifejacket, gloves, boots, cap, glasses, watch), then paints one 2048 pixel picture for all of it: colour, normals, roughness, and two masks that tell the game where the lifejacket and wetsuit take the colours of the boat. The pictures are left in `blender/textures` to look at. The outlines at the top of the kit section are in metres on the standing figure; change one and rebuild.
 - `blender/make_sailor_base.py`: makes `sailor_base.npz` and `sailor_skin.jpg`: an athletic man of 1.80 m from the MakeHuman base mesh and skin, both public domain (CC0). Only needed to change his build or face; the file says where to get the sources.
+- `blender/club/`: builds the club. `kit.py` has the building blocks and materials, `site_.py` the ground, quay, slipway and jetty, `house.py` the clubhouse, `boats.py`, `props.py` and `trees.py` the rest. `bake.py` works out the light of the sky, the lamps and everything they reach, `sky.py` paints the far shore, `pack.py` and `pack.mjs` write `club/`.
 - `js/rig.js`, `Sailor`: how he sits, hikes, crosses the boat and holds the sheet and the extension. Hands close round the rope or the extension and the arm follows (`hold`).
   - He sits on the side deck in all conditions and moves out to the gunwale to hike (`seat`, `onDeck`).
   - A tack or gybe is one continuous movement (`move` counts it from 0 to 1, `pose` draws it): he stays on the deck until the boom comes, ducks under it, steps across facing forward with the extension behind his back, sits down on the new side and only then swaps hands. It follows [ILCA](https://ilcasailing.org/tacking-a-laser/), the [Laser training manual](https://www.callalajuniorsailingschool.org/Laser_manual.pdf) and [Rooster](https://europe.roostersailing.com/blogs/technique-tips/tacking-the-technical-stuff).
@@ -115,6 +125,7 @@ node tests/replay.js             # a recorded race: the gains and losses add up 
 node tests/names.js              # no method is overwritten by a value of the same name
 node tests/lang.js               # every text has a Slovak translation, and none is left over
 node tests/rooms.js              # online races: a room and a whole race over slow links, with clocks that disagree
+node tests/club.js 8123 en       # the club in a browser: every place can be walked to and opens (needs Playwright, and a web server on that port)
 node tests/register.js           # accounts: merging two devices, points, clubs
 npx firebase-tools emulators:exec --project demo-catspaw "node tests/register.js"   # the same, and attacks on firestore.rules (needs Java)
 node tests/make_targets.js > js/targets.js   # after changing the physics: target speeds for each sail
@@ -127,3 +138,17 @@ blender --background --factory-startup --python blender/build_models.py -- blend
 node tests/pack.js
 node tests/make_targets.js > js/targets.js
 ```
+
+To rebuild the club (Blender 5 as a Python module, about half an hour, most of it light):
+
+```
+pip install bpy pillow numpy; (cd some/folder && npm install sharp meshoptimizer)
+export CLUB_SRC=some/folder/src CLUB_OUT=some/folder/out CLUB_NPM=some/folder; mkdir -p $CLUB_OUT; cd blender/club
+python3 fetch.py                  # textures, props and sky, about 115 MB
+python3 build_club.py model leaves
+python3 build_club.py look house 32 960   # a picture, to check
+python3 build_club.py bake 224 256
+python3 build_club.py export; node pack.mjs; python3 sky.py
+```
+
+The textures, some of the props (life jackets, sofa, chairs, picnic tables, plants, lamps and others) and the sky of the club are from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com), all CC0.
