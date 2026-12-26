@@ -762,7 +762,7 @@
     'Pull the rope towards you and down into the jaws to lock it. Pull it up and out to let it go.': 'Potiahni lano k sebe a dole do čeľustí, zasekne sa. Potiahni ho hore a von, uvoľní sa.',
     'Bow eye': 'Oko na prove',
     'A loop at the front of the boat, usually made of plastic.': 'Oko na prednom konci lode, zvyčajne z plastu.',
-    'Tie the bow to the trailer here, so the boat cannot slip off. The rope for towing goes here too, and sometimes the elastic that holds the daggerboard.': 'Tu priviaž loď k prívesu, aby sa nezošmykla. Patrí sem aj vlečné lano a niekedy sa sem uväzuje guma na plutvu.',
+    'Tie the bow to the trailer here, so the boat cannot slip off. Sometimes the elastic that holds the daggerboard goes here too. Do not tow the boat by it, it can tear out. For a tow, tie the mainsheet around the bottom of the mast.': 'Tu priviaž loď k prívesu, aby sa nezošmykla. Niekedy sa sem uväzuje aj guma na plutvu. Loď zaň neťahaj, môže sa vytrhnúť. Pri vlečení uviaž oťaž okolo spodku sťažňa.',
     'Steering and foils': 'Kormidlo a plutva',
     'Tiller': 'Páka kormidla',
     'Left#to': 'Vľavo',

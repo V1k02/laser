@@ -29,7 +29,7 @@
     { id: 'cleats', name: tr`Cleats and deck blocks`, src: [h('Steel BlackPlastic', (x, y, z) => x > .6 && x < 1.04 && Math.abs(z) < .06)], at: () => V(.665, .385, .024), view: [1.1, -130, 45],
       does: tr`The blocks lead the outhaul and the cunningham back to you. The cleats grip the ropes and hold them.`, use: tr`Pull the rope towards you and down into the jaws to lock it. Pull it up and out to let it go.` },
     { id: 'eye', name: tr`Bow eye`, src: [h('BlackPlastic', x => x > 1.7)], at: () => V(1.81, .41, 0), view: [1.1, -50, 28],
-      does: tr`A loop at the front of the boat, usually made of plastic.`, use: tr`Tie the bow to the trailer here, so the boat cannot slip off. The rope for towing goes here too, and sometimes the elastic that holds the daggerboard.` },
+      does: tr`A loop at the front of the boat, usually made of plastic.`, use: tr`Tie the bow to the trailer here, so the boat cannot slip off. Sometimes the elastic that holds the daggerboard goes here too. Do not tow the boat by it, it can tear out. For a tow, tie the mainsheet around the bottom of the mast.` },
 
     { group: tr`Steering and foils` },
     { id: 'tiller', name: tr`Tiller`, src: [of('Rudder', 'Carbon BlackPlastic Rope')], at: v => v.rudder.localToWorld(V(.62, .35, 0)), view: [2.5, -158, 34], ctl: 'tiller', ends: [tr`Left#to`, tr`Right#to`],
