@@ -329,7 +329,8 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
 @media(prefers-reduced-motion:reduce){#home>*,#brand path{animation:none}#sail{transition:none}}
 /* ---------- main menu, the club: js/ashore.js ---------- */
 body:is(.club,.ashoring) #home{visibility:hidden}
-#club{position:fixed;inset:0;z-index:5;touch-action:none;cursor:grab;overflow:hidden;color:#fff}#club.drag{cursor:grabbing!important}
+#club{position:fixed;inset:0;z-index:5;touch-action:none;overflow:hidden;color:#fff}
+#caim{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(16,45,56,.45);pointer-events:none;opacity:0}#club.aim #caim{opacity:1}#club.aim:has(.cpin.on) #caim{background:#ff8a5c;scale:1.6}
 body:has(:is(#levels,#regattas,#site,#parts):not([hidden])) #club{visibility:hidden}
 body.tuning #club>*{visibility:hidden}
 #cbar{position:absolute;left:var(--l);top:var(--t);display:flex;gap:7px;align-items:center}#cbar h1{pointer-events:none}#cbar button,#clist button{color:var(--ink)}#cbar button{min-height:40px}
@@ -409,8 +410,8 @@ body.tuning #club>*{visibility:hidden}
 </main>
 
 <main id="club" hidden aria-label="Sailing club">
-  <div id="cpins"></div><div id="cstick" aria-hidden="true"><i></i></div>
-  <p id="chint"><span class="keys">Click where you want to go, or walk with W A S D. Drag to look around.</span><span class="thumb">Tap where you want to go. Drag to look around.</span></p>
+  <div id="cpins"></div><div id="cstick" aria-hidden="true"><i></i></div><i id="caim" aria-hidden="true"></i>
+  <p id="chint"><span class="keys">Look with the mouse, walk with W A S D, click what you want to use. Esc opens the menu.</span><span class="thumb">Tap where you want to go. Drag to look around.</span></p>
   <section id="cwinds" class="pan" hidden role="dialog" aria-label="Wind"><h2>Wind</h2><div id="cwindset" role="radiogroup" aria-label="Wind"></div><button id="cwindok">Done</button></section>
   <button id="cuse" hidden></button>
   <div id="cbar"><h1>Catspaw</h1><button id="cmenu" aria-expanded="false" aria-controls="clist">Menu</button><button id="csnd" aria-pressed="false">Sound off</button><nav id="clist" hidden aria-label="Menu"></nav></div>

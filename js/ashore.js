@@ -40,7 +40,7 @@
     ];
     const door = { id: 'door', at: [-3, 4.9, -6.2], r: 0, stand: [-3, -10.4], name: tr`Clubhouse`, walk: 1 }, out = { id: 'out', at: [-3, 2.9, -8.5], r: 0, in: 1, stand: [-2.4, -4.6], name: tr`Outside`, walk: 1 };
     for (const t of [...THINGS]) { const s = nearest(t.stand[0], t.stand[1], 20); if (s >= 0) t.stand = mid(s); else console.warn('no place to stand:', t.id); } THINGS.push(door, out);
-    $('cpins').innerHTML = THINGS.map(t => `<button class="cpin" data-t="${t.id}" tabindex="-1" hidden><i></i><span>${t.name}</span></button>`).join(''); for (const e of $('cpins').children) { const t = THINGS.find(q => q.id === e.dataset.t); t.pin = e; e.onclick = () => choose(t); }
+    $('cpins').innerHTML = THINGS.map(t => `<button class="cpin" data-t="${t.id}" tabindex="-1" hidden><i></i><span>${t.name}</span></button>`).join(''); for (const e of $('cpins').children) { const t = THINGS.find(q => q.id === e.dataset.t); t.pin = e; e.onclick = () => { if (t.walk) grab(); choose(t); }; }
   }
   function choose(t) { used = true; winds(false); if (!t) return; const d = Math.hypot(t.at[0] - me.x, t.at[2] - me.z); if (!t.walk && d < (t.reach || REACH)) { path = null; face(t); return use(t); } walk(t.stand, t); }
   function face(t) { turn = [Math.atan2(-(t.at[0] - me.x), -(t.at[2] - me.z)), Math.atan2(t.at[1] - (me.y + EYE), Math.hypot(t.at[0] - me.x, t.at[2] - me.z))]; }
@@ -50,8 +50,8 @@
   function leaveFor(f) { const c = $('cfade'); if (RM) return f(); c.classList.add('on'); setTimeout(() => { f(); setTimeout(() => c.classList.remove('on'), 60); }, 380); }
 
   /* ---------- menu, wind, hints ---------- */
-  function list(open, byKey) { const l = $('clist'), b = $('cmenu'); l.hidden = !open; b.setAttribute('aria-expanded', open); if (open) { used = true; winds(false); if (byKey) l.querySelector('button').focus({ preventScroll: true }); } }
-  function winds(open, byKey) { const w = $('cwinds'); if (w.hidden === !open) return; w.hidden = !open; if (open) { list(false); const k = Math.round(G.wind.mean * 1.94384); for (const b of $('cwindset').children) b.setAttribute('aria-checked', +b.dataset.kn === k); if (byKey) ($('cwindset').querySelector('[aria-checked=true]') || $('cwindok')).focus({ preventScroll: true }); } }
+  function list(open, byKey) { const l = $('clist'), b = $('cmenu'); l.hidden = !open; b.setAttribute('aria-expanded', open); if (open) { used = true; winds(false); if (byKey) l.querySelector('button').focus({ preventScroll: true }); } sync(); }
+  function winds(open, byKey) { const w = $('cwinds'); if (w.hidden === !open) return; w.hidden = !open; if (open) { list(false); const k = Math.round(G.wind.mean * 1.94384); for (const b of $('cwindset').children) b.setAttribute('aria-checked', +b.dataset.kn === k); if (byKey) ($('cwindset').querySelector('[aria-checked=true]') || $('cwindok')).focus({ preventScroll: true }); } sync(); }
   function menu() {
     LIST = [['sail', tr`Set sail`, () => leaveFor(() => G.setSail(false))], ['race', tr`Race`, () => G.openRaces()], ['online', tr`Race online`, () => { G.openRaces(); window.Rooms.open(); }], ['school', tr`Training`, () => G.openSchool()], ['parts', tr`Boat parts`, () => window.Parts.open(G, true)], ['prof', tr`Profile`, () => window.Clubhouse.open(G)], ['wind', tr`Wind`, () => winds(true)], ['learn', tr`How to sail`, () => click('learn')], ['set', tr`Settings`, () => G.settings(true)]];
     $('clist').innerHTML = LIST.map(([id, n]) => `<button data-id="${id}">${n}</button>`).join('') + `<div role="radiogroup" aria-label="${tr`Language`}"><button role="radio" data-lang="en" aria-label="English" aria-checked="${LANG.now === 'en'}">EN</button><button role="radio" data-lang="sk" aria-label="Slovenčina" aria-checked="${LANG.now === 'sk'}">SK</button></div>`;
@@ -62,21 +62,37 @@
   }
   const sign = () => { $('csnd').setAttribute('aria-pressed', G.sound.on); $('csnd').textContent = G.sound.on ? tr`Sound on` : tr`Sound off`; };
 
+  /* ---------- the mouse looks around, as in a first-person game ----------
+     A click hands the mouse to the view (pointer lock): the cursor is gone and a dot marks what is aimed at. Before that, and where the browser refuses, the view follows the cursor as far as the window goes.
+     Any page or panel that needs the cursor gives it back (sync), and closing it takes it again. */
+  let mouse = false, held = false, wants = false, had = false, freed = 0, looked = -9, edge = 0;
+  const free = () => on && !covered() && ['settings', 'card', 'clist', 'cwinds'].every(i => $(i).hidden);
+  function grab() { const c = $('club'); if (held || !mouse || !c.requestPointerLock) return; try { c.requestPointerLock()?.catch?.(() => {}); } catch (e) { /* the view then follows the free cursor */ } }
+  function sync() { const w = free(); if (!w && held) document.exitPointerLock(); if (w === wants) return; wants = w; if (w && had) grab(); }
+  function look(dx, dy) { const k = .0023 * (S.cam.fov / 64), m = 150; me.yaw -= clamp(dx, -m, m) * k; me.pitch = clamp(me.pitch - clamp(dy, -m, m) * k, -1.35, 1.35); looked = S.t; turn = null; }
+  /** What the dot in the middle points at: the thing itself, or its label. */
+  function aim() { const x = innerWidth / 2, y = innerHeight / 2; return pick(x, y) || THINGS.find(t => !t.pin.hidden && Math.hypot(t.px - x, t.py - y) < 30) || null; }
+
   /* ---------- hands: mouse, finger, keys ---------- */
   function hands() {
     const c = $('club'), pads = () => matchMedia('(pointer:coarse)').matches;
     c.addEventListener('pointerdown', e => {
-      if (e.target !== c) return; list(false); winds(false); document.activeElement?.blur?.(); if (e.pointerType !== 'mouse' && stick.id === null && e.clientX < innerWidth * .42 && e.clientY > innerHeight * .42) { stick.id = e.pointerId; stick.x0 = e.clientX; stick.y0 = e.clientY; stick.x = stick.y = 0; stick.t = performance.now(); const s = $('cstick'); s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.classList.add('held'); c.setPointerCapture(e.pointerId); return; }
+      mouse = e.pointerType === 'mouse'; if (e.target !== c) return; const was = free(); list(false); winds(false); document.activeElement?.blur?.();
+      if (mouse) { if (e.button) return; if (held) { const t = aim(); t ? choose(t) : tapAt(innerWidth / 2, innerHeight / 2); return; } const t = was && pick(e.clientX, e.clientY); t ? choose(t) : grab(); return; }
+      if (e.pointerType !== 'mouse' && stick.id === null && e.clientX < innerWidth * .42 && e.clientY > innerHeight * .42) { stick.id = e.pointerId; stick.x0 = e.clientX; stick.y0 = e.clientY; stick.x = stick.y = 0; stick.t = performance.now(); const s = $('cstick'); s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.classList.add('held'); c.setPointerCapture(e.pointerId); return; }
       if (view.id !== null) return; view.id = e.pointerId; view.x = view.x0 = e.clientX; view.y = view.y0 = e.clientY; view.t = performance.now(); view.far = 0; view.touch = e.pointerType !== 'mouse'; c.setPointerCapture(e.pointerId); turn = null; c.classList.add('drag');
     });
     c.addEventListener('pointermove', e => {
       if (e.pointerId === stick.id) { const R = 52, dx = e.clientX - stick.x0, dy = e.clientY - stick.y0, l = Math.hypot(dx, dy), k = Math.min(1, l / R) / (l || 1); stick.x = dx * k; stick.y = dy * k; $('cstick').firstElementChild.style.transform = `translate(${stick.x * R}px,${stick.y * R}px)`; if (l > 8) { path = goal = null; used = true; } return; }
       if (e.pointerId === view.id) { const dx = e.clientX - view.x, dy = e.clientY - view.y, k = (view.touch ? .0052 : .0034) * (S.cam.fov / 60); view.x = e.clientX; view.y = e.clientY; view.far = Math.max(view.far, Math.hypot(e.clientX - view.x0, e.clientY - view.y0)); if (view.far > 5) { me.yaw += dx * k; me.pitch = clamp(me.pitch + dy * k, -1.25, 1.25); } return; }
-      if (e.pointerType === 'mouse' && e.target === c && !((c.n = (c.n || 0) + 1) % 3)) { const h = pick(e.clientX, e.clientY); c.style.cursor = h ? 'pointer' : ''; over(h); }
+      mouse = e.pointerType === 'mouse'; if (mouse && !held && e.target === c && !((c.n = (c.n || 0) + 1) % 3)) { const h = pick(e.clientX, e.clientY); c.style.cursor = h ? 'pointer' : ''; over(h); }
     });
     const up = e => { if (e.pointerId === stick.id) { const tap = performance.now() - stick.t < 300 && Math.hypot(stick.x, stick.y) < .16; stick.id = null; stick.x = stick.y = 0; const s = $('cstick'); s.classList.remove('held'); s.firstElementChild.style.transform = ''; if (tap && e.type === 'pointerup') tapAt(e.clientX, e.clientY); } if (e.pointerId === view.id) { view.id = null; c.classList.remove('drag'); if (view.far < 7 && performance.now() - view.t < 450 && e.type === 'pointerup') tapAt(e.clientX, e.clientY); } };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('keyup', e => { delete keys[e.code]; }); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
+    document.addEventListener('mousemove', e => { if (!mouse || !free()) return; look(e.movementX, e.movementY); const x = e.clientX / innerWidth; edge = held || c.requestPointerLock || e.target !== c ? 0 : x < .03 ? 1 : x > .97 ? -1 : 0; });
+    document.documentElement.addEventListener('mouseleave', () => { edge = 0; });
+    document.addEventListener('pointerlockchange', () => { held = document.pointerLockElement === c; c.classList.toggle('aim', held); if (held) { had = true; c.style.cursor = ''; if (!free()) document.exitPointerLock(); return; } over(null); if (free()) { freed = performance.now(); list(true, true); } });      // Esc: the browser gives the cursor back, and the menu opens
     c.classList.toggle('touch', pads());
   }
   const ray = () => { const r = S.ray ??= new THREE.Raycaster(); return r; };
@@ -91,7 +107,7 @@
   function over(t) { if (!S || S.over === t) return; S.over?.pin?.classList.remove('on'); S.over = t; t?.pin?.classList.add('on'); }
   const inside = () => { const H = Marina.HOUSE; return me.x > H.x0 && me.x < H.x1 && me.z < H.z1 - .05 && me.z > H.z0; };
   function key(e) {
-    if (e.code === 'Escape') { if (!$('clist').hidden || !$('cwinds').hidden) { list(false); winds(false); $('cmenu').focus({ preventScroll: true }); } else list(true, true); return; }
+    if (e.code === 'Escape') { if (performance.now() - freed < 300) return; if (!$('clist').hidden || !$('cwinds').hidden) { list(false); winds(false); $('cmenu').focus({ preventScroll: true }); } else list(true, true); return; }
     if (e.target.closest?.('button,input,select') && (e.code === 'Enter' || e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Tab')) { const l = [...(e.target.closest('#clist,#cwindset')?.querySelectorAll('button') || [])], i = l.indexOf(e.target.closest('button')), k = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.code]; if (l.length && k) { e.preventDefault(); l[(i + k + l.length) % l.length].focus(); } if (l.length || !k) return; }
     if ((e.code === 'Enter' || e.code === 'KeyE') && !e.repeat) { if (near) { e.preventDefault(); choose(near); } return; } keys[e.code] = 1; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); if (MOVE.some(k => keys[k])) { path = goal = turn = null; used = true; }
   }
@@ -99,9 +115,9 @@
 
   /* ---------- walking ---------- */
   function move(dt) {
-    me.yaw += (has('ArrowLeft', 'KeyQ') - has('ArrowRight')) * dt * 1.9; let f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown') - stick.y, r = has('KeyD') - has('KeyA') + stick.x, v = has('ShiftLeft', 'ShiftRight') ? 4.4 : 2.6; const n = Math.hypot(f, r); if (n > 1) { f /= n; r /= n; }
+    me.yaw += (has('ArrowLeft', 'KeyQ') - has('ArrowRight') + edge * .8) * dt * 1.9; let f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown') - stick.y, r = has('KeyD') - has('KeyA') + stick.x, v = has('ShiftLeft', 'ShiftRight') ? 4.4 : 2.6; const n = Math.hypot(f, r); if (n > 1) { f /= n; r /= n; }
     const s = Math.sin(me.yaw), c = Math.cos(me.yaw); let wx = (-s * f + c * r) * v, wz = (-c * f - s * r) * v;
-    if (path) { let [x, z] = path[0], dx = x - me.x, dz = z - me.z, d = Math.hypot(dx, dz); if (d < (path.length > 1 ? .22 : .08)) { path.shift(); if (!path.length) { path = null; const t = goal; goal = null; if (t && !t.walk) { face(t); use(t); } wx = wz = 0; } } else { const left = path.reduce((q, p, i) => q + (i ? Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : d), 0), sp = Math.min(left > 9 ? 4.2 : 3, .5 + left * 2.6); wx = dx / d * sp; wz = dz / d * sp; if (view.id === null) { const to = goal && !goal.walk && left < 2.2 ? Math.atan2(-(goal.at[0] - me.x), -(goal.at[2] - me.z)) : Math.atan2(-dx, -dz); me.yaw += wrap(to - me.yaw) * (1 - Math.exp(-dt * 3.4)); me.pitch += (-.05 - me.pitch) * (1 - Math.exp(-dt * 1.6)); } } }
+    if (path) { let [x, z] = path[0], dx = x - me.x, dz = z - me.z, d = Math.hypot(dx, dz); if (d < (path.length > 1 ? .22 : .08)) { path.shift(); if (!path.length) { path = null; const t = goal; goal = null; if (t && !t.walk) { face(t); use(t); } wx = wz = 0; } } else { const left = path.reduce((q, p, i) => q + (i ? Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : d), 0), sp = Math.min(left > 9 ? 4.2 : 3, .5 + left * 2.6); wx = dx / d * sp; wz = dz / d * sp; if (view.id === null && S.t - looked > 1) { const to = goal && !goal.walk && left < 2.2 ? Math.atan2(-(goal.at[0] - me.x), -(goal.at[2] - me.z)) : Math.atan2(-dx, -dz); me.yaw += wrap(to - me.yaw) * (1 - Math.exp(-dt * 3.4)); me.pitch += (-.05 - me.pitch) * (1 - Math.exp(-dt * 1.6)); } } }
     if (turn && view.id === null) { const k = 1 - Math.exp(-dt * 7); me.yaw += wrap(turn[0] - me.yaw) * k; me.pitch += (turn[1] - me.pitch) * k; if (Math.abs(wrap(turn[0] - me.yaw)) < .004) turn = null; }
     const k = 1 - Math.exp(-dt * 11); me.vx += (wx - me.vx) * k; me.vz += (wz - me.vz) * k; const h = level(me.x, me.z), free = (x, z) => { const q = level(x, z); return q && (!h || Math.abs(q - h) < .4); }, nx = me.x + me.vx * dt, nz = me.z + me.vz * dt;
     if (free(nx, nz)) { me.x = nx; me.z = nz; } else if (free(nx, me.z)) { me.x = nx; me.vz *= .5; } else if (free(me.x, nz)) { me.z = nz; me.vx *= .5; } else if (!h) { const c = nearest(me.x, me.z, 60); if (c >= 0) [me.x, me.z] = mid(c); path = null; } else me.vx = me.vz = 0;
@@ -115,9 +131,9 @@
     const room = inside(), wide = innerWidth, h = innerHeight; let best = null, score = 0; S.cam.updateMatrixWorld();
     for (const t of THINGS) { const p = v3().set(...t.at), d = Math.hypot(t.at[0] - me.x, t.at[2] - me.z), max = t.id === 'sail' || t.walk ? 40 : room ? 12 : 11; if (t.id !== 'door' && t.id !== 'out' || t.r) p.y += Math.min(.5, t.r * .55); p.project(S.cam); let show = !!t.in === room && d < max && p.z < 1 && Math.abs(p.x) < .96 && Math.abs(p.y) < .92; if (t.walk && d < 2.4) show = false; if (!room && !t.walk && t.id !== 'sail' && me.z < -8.5 && d > 5) show = false;
       const c = 1 - Math.hypot(p.x * .8, p.y * .6); const w = c * (t.reach ? .35 : 1.4 - d / 6); if (show && !t.walk && d < (t.reach || REACH) && c > .25 && w > score) { score = w; best = t; }
-      if (t.pin.hidden !== !show) t.pin.hidden = !show; if (show) { t.pin.style.transform = `translate(${((p.x * .5 + .5) * wide).toFixed(1)}px,${((.5 - p.y * .5) * h).toFixed(1)}px)`; t.pin.classList.toggle('far', d > (t.big || t.walk ? 40 : 6.5)); } }
+      if (t.pin.hidden !== !show) t.pin.hidden = !show; if (show) { t.px = (p.x * .5 + .5) * wide; t.py = (.5 - p.y * .5) * h; t.pin.style.transform = `translate(${t.px.toFixed(1)}px,${t.py.toFixed(1)}px)`; t.pin.classList.toggle('far', d > (t.big || t.walk ? 40 : 6.5)); } }
     if (best !== near) { near?.pin?.classList.remove('near'); near = best; near?.pin?.classList.add('near'); const u = $('cuse'); u.hidden = !near; if (near) u.innerHTML = `${matchMedia('(pointer:coarse)').matches ? '' : '<kbd>E</kbd>'}${near.name}`; }
-    $('chint').classList.toggle('gone', used);
+    if (held) over(aim()); $('chint').classList.toggle('gone', used);
   }
 
   /* ---------- sounds: only when the player has sound on ---------- */
@@ -210,13 +226,13 @@
     try { await Marina.load(g, p => { if (!$('cwait').hidden) wait(true, p); }); if (!ready) { ready = true; floor(S.man.walk); things(); const s = nearest(17.2, -5.6), [x, z] = mid(s); Object.assign(me, { x, z, y: level(x, z), yaw: 78 * D, pitch: .02 }); } enter(); }
     catch (e) { console.warn('club:', e); gone = true; choice(); }
   }
-  function leave() { if (on) Marina.sleep(); on = false; stop(); list(false); winds(false); wait(false); over(null); document.body.classList.remove('club', 'ashoring'); $('club').hidden = true; }
+  function leave() { if (on) Marina.sleep(); on = false; edge = 0; stop(); sync(); list(false); winds(false); wait(false); over(null); document.body.classList.remove('club', 'ashoring'); $('club').hidden = true; }
   /** The switch in Settings, or a computer that cannot show the club: back to the simple menu. */
   function choice() { if (G.home && wanted(G) && !gone) { if (!on) arrive(G); } else { leave(); if (G.home) $('home').hidden = false; } }
   let tick = 0, dirty = [];
   /** From far away nobody sees the cups on the table through the windows. */
   function furnish() { const near = Math.hypot(me.x + 3, me.z + 11) < 15; if (S.near !== near) { S.near = near; for (const o of S.room) if (/props|plain|varnish|canvas|oak|timber|iron|bark/.test(o.name)) o.visible = near; } }
-  function frame(dt) { if (covered()) { dirty = Object.keys(S.boards); return; } if (dirty.length) paint(dirty.pop()); const still = !$('settings').hidden || !$('card').hidden; if (still) stop(); move(dt); furnish(); ambient(dt); if ((tick += dt) > 20) { tick = 0; paint('Clock'); } Marina.draw(dt); pins(); }
+  function frame(dt) { sync(); if (covered()) { dirty = Object.keys(S.boards); return; } if (dirty.length) paint(dirty.pop()); const still = !$('settings').hidden || !$('card').hidden; if (still) stop(); move(dt); furnish(); ambient(dt); if ((tick += dt) > 20) { tick = 0; paint('Clock'); } Marina.draw(dt); pins(); }
 
   window.Ashore = { wanted, get on() { return on; }, me, arrive, leave, choice, dress, frame, key, paint, get things() { return THINGS; }, use: id => choose(THINGS.find(t => t.id === id)), route };
 })();

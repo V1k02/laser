@@ -1470,7 +1470,7 @@
     'RESCUE': 'ZÁCHRANA',
     'Sailing club': 'Jachtársky klub',
     'Loading': 'Načítava sa',
-    'Click where you want to go, or walk with W A S D. Drag to look around.': 'Klikni, kam chceš ísť, alebo choď klávesmi W A S D. Ťahaním sa rozhliadaš.',
+    'Look with the mouse, walk with W A S D, click what you want to use. Esc opens the menu.': 'Myšou sa rozhliadaš, klávesmi W A S D chodíš, kliknutím použiješ, na čo mieriš. Esc otvorí menu.',
     'Tap where you want to go. Drag to look around.': 'Ťukni, kam chceš ísť. Ťahaním sa rozhliadaš.',
     'Opening the clubhouse…': 'Otvárame klubovňu…',
     'Use the simple menu': 'Použiť jednoduché menu'
