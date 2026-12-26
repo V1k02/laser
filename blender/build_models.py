@@ -12,6 +12,9 @@ import bpy, bmesh, sys, os, math
 import numpy as np
 from mathutils import Vector, Matrix
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sailor
+
 OUT = sys.argv[sys.argv.index("--") + 1]
 os.makedirs(OUT, exist_ok=True)
 
@@ -46,15 +49,6 @@ M = dict(
     trunk=mat("Trunk", (0.42, 0.45, 0.46), 0.5),
     webbing=mat("Webbing", (0.03, 0.04, 0.05), 0.9),
     rope=mat("Rope", (0.80, 0.78, 0.70), 0.85),
-    suit=mat("Wetsuit", (0.022, 0.026, 0.034), 0.72),
-    suitpanel=mat("WetsuitPanel", (0.03, 0.13, 0.17), 0.7),
-    pfd=mat("Lifejacket", (0.85, 0.12, 0.03), 0.75),
-    boot=mat("Boots", (0.02, 0.02, 0.02), 0.8),
-    glove=mat("Gloves", (0.08, 0.09, 0.10), 0.85),
-    skin=mat("Skin", (0.60, 0.33, 0.21), 0.5),
-    cap=mat("Cap", (0.86, 0.87, 0.88), 0.8),
-    lens=mat("Lens", (0.02, 0.03, 0.05), 0.06, 0.4),
-    hair=mat("Hair", (0.06, 0.035, 0.02), 0.8),
     buoy=mat("BuoyOrange", (0.95, 0.17, 0.02), 0.42),
     buoyband=mat("BuoyBand", (0.9, 0.9, 0.88), 0.45),
     launch=mat("LaunchHull", (0.03, 0.09, 0.17), 0.25, coat=0.5),
@@ -429,16 +423,6 @@ def build_stripe(side):
     return from_bm("StripeRibbon", bm, ["stripe"])
 
 
-def cut_planes(o, planes):
-    """Split faces along planes so material seams come out straight."""
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    for co, no in planes:
-        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no, dist=1e-5)
-    bm.to_mesh(o.data)
-    bm.free()
-
-
 # ---------------------------------------------------------------- foils and fittings, from the measurement diagrams
 BOARD_RAKE = math.atan(135/341)                       # 21.6 deg: the bottom is level when the board is right down
 RUDDER_RAKE = math.atan(66/203)                       # 18 deg
@@ -757,25 +741,6 @@ def build_boat():
     return root
 
 
-# ---------------------------------------------------------------- sailor
-J = {  # joint positions in a relaxed A-pose, facing +X; L is +Y
-    "hips": (0, 0, .95), "spine": (-.01, 0, 1.12), "chest": (-.005, 0, 1.28), "neck": (-.005, 0, 1.50),
-    "head": (.012, 0, 1.58), "headtop": (.015, 0, 1.80),
-}
-for sd, y in (("L", 1), ("R", -1)):
-    J.update({
-        f"shoulder{sd}": (-.005, .185*y, 1.435), f"elbow{sd}": (-.015, .355*y, 1.205), f"wrist{sd}": (.03, .515*y, 1.00),
-        f"palm{sd}": (.045, .565*y, .935),
-        f"hip{sd}": (0, .098*y, .93), f"knee{sd}": (.02, .125*y, .50), f"ankle{sd}": (-.02, .14*y, .085),
-        f"toe{sd}": (.15, .155*y, .03)})
-BONES = [("Hips", "hips", "spine", None), ("Spine", "spine", "chest", "Hips"), ("Chest", "chest", "neck", "Spine"),
-         ("Neck", "neck", "head", "Chest"), ("Head", "head", "headtop", "Neck")]
-for sd in "LR":
-    BONES += [(f"UpperArm{sd}", f"shoulder{sd}", f"elbow{sd}", "Chest"), (f"Forearm{sd}", f"elbow{sd}", f"wrist{sd}", f"UpperArm{sd}"),
-              (f"Hand{sd}", f"wrist{sd}", f"palm{sd}", f"Forearm{sd}"), (f"Thigh{sd}", f"hip{sd}", f"knee{sd}", "Hips"),
-              (f"Shin{sd}", f"knee{sd}", f"ankle{sd}", f"Thigh{sd}"), (f"Foot{sd}", f"ankle{sd}", f"toe{sd}", f"Shin{sd}")]
-
-
 def volume(name, vols, voxel, smooth_it, ratio, mats):
     """Union of ellipsoids and tapered capsules, voxel-remeshed into one skin."""
     bm = bmesh.new()
@@ -804,127 +769,6 @@ def volume(name, vols, voxel, smooth_it, ratio, mats):
     for p in o.data.polygons:
         p.use_smooth = True
     return o
-
-
-def build_sailor():
-    V = lambda k: Vector(J[k])
-    body = [("e", (0, 0, .97), (.112, .158, .11)), ("e", (-.035, .065, .915), (.092, .082, .09)), ("e", (-.035, -.065, .915), (.092, .082, .09)),
-            ("e", (-.003, 0, 1.10), (.098, .138, .13)), ("e", (0, 0, 1.28), (.112, .165, .15)), ("e", (0, 0, 1.385), (.095, .168, .085)),
-            ("c", (-.008, 0, 1.44), (.005, 0, 1.56), .062, .054)]
-    for sd, y in (("L", 1), ("R", -1)):
-        body += [("e", V("shoulder" + sd), (.064, .064, .068)), ("c", (-.01, .06*y, 1.47), V("shoulder" + sd), .05, .052),
-                 ("c", V("shoulder" + sd), V("elbow" + sd), .052, .040, .006), ("c", V("elbow" + sd), V("wrist" + sd), .041, .027, .005),
-                 ("e", V("wrist" + sd).lerp(V("palm" + sd), .75), (.040, .034, .046)), ("c", V("wrist" + sd), V("palm" + sd), .027, .032),
-                 ("e", V("palm" + sd) + Vector((.028, -.012*y, .012)), (.022, .018, .026)),
-                 ("c", V("hip" + sd), V("knee" + sd), .083, .054, .006), ("e", V("knee" + sd) + Vector((.012, 0, 0)), (.054, .052, .058)),
-                 ("c", V("knee" + sd), V("ankle" + sd), .050, .036, .006), ("e", V("knee" + sd) + Vector((-.022, 0, -.13)), (.050, .048, .095)),
-                 ("c", V("ankle" + sd) + Vector((-.03, 0, -.03)), V("toe" + sd), .042, .033), ("e", V("ankle" + sd), (.045, .041, .055))]
-    b = volume("SailorBody", body, .011, 5, .30, ["suit", "suitpanel", "glove", "boot", "skin"])
-    cut_planes(b, [((0, 0, z), (0, 0, 1)) for z in (.15, .40, .60, 1.50)] + [((0, y, 0), (0, 1, 0)) for y in (-.505, -.36, -.235, .235, .36, .505)])
-    for p in b.data.polygons:
-        c = p.center
-        if abs(c.y) > .505 and c.z < 1.02:
-            p.material_index = 2
-        elif c.z < .15:
-            p.material_index = 3
-        elif c.z > 1.50 and abs(c.y) < .1:
-            p.material_index = 4
-        elif .235 < abs(c.y) < .36 or .40 < c.z < .60:
-            p.material_index = 1
-    vest = [("e", (.0, 0, z), (.142, .182, .10)) for z in np.linspace(1.17, 1.36, 7)]
-    vest += [("e", (.012, 0, z), (.142, .150, .08)) for z in np.linspace(1.17, 1.38, 7)]
-    vest += [("c", (.075, y, 1.38), (-.07, y*1.02, 1.475), .042, .040) for y in (-.105, .105)]
-    vest += [("c", (-.07, y*1.02, 1.475), (-.10, y*.9, 1.36), .040, .044) for y in (-.105, .105)]
-    v = volume("SailorVest", vest, .012, 8, .35, ["pfd", "webbing"])
-    cut_planes(v, [((0, 0, z), (0, 0, 1)) for z in (1.165, 1.195)])
-    for p in v.data.polygons:
-        if 1.165 < p.center.z < 1.195:
-            p.material_index = 1
-    hd = [("e", (.004, 0, 1.70), (.098, .077, .105)), ("e", (.030, 0, 1.635), (.068, .058, .062)), ("e", (.060, 0, 1.600), (.030, .030, .024)),
-          ("c", (.098, 0, 1.690), (.116, 0, 1.655), .009, .014), ("e", (.0, .076, 1.665), (.018, .010, .030)), ("e", (.0, -.076, 1.665), (.018, .010, .030)),
-          ("e", (.088, 0, 1.622), (.014, .024, .010))]
-    h = volume("SailorHead", hd, .0062, 4, .5, ["skin", "hair"])
-    for p in h.data.polygons:
-        c = p.center
-        if c.z > 1.66 and c.x < -.012 and not (abs(c.y) > .072 and c.z < 1.70):
-            p.material_index = 1
-    # cap with a brim, wraparound glasses
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=16, radius=1, matrix=Matrix.Translation((.003, 0, 1.713)) @ Matrix.Diagonal((.107, .087, .108, 1)))
-    bmesh.ops.delete(bm, geom=[q for q in bm.verts if q.co.z < 1.722], context="VERTS")
-    c1 = from_bm("CapDome", bm, ["cap"])
-    bm = bmesh.new()
-    rows = []
-    for j in range(5):
-        u = j/4
-        rows.append([bm.verts.new((.055 + u*.115*math.cos(a)**.7 + .045*math.cos(a), math.sin(a)*(.084 - .012*u), 1.727 - .020*u - .018*(math.sin(a)**2)*u))
-                     for a in np.linspace(-1.35, 1.35, 15)])
-    for a, d in zip(rows, rows[1:]):
-        for k in range(14):
-            bm.faces.new((a[k], a[k+1], d[k+1], d[k]))
-    c2 = from_bm("CapBrim", bm, ["cap"])
-    so = c2.modifiers.new("s", "SOLIDIFY")
-    so.thickness = .005
-    apply_mods(c2)
-    bm = bmesh.new()
-    rows = [[bm.verts.new((.012 + (.099 if z == 1 else .096)*math.cos(a), .083*math.sin(a), 1.682 + z*.015 - .006*abs(math.sin(a)))) for a in np.linspace(-1.45, 1.45, 21)] for z in (-1, 0, 1)]
-    for a, d in zip(rows, rows[1:]):
-        for k in range(20):
-            bm.faces.new((a[k], a[k+1], d[k+1], d[k]))
-    gl = from_bm("Glasses", bm, ["lens"])
-    so = gl.modifiers.new("s", "SOLIDIFY")
-    so.thickness = .004
-    apply_mods(gl)
-    h = join([h, c1, c2, gl], "SailorHead")
-
-    ad = bpy.data.armatures.new("SailorRig")
-    rig = link(bpy.data.objects.new("Sailor", ad))
-    activate(rig)
-    bpy.ops.object.mode_set(mode="EDIT")
-    for n, a, t, p in BONES:
-        e = ad.edit_bones.new(n)
-        e.head, e.tail = J[a], J[t]
-        if p:
-            e.parent = ad.edit_bones[p]
-    bpy.ops.object.mode_set(mode="OBJECT")
-
-    segs = [(n, V(a), V(t)) for n, a, t, _ in BONES]
-    rad = {"Hips": 1.25, "Spine": 1.35, "Chest": 1.5, "Neck": .75, "Head": 1.2, "Thigh": 1.0, "Shin": .8, "Foot": .75, "UpperArm": .72, "Forearm": .6, "Hand": .6}
-
-    def dist(p, a, b):
-        d = b - a
-        t = max(0, min(1, (p - a).dot(d)/d.length_squared))
-        return (p - a - d*t).length
-
-    def weigh(o, only=None):
-        for n, *_ in BONES:
-            o.vertex_groups.new(name=n)
-        for vtx in o.data.vertices:
-            p = vtx.co
-            ws = []
-            for n, a, t in segs:
-                if only and n not in only:
-                    continue
-                side = n[-1] if n[-1] in "LR" else None
-                if side == "L" and p.y < -.004 or side == "R" and p.y > .004:
-                    continue
-                if n.startswith("Hand") and p.z > 1.06 or n.startswith(("Forearm", "Hand", "UpperArm")) and abs(p.y) < .13:
-                    continue
-                k = rad[n.rstrip("LR")] if side else rad[n]
-                ws.append((1/(dist(p, a, t)/k + .004)**6, n))
-            ws.sort(reverse=True)
-            ws = ws[:4]
-            tot = sum(w for w, _ in ws)
-            for w, n in ws:
-                if w/tot > .01:
-                    o.vertex_groups[n].add([vtx.index], w/tot, "REPLACE")
-        o.parent = rig
-        o.modifiers.new("Armature", "ARMATURE").object = rig
-
-    weigh(b)
-    weigh(v, {"Spine", "Chest"})
-    weigh(h, {"Head"})
-    return rig
 
 
 # ---------------------------------------------------------------- course and scenery
@@ -1040,7 +884,8 @@ def build_world():
 
 
 build_boat()
-build_sailor()
+TEX = os.path.join(OUT, "textures")
+sailor.build(TEX)
 build_world()
 
 tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in scene.objects if o.type == "MESH"}
@@ -1051,8 +896,13 @@ for o in scene.objects:
         hi = [max(v.co[i] for v in o.data.vertices) for i in range(3)]
         print("BB", o.name, [round(x, 2) for x in lo], [round(x, 2) for x in hi])
 
+for o in scene.objects:                                                 # only the sailor is textured
+    if o.type == "MESH" and o.name != "SailorBody":
+        while o.data.uv_layers:
+            o.data.uv_layers.remove(o.data.uv_layers[0])
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "models.glb"), export_format="GLB", export_yup=True,
-                          export_apply=False, export_animations=False, export_skins=True, export_texcoords=False)
+                          export_apply=False, export_animations=False, export_skins=True, export_texcoords=True, export_image_format="AUTO")
+sailor.slim(os.path.join(OUT, "models.glb"), TEX)
 
 # lay the scenery out beside the boat so the .blend is pleasant to open
 for n, p in dict(Mark=(7, 5, 0), Launch=(0, 12, 0), Lighthouse=(-20, 40, 0), House=(5, 40, 0), Tree=(20, 40, 0)).items():

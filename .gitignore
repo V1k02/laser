@@ -1,4 +1,5 @@
 .claude/
 *.blend1
 __pycache__/
+blender/textures/
 *-debug.log

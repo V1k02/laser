@@ -759,7 +759,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       else if (c.mode === 2) set(w * .34, -.02, 6.6 * narrow, 2.9, -.1);
       else if (c.mode === 3) set(0, 1.28, 34, 0, 6);
       else {
-        const s = this.view.sailor, e = s.head.clone(); e.y += .06; e.x -= .02; g.localToWorld(e); this.eye.copy(e);
+        const s = this.view.sailor, e = g.localToWorld(s.head.clone()); this.eye.copy(e);
         const a = b.heading + c.az - .42 * w, el = c.el * -1 + .10; this.look.set(e.x + Math.sin(a) * Math.cos(el), e.y + Math.sin(el), e.z - Math.cos(a) * Math.cos(el)); this.cam.up.set(Math.cos(b.heading) * Math.sin(b.heel) * .5, 1, Math.sin(b.heading) * Math.sin(b.heel) * .5).normalize();
       }
       const head = this.view.g.getObjectByName('Head'); if (head) head.scale.setScalar(c.mode === 1 ? .001 : 1);

@@ -114,44 +114,54 @@
     const y = dir.clone().normalize(), z = new THREE.Vector3().crossVectors(pole, y).normalize(), x = new THREE.Vector3().crossVectors(y, z);
     return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
   };
+  const turnY = (q, a) => q.set(0, Math.sin(a / 2), 0, Math.cos(a / 2));
+  /* Every bone has y along the limb and x to its front: the side a joint folds to, out of the palm on the hands, up on the feet. */
   class Sailor {
     constructor(obj) {
-      this.b = {}; obj.updateMatrixWorld(true);
-      const inv = obj.matrixWorld.clone().invert(), names = ['Hips', 'Spine', 'Chest', 'Neck', 'Head'];
-      for (const s of 'LR') names.push(...['UpperArm', 'Forearm', 'Hand', 'Thigh', 'Shin', 'Foot'].map(n => n + s));
-      const parent = { Spine: 'Hips', Chest: 'Spine', Neck: 'Chest', Head: 'Neck' };
-      for (const s of 'LR') Object.assign(parent, { ['UpperArm' + s]: 'Chest', ['Forearm' + s]: 'UpperArm' + s, ['Hand' + s]: 'Forearm' + s, ['Thigh' + s]: 'Hips', ['Shin' + s]: 'Thigh' + s, ['Foot' + s]: 'Shin' + s });
-      for (const n of names) {
-        const bone = obj.getObjectByName(n), m = inv.clone().multiply(bone.matrixWorld), p = V(), q = new THREE.Quaternion(), s = V(); m.decompose(p, q, s);
-        const dir = V(0, 1, 0).applyQuaternion(q), pole = n.startsWith('Foot') ? V(0, 1, 0) : V(1, 0, 0);
-        this.b[n] = { bone, parent: parent[n], rest: basis(dir, pole).invert().multiply(q), off: bone.position.clone(), P: p.clone(), Q: q.clone() };
-      }
-      this.len = (a, b) => this.b[b].off.length();
+      this.b = {}; const parent = { Hips: '', Spine: 'Hips', Chest: 'Spine', Neck: 'Chest', Head: 'Neck' };
+      for (const s of 'LR') Object.assign(parent, { ['UpperArm' + s]: 'Chest', ['Forearm' + s]: 'UpperArm' + s, ['Twist' + s]: 'Forearm' + s, ['Hand' + s]: 'Forearm' + s, ['Grip' + s]: 'Hand' + s, ['Thigh' + s]: 'Hips', ['Shin' + s]: 'Thigh' + s, ['Foot' + s]: 'Shin' + s });
+      for (const n in parent) { const bone = obj.getObjectByName(n); this.b[n] = { bone, parent: parent[n], off: bone.position.clone(), P: V(), Q: new THREE.Quaternion() }; }
+      for (const s of 'LR') { const T = this.b['Twist' + s], H = this.b['Hand' + s]; T.rest = T.bone.quaternion.clone(); T.hand = H.bone.quaternion.clone().invert(); }
       this.s = 1; this.y = 0; this.head = V(); this.handF = V(); this.handA = V();
     }
     aim(n, dir, pole, root) {
       const b = this.b[n], pa = this.b[b.parent];
-      b.Q.copy(basis(dir, pole)).multiply(b.rest);
+      b.Q.copy(basis(dir, pole));
       if (pa) { b.P.copy(b.off).applyQuaternion(pa.Q).add(pa.P); b.bone.quaternion.copy(pa.Q).invert().multiply(b.Q); }
       else { b.P.copy(root); b.bone.position.copy(root); b.bone.quaternion.copy(b.Q); }
       return b;
     }
-    limb(up, lo, end, target, pole, polesign, endDir, endPole) {
+    /** Two bones from a joint to a target, the middle one out towards pole: directions of both, and of the bend. */
+    bend(up, lo, end, target, pole) {
       const U = this.b[up], pa = this.b[U.parent], start = U.off.clone().applyQuaternion(pa.Q).add(pa.P);
       const l1 = this.b[lo].off.length(), l2 = this.b[end].off.length(), d = target.clone().sub(start), L = clamp(d.length(), .12, (l1 + l2) * .995); d.normalize();
       const a = Math.acos(clamp((l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), -1, 1)), side = pole.clone().addScaledVector(d, -pole.dot(d)).normalize();
-      const d1 = d.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)), knee = start.clone().addScaledVector(d1, l1), d2 = start.clone().addScaledVector(d, L).sub(knee).normalize();
-      const bp = side.multiplyScalar(polesign);
+      const d1 = d.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)), knee = start.clone().addScaledVector(d1, l1);
+      return { d1, d2: start.addScaledVector(d, L).sub(knee).normalize(), side };
+    }
+    limb(up, lo, end, target, pole, polesign, endDir, endPole) {
+      const { d1, d2, side } = this.bend(up, lo, end, target, pole), bp = side.multiplyScalar(polesign);
       this.aim(up, d1, bp); this.aim(lo, d2, bp); this.aim(end, endDir || d2, endPole || bp);
     }
-    /** Capsized: stand on the daggerboard, lean back and haul on the gunwale. World up is sideways in boat space. */
+    /** Closes fist c round something that comes from `from`, passes `at` and leaves by the thumb. The arm follows the wrist, and half of the hand's turn is taken up in the forearm. */
+    hold(c, at, from, pole) {
+      const A = ['UpperArm' + c, 'Forearm' + c, 'Hand' + c], off = this.b['Grip' + c].off, z = unit(from, at).multiplyScalar(c === 'L' ? 1 : -1), y = V(), q = new THREE.Quaternion(); let w = at.clone(), x;
+      for (let i = 0; i < 7; i++) {
+        const { d2 } = this.bend(...A, w, pole), k = clamp(d2.dot(z), -.72, .72); y.copy(d2).addScaledVector(z, -d2.dot(z)).normalize().multiplyScalar(Math.sqrt(1 - k * k * .16)).addScaledVector(z, k * .4);      // the wrist gives a little towards the forearm
+        x = y.clone().cross(z).normalize(); w.lerp(at.clone().sub(off.clone().applyQuaternion(q.copy(basis(y, x)))), i ? .55 : 1);
+      }
+      this.limb(...A, w, pole, -1, y, x);
+      const T = this.b['Twist' + c], F = this.b[A[1]], H = this.b[A[2]], d = F.Q.clone().invert().multiply(H.Q).multiply(T.hand); let a = 2 * Math.atan2(d.y, d.w); if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI;
+      turnY(T.bone.quaternion, a / 2).multiply(T.rest); return off.clone().applyQuaternion(H.Q).add(H.P);
+    }
+    /** Capsized: crouch on the daggerboard close to the hull, arms straight on the gunwale, weight hung out behind. World up is sideways in boat space. */
     standOnBoard(boat) {
-      const d = boat.heel > 0 ? 1 : -1, a = Math.abs(boat.heel), up = V(0, Math.cos(a), -d * Math.sin(a)).addScaledVector(V(0, -Math.sin(a), -d * Math.cos(a)), .30).normalize(), F = V(0, 1, 0);
-      const y = Math.max(-.56, -.65 + LIFT * Math.cos(RAKE) * (1 - boat.ctl.board)), x = -.08 + (y + .56) * Math.tan(RAKE);      // on the blade, wherever it has been pulled up to
-      const root = V(x, y, -d * .10).addScaledVector(up, .80);
-      this.aim('Hips', up, F, root); this.aim('Spine', up, F); this.aim('Chest', up, F); this.aim('Neck', up, F); this.aim('Head', up, F);
-      for (const c of 'LR') { const e = c === 'L' ? d : -d; this.limb('Thigh' + c, 'Shin' + c, 'Foot' + c, V(x + e * .11, y, -d * .11), F, 1, F, up); }
-      for (const c of 'LR') { const e = c === 'L' ? d : -d; this.limb('UpperArm' + c, 'Forearm' + c, 'Hand' + c, V(x + e * .22, .22, -d * .72), V(e * .4, -.4, d), -1); }
+      const d = boat.heel > 0 ? 1 : -1, a = Math.abs(boat.heel), up = V(0, Math.cos(a), -d * Math.sin(a)), away = V(0, -Math.sin(a), -d * Math.cos(a)), F = away.clone().negate(), lean = (q, p = 0) => up.clone().addScaledVector(away, q).addScaledVector(F, p).normalize();
+      const y = Math.max(-.32, -.65 + LIFT * Math.cos(RAKE) * (1 - boat.ctl.board)), x = -.08 + (y + .56) * Math.tan(RAKE);      // on the blade, wherever it has been pulled up to
+      const root = V(x, y, -d * .09).addScaledVector(up, .56).addScaledVector(away, .24);
+      this.aim('Hips', lean(-.30), F, root); this.aim('Spine', lean(-.42), F); this.aim('Chest', lean(-.55), F); this.aim('Neck', lean(-.25), F); this.aim('Head', lean(-.02), F);
+      for (const c of 'LR') { const e = c === 'L' ? d : -d; this.limb('Thigh' + c, 'Shin' + c, 'Foot' + c, V(x + e * .11, y, -d * .09), V(e * .25, 0, 0).add(F), 1, V(e * .25, 1, 0), V(0, 0, -d)); }
+      for (const c of 'LR') { const e = c === 'L' ? d : -d, at = V(x + e * .21, .24, -d * .70); this.hold(c, at, at.clone().add(V(e, 0, 0)), V(e * .8, 0, 0).addScaledVector(up, -.5)); }
       this.head.copy(this.b.Head.P); this.handA.set(-1.0, .42, -d * .05); this.handF.set(-.1, .30, 0);
     }
     pose(boat, tillerEnd, ratchet, dt) {
@@ -161,25 +171,41 @@
       this.off = boat.capsized > 0 && Math.abs(boat.heel) > .85; if (this.off) return this.standOnBoard(boat);      // off the boat: the mainsheet has been let go
       const y = this.y, s = this.s < 0 ? -1 : 1, ay = Math.abs(y), hike = smooth(.40, 1.04, ay), tuck = 1 - smooth(.06, .46, ay), cross = 1 - Math.min(1, Math.abs(this.s) * 1.05);
       const F = V(.30, 0, -this.s - .001 * s).normalize(), out = V(0, 0, s), up = V(0, 1, 0);
-      const hz = s * (lerp(.12, .42, 1 - tuck) + .28 * hike) * smooth(0, .12, ay);
-      const root = V(-.56, lerp(.475, .425, hike) - .03 * cross + (boat.capsized ? .1 : 0), hz);
-      const lean = lerp(-.05, 1.02, hike) - tuck * .42 * (1 - cross) - cross * .75, tilt = a => up.clone().multiplyScalar(Math.cos(a)).addScaledVector(out, Math.sin(a) * (cross > .5 ? 0 : 1)).addScaledVector(F, cross > .1 ? cross * .7 : 0).normalize();
+      /* he crouches over the cockpit, sits on the side deck, and hiking hangs outside the gunwale with his thighs across it */
+      const hz = (lerp(.12, .42, 1 - tuck) + .43 * hike) * smooth(0, .12, ay), root = V(-.56, lerp(.465, .405, smooth(.24, .38, hz)) - .015 * smooth(.42, .6, hz) - .055 * smooth(.64, .85, hz) - .03 * cross + (boat.capsized ? .1 : 0), s * hz);
+      /* leaning out bends him at the hips with the stomach held tight; crouching rounds the back */
+      const lean = lerp(-.05, 1.02, hike) - tuck * .42 * (1 - cross) - cross * .75, back = Math.max(lean, 0), curl = Math.min(lean, 0), tilt = a => up.clone().multiplyScalar(Math.cos(a)).addScaledVector(out, Math.sin(a) * (cross > .5 ? 0 : 1)).addScaledVector(F, cross > .1 ? cross * .7 : 0).normalize();
       /* chest and head turn to the middle of the sail wherever the boom is */
       const sail = V(1.10 - Math.cos(boat.boom) * 1.1, 1.95, Math.sin(boat.boom) * 1.1).sub(root).setY(0).normalize(), T = F.clone().lerp(sail, .6 * (1 - cross)).normalize();
-      this.aim('Hips', tilt(lean * .82 - .05), F, root); this.aim('Spine', tilt(lean * .95), F.clone().lerp(T, .5).normalize()); this.aim('Chest', tilt(lean * .98 + .02), T);
-      const hd = tilt(lean * .52), look = sail.clone().lerp(V(1, 0, 0), cross).setY(.28 + .12 * hike).normalize(); this.aim('Neck', tilt(lean * .74), T); this.aim('Head', hd, look.addScaledVector(hd, -look.dot(hd)).normalize());
+      this.aim('Hips', tilt(back + curl * .45), F, root); this.aim('Spine', tilt(back * .92 + curl * .8 - .07), F.clone().lerp(T, .5).normalize()); this.aim('Chest', tilt(back * .84 + curl * 1.1 - .13), T);
+      const hd = tilt(back * .38 + curl * .45 - .03), look = sail.clone().lerp(V(1, 0, 0), cross).setY(.28 + .12 * hike).normalize(); this.aim('Neck', tilt(back * .62 + curl * .8 - .10), T.clone().lerp(look, .4)); this.aim('Head', hd, look.addScaledVector(hd, -look.dot(hd)).normalize());
       for (const c of 'LR') {                                       // feet under the hiking strap
         const e = c === 'L' ? 1 : -1, fx = -.56 + e * s * .13 + .02;
-        this.limb('Thigh' + c, 'Shin' + c, 'Foot' + c, V(fx, .17, -s * .03 * (1 - cross) + 0), V(e * s * .12, 1, s * .1), 1, V(0, .35, -s).normalize(), V(0, 1, s * .35).normalize());
+        this.limb('Thigh' + c, 'Shin' + c, 'Foot' + c, V(fx, .164, s * .075 * (1 - cross)), V(e * s * .16, 1, s * .1), 1, V(e * s * .12, .06, -s), up);
       }
-      const chest = this.b.Chest.P, fwd = s > 0 ? 'R' : 'L', aft = s > 0 ? 'L' : 'R';
-      const ha = V(chest.x - .22, chest.y + .06 - .10 * hike, chest.z - s * .30), dir = ha.clone().sub(tillerEnd); if (dir.length() > 1.10) ha.copy(tillerEnd).addScaledVector(dir.normalize(), 1.10);
+      /* the hands work in front of the lifejacket: the aft one on the extension, near its end when he is out, the other on the mainsheet */
+      const C = this.b.Chest, fwd = s > 0 ? 'R' : 'L', aft = s > 0 ? 'L' : 'R', along = V(0, 1, 0).applyQuaternion(C.Q), front = F.clone().addScaledVector(along, -F.dot(along)).normalize(), by = (x, f, y) => C.P.clone().add(V(x, 0, 0)).addScaledVector(front, f).addScaledVector(along, y);
+      if (front.y < 0) front.y *= .2;                                  // crouched he still holds them above his knees
       const pull = (boat.ctl.sheet - (this.ls ?? boat.ctl.sheet)); this.ls = boat.ctl.sheet; this.pull = lerp(this.pull || 0, clamp(pull / Math.max(dt, .004) * .25, -.16, .16), k);
-      const hf = V(chest.x + .20, chest.y + .02 + this.pull * .8, chest.z - s * .30).lerp(ratchet, .10);
-      this.limb('UpperArm' + aft, 'Forearm' + aft, 'Hand' + aft, ha, V(-.6, -1, s * .4), -1); this.limb('UpperArm' + fwd, 'Forearm' + fwd, 'Hand' + fwd, hf, V(.5, -1, s * .4), -1);
-      const grip = h => V(0, .065, 0).applyQuaternion(this.b[h].Q).add(this.b[h].P);
-      this.handA.copy(grip('Hand' + aft)); this.handF.copy(grip('Hand' + fwd)); this.head.copy(this.b.Head.P).addScaledVector(hd, .13);
+      const ha = by(lerp(-.27, -.12, cross) + .06 * (1 - hike), .33, lerp(.02, -.04, hike)), dir = ha.clone().sub(tillerEnd); if (dir.length() > 1.12) ha.copy(tillerEnd).addScaledVector(dir.normalize(), 1.12);
+      const hf = by(.13, .32, lerp(.05, -.04, hike) + this.pull * .8).lerp(ratchet, .10);
+      this.handA.copy(this.hold(aft, ha, tillerEnd, V(-.6, -1, s * .4))); this.handF.copy(this.hold(fwd, hf, ratchet, V(.5, -1, s * .4)));
+      const h = this.b['Hand' + fwd].Q, thumb = V(0, 0, fwd === 'L' ? 1 : -1).applyQuaternion(h), palm = V(1, 0, 0).applyQuaternion(h), P = (a, b, c) => this.handF.clone().addScaledVector(thumb, a).addScaledVector(palm, b).add(V(0, 0, -s * c));
+      this.tail = [...curve([P(.05, 0, 0), P(.085, .012, .015), P(.075, .035, .06), P(.02, .05, .13), P(-.10, .05, .17), V(-.27, .16, -s * .12), V(-.23, .100, -s * .10), V(-.16, .0935, -s * .04)], 18), knot(V(-.17, .095, s * .06), 2.1)];      // the spare sheet comes out past the thumb and hangs to the floor
+      this.head.copy(V(.10, .045, 0).applyQuaternion(this.b.Head.Q)).add(this.b.Head.P);      // his eyes
     }
+  }
+
+  /* The sailor's kit is painted in one pair of colours; the red and blue of the roughness map say where the lifejacket's and the wetsuit's own go instead, with the same light and shade. */
+  const VEST = [.6038, .0245, .0116], PANEL = [.0123, .1023, .1473];
+  function dress(m, vest, panel) {
+    for (const t of [m.map, m.normalMap]) t.anisotropy = 4;
+    const W = [.2126, .7152, .0722], lum = c => c[0] * W[0] + c[1] * W[1] + c[2] * W[2], over = (hex, was) => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b).divideScalar(lum(was)); }, u = { uVest: { value: over(vest, VEST) }, uPanel: { value: over(panel, PANEL) } };
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, u);
+      sh.fragmentShader = 'uniform vec3 uVest, uPanel;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 k = texture2D(roughnessMap, vRoughnessMapUv).rgb; float l = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)); diffuseColor.rgb = mix(mix(diffuseColor.rgb, l * uVest, k.r), l * uPanel, k.b); }`);
+    };
   }
 
   /* Where the fixed fittings are, printed by blender/build_models.py. Boat space, metres. */
@@ -203,10 +229,10 @@
       this.opt = opt;
       this.world = world; this.g = new THREE.Group(); this.g.rotation.order = 'YZX'; world.scene.add(this.g);
       const hull = models.Boat.clone(true), man = models.cloneSkinned(models.Sailor); this.g.add(hull, man);
-      const recolor = new Map(), tint = { Stripe: opt.accent, Lifejacket: opt.vest || opt.accent, WetsuitPanel: opt.panel || 0x1d5a6b };
+      const recolor = new Map(), tint = { Stripe: opt.accent, Sailor: 1 };
       this.g.traverse(o => {
         if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
-        if (tint[o.material.name] !== undefined) { let m = recolor.get(o.material.name); if (!m) { m = o.material.clone(); m.color.set(tint[o.material.name]); recolor.set(o.material.name, m); } o.material = m; }
+        if (tint[o.material.name] !== undefined) { let m = recolor.get(o.material.name); if (!m) { m = o.material.clone(); if (m.name === 'Sailor') dress(m, opt.vest || opt.accent, opt.panel || 0x1d5a6b); else m.color.set(tint[m.name]); recolor.set(o.material.name, m); } o.material = m; }
       });
       const get = n => hull.getObjectByName(n);
       this.rudder = get('Rudder'); this.ext = get('TillerExt'); this.boom = get('Boom'); this.board = get('Daggerboard'); this.mast = get('Mast'); this.boom.rotation.order = 'YZX';
@@ -321,7 +347,7 @@
       const { P1, top, lead, hook } = T, aboard = this.g.children[1].visible && !this.sailor.off, rs = R.sheet.r, strap = onBoom(1.765, -.0415), P2 = onBoom(1.159, -.0405), hand = aboard ? this.sailor.handF.clone() : V(-.0685, .3285, -.012), slack = b.flap * .10 + .006;
       const an = axle(P1, hook, strap), aft = hang('aft', 'Becket', P1, T.load, an, rs), low = hang('trav2', 'Main', hook, unit(hook, aft.c), an, rs), wide = clamp((low.c.distanceTo(aft.c) - .1) / .5, 0, 1);
       const fd = both(P2, strap, AT.eye), fwd = hang('fwd', 'Main', P2, fd, axle(P2, strap, AT.eye), rs), rn = axle(AT.eye, fwd.c, hand), ra = hang('ratchet', 'Ratchet', AT.eye, both(AT.eye, fwd.c, hand, 1.2).add(V(0, .5, 0)), rn, rs);
-      R.sheet.set(reeve([{ p: knot(aft.eye, 2.1), sag: slack * .3 * wide }, { ...low, sag: slack * .3 * wide }, aft, { p: strap, sag: .004 }, { ...fwd, sag: slack }, ...(aboard ? [{ ...ra, sag: .03 }, hand, hand.clone().add(V(-.03, -.12, 0)), V(-.35, .16, -.06), V(-.50, .100, -.02), knot(V(-.62, .098, .05), 2.1)] : [ra, hand, ...this.spare])]));
+      R.sheet.set(reeve([{ p: knot(aft.eye, 2.1), sag: slack * .3 * wide }, { ...low, sag: slack * .3 * wide }, aft, { p: strap, sag: .004 }, { ...fwd, sag: slack }, ...(aboard ? [{ ...ra, sag: .03 }, hand, ...this.sailor.tail] : [ra, hand, ...this.spare])]));
       { /* traveller line: the tight shape over the tiller and through its block */
         const P = [V(E.x, E.y, -E.z), V(0, over, T.zt - tw), V(0, over, T.zt + tw), top.clone(), V(E.x, E.y, E.z)].sort((m, n) => m.z - n.z), H = [];
         for (const q of P) { while (H.length > 1) { const [m, n] = H.slice(-2); if ((n.y - m.y) * (q.z - m.z) <= (q.y - m.y) * (n.z - m.z)) H.pop(); else break; } H.push(q); }
