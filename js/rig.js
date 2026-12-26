@@ -178,7 +178,8 @@
     /** Where he is on his way across. a: the side he left, q: 0 seated there to 1 seated on the other side, w: 0 to 1 the hands change over once he sits.
      *  He goes when the boom does. When it swings fast, as in a gybe, he is already off the deck and low as it comes. */
     move(b, dt) {
-      const want = b.body === 1 ? b.bodySide : b.face, turn = this.ease('turn', clamp((b.boom - (this.lb ?? b.boom)) / Math.max(dt, .004), -5, 5), 18, dt); this.lb = b.boom; this.turn = turn;
+      const held = !b.push && b.boom * b.awa < 0 && (Math.abs(b.boom) > P.sheetLimit(b.ctl.sheet) - .02 || Math.sin(Math.abs(b.awa) - Math.abs(b.boom)) > .3);      // the wind keeps the boom out: however fast the sheet is hauled in or let go, it will not come over
+      const want = b.body === 1 ? b.bodySide : b.face, turn = this.ease('turn', held ? 0 : clamp((b.boom - (this.lb ?? b.boom)) / Math.max(dt, .004), -5, 5), 18, dt); this.lb = b.boom; this.turn = turn; this.held = held;
       if (this.fresh) { this.a = want; this.go = this.q = this.vq = this.w = this.wait = 0; }
       const over = want !== this.a, soon = !over && b.body !== 1 && b.boom * this.a < 0 && turn * this.a > .35 && -b.boom * this.a / (turn * this.a) < .5;
       this.wait = over ? this.wait + dt : 0;                          // a boom that only shakes about the middle leaves him where he is
@@ -218,7 +219,7 @@
       if (boom) {
         const L = [.139, .207, .213, .102, .215], tops = l => { const B = bends(l), p = root.clone(); let back; B.forEach((x, i) => { p.addScaledVector(tilt(x, UP[i]), L[i]); if (i === 2) back = p.clone().addScaledVector(up, .18 * Math.abs(Math.sin(x)) + .02); }); return [p, back]; };
         const rel = p => { const d = p.clone().sub(boom.M); return [d.dot(boom.dir), d.dot(boom.side)]; }, free = p => boom.under(clamp(rel(p)[0], 0, 2.7)) - .05 - p.y;
-        const [d, l] = rel(tops(lean)[0]), l2 = l - this.turn * .40 * d, near = l * l2 < 0 ? 0 : Math.min(Math.abs(l), Math.abs(l2)), duck = this.ease('duck', d > 0 && d < 2.9 ? Math.max(cross, 1 - sm(.32, .55, near)) : 0, 13, dt);
+        const [d, l] = rel(tops(lean)[0]), l2 = l - this.turn * .40 * d, near = l * l2 < 0 ? 0 : Math.min(Math.abs(l), Math.abs(l2)), duck = this.ease('duck', d > 0 && d < 2.9 ? Math.max(cross, this.held ? 1 - sm(.17, .30, near) : 1 - sm(.34, .62, near)) : 0, 13, dt);
         if (duck > .01) { let lo = -1.35, hi = lean; const clear = x => tops(x).every(p => free(p) > 0); if (!clear(hi)) { for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; clear(m) ? lo = m : hi = m; } lean = lerp(lean, lo, duck); } }
         this.duck = duck;
       }
