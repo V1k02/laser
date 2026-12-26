@@ -346,7 +346,12 @@
       const tg = [0x1f8f45, 0xc22a1a];
       for (const h of [.30, .52, .74]) for (const e of [1, -1]) {
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(7 * 2 * 3), 3)); const idx = []; for (let i = 0; i < 6; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(idx);
-        const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: tg[e > 0 ? 0 : 1], side: THREE.DoubleSide })); m.frustumCulled = false; this.g.add(m); this.tales.push({ m, h, e, lift: 0 });
+        const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: tg[e > 0 ? 0 : 1], side: THREE.DoubleSide })); m.frustumCulled = false; this.g.add(m);
+        /* and how it shows through the cloth on the other side */
+        const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(7 * 2 * 3), 3)); sg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(7 * 2 * 4), 4)); sg.setIndex(idx);
+        const thru = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+        thru.renderOrder = 1; thru.frustumCulled = false; this.g.add(thru); this.tales.push({ m, h, e, lift: 0, thru });
+        const dim = new THREE.Color(tg[e > 0 ? 0 : 1]).multiplyScalar(.55); for (let i = 0; i < 14; i++) sg.attributes.color.setXYZ(i, dim.r, dim.g, dim.b);
       }
       this.belly = Array(NV + 1).fill(-1); this.flut = Array(NV + 1).fill(0); this.wake = new Wake(world); this.t = Math.random() * 9;
       const A = this.arr = this.geo.attributes.position.array; this.at = (i, j) => { const k = (j * (NU + 1) + i) * 3; return V(A[k], A[k + 1], A[k + 2]); };
@@ -486,17 +491,18 @@
       this.geo.attributes.position.needsUpdate = true; this.geo.computeVertexNormals();
       this.sleeve.set(Array.from({ length: 24 }, (_, i) => this.mastAt(SAIL - .030 * b.ctl.cunningham * (1 - i / 23) ** 6 + (b.rig.luff - .006) * i / 23, b)));
       /* telltales: stream aft when attached, lift on the windward side when luffing, droop to leeward when stalled */
-      const N = this.geo.attributes.normal.array;
       for (const q of this.tales) {
-        const j = Math.round(q.h * NV), i = Math.round(.27 * NU), o = (j * (NU + 1) + i) * 3, base = V(A[o], A[o + 1], A[o + 2]), nx = V(N[o], N[o + 1], N[o + 2]);
-        const side = nx.z >= 0 ? 1 : -1, ws = q.e * side > 0; nx.multiplyScalar(ws ? 1 : -1); if (nx.z * q.e < 0) nx.negate();
+        const u0 = Math.round(.27 * NU) / NU, h0 = q.h + q.e * .045 / b.rig.luff, nx = this.onSail(u0, h0).n; if (nx.z * q.e < 0) nx.negate();      // the green one sits 9 cm above the red one, so neither hides the other
         const st = b.st[clamp(Math.round(q.h * n - .5), 0, n - 1)], leeward = Math.sign(nx.z || 1) === (st.dir || bs), bad = leeward ? st.sep : clamp((1 - st.fill) * 1.6, 0, 1);
-        q.lift += (bad - q.lift) * k; const aft = this.at(i + 1, j).sub(base).normalize(), a = q.m.geometry.attributes.position.array, up = leeward ? -.7 : .9;
+        q.lift += (bad - q.lift) * k; const a = q.m.geometry.attributes.position.array, up = leeward ? -.7 : .9, L = q.lift, chord = b.rig.chordAt(q.h);
+        /* Seen through the sail: its shape on the other face of the cloth, stronger with the sun behind it, fainter where it has lifted off. */
+        const thru = q.thru.visible = this.small.visible, g = q.thru.geometry.attributes, G = g.position.array, K = g.color.array, show = thru && lerp(.38, .60, P.smooth(-.1, .5, nx.clone().transformDirection(this.g.matrixWorld).dot(this.world.sun)));
         for (let m = 0; m < 7; m++) {
-          const l = m / 6 * .25, wob = Math.sin(m * 1.3 - t * (18 + 8 * q.lift)) * (.008 + .055 * q.lift) * m / 6, c = base.clone().addScaledVector(nx, .012 + .05 * q.lift * m / 6).addScaledVector(aft, l * (1 - .55 * q.lift)); c.y += up * q.lift * l + wob; c.addScaledVector(nx, Math.abs(wob) * .5);
-          a.set([c.x, c.y + .007, c.z, c.x, c.y - .007, c.z], m * 6);
+          const l = m / 6 * .25, wob = Math.sin(m * 1.3 - t * (18 + 8 * L)) * (.008 + .055 * L) * m / 6, { p: c, n: f } = this.onSail(u0 + l * (1 - .55 * L) / chord, h0 + (up * L * l + wob) / b.rig.luff); if (f.dot(nx) < 0) f.negate();
+          if (thru) { const x = c.x - f.x * .005, y = c.y - f.y * .005, z = c.z - f.z * .005; G.set([x, y + .007, z, x, y - .007, z], m * 6); K[m * 8 + 3] = K[m * 8 + 7] = show * (1 - .55 * L * m / 6); }
+          c.addScaledVector(f, .012 + .05 * L * m / 6 + Math.abs(wob) * .5); a.set([c.x, c.y + .007, c.z, c.x, c.y - .007, c.z], m * 6);
         }
-        q.m.geometry.attributes.position.needsUpdate = true;
+        q.m.geometry.attributes.position.needsUpdate = true; if (thru) g.position.needsUpdate = g.color.needsUpdate = true;
       }
       this.rope.leech.set(Array.from({ length: 14 }, (_, i) => this.at(NU, Math.round(i / 13 * NV))));
     }

@@ -77,7 +77,7 @@
     { id: 'window', name: tr`Window`, src: [s((u, y) => u > .1 && u < .61 && y > .06 && y < .235, 'length(max(abs(vec2((u - .36) / 2.0, y - .1475)) - vec2(.0775, .035), 0.0)) < .0225')], at: v => v.at(7, 5), view: [2.4, -100, 6],
       does: tr`Lets you see through the sail.`, use: tr`Look through it often for boats and buoys on the other side. Roll the sail instead of folding it, so the window does not crack.` },
     { id: 'tales', name: tr`Telltales`, src: [{ tales: 1 }], at: v => v.taleAt(2), view: [2.8, -95, 4],
-      does: tr`Light strips of wool on both sides of the sail. They show how the wind flows over it.`, use: tr`Upwind, both should stream straight back. If the one on your side lifts, turn away from the wind. If the far one drops, turn towards it.` },
+      does: tr`Light strips of wool on both sides of the sail. They show how the wind flows over it. The far one shows faintly through the cloth.`, use: tr`Upwind, both should stream straight back. If the one on your side lifts, turn away from the wind. If the far one drops, turn towards it.` },
 
     { group: tr`Ropes` },
     { id: 'sheet', name: tr`Mainsheet`, src: [rope('sheet')], line: 1, at: v => v.lines.sheet[0].clone().lerp(v.lines.sheet[1], .5), view: [3.4, -138, 18], ctl: 'sheet', ends: [tr`Out#sheet`, tr`In#sheet`],

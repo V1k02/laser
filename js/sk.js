@@ -837,7 +837,7 @@
     'Lets you see through the sail.': 'Vidíš cezeň skrz plachtu.',
     'Look through it often for boats and buoys on the other side. Roll the sail instead of folding it, so the window does not crack.': 'Často sa cezeň pozri, či na druhej strane nie sú lode a bójky. Plachtu roluj, neskladaj, aby okienko neprasklo.',
     'Telltales': 'Špiónky',
-    'Light strips of wool on both sides of the sail. They show how the wind flows over it.': 'Ľahké prúžky vlny na oboch stranách plachty. Ukazujú, ako ju vietor obteká.',
+    'Light strips of wool on both sides of the sail. They show how the wind flows over it. The far one shows faintly through the cloth.': 'Ľahké prúžky vlny na oboch stranách plachty. Ukazujú, ako ju vietor obteká. Tá vzdialenejšia slabo presvitá cez plachtu.',
     'Upwind, both should stream straight back. If the one on your side lifts, turn away from the wind. If the far one drops, turn towards it.': 'Proti vetru majú obe viať rovno dozadu. Ak sa dvíha tá na tvojej strane, odpadni. Ak klesá tá vzdialenejšia, vyostri.',
     'Ropes': 'Laná',
     'The rope you use the most. It pulls the sail in and lets it out.': 'Lano, ktoré používaš najviac. Priťahuje plachtu a povoľuje ju.',
