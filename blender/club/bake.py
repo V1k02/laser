@@ -97,7 +97,7 @@ def dull():
 
 
 def remember(OUT):
-    """What an earlier bake (lit_base.blend) found out about each mesh, by name: points and light."""
+    """What an earlier bake (lit_base.blend) found out about each mesh, by name: points, light, and its place in the light map."""
     bpy.ops.wm.open_mainfile(filepath=f"{OUT}/lit_base.blend")
     old = {}
     for me in bpy.data.meshes:
@@ -107,6 +107,12 @@ def remember(OUT):
             me.vertices.foreach_get("co", P)
             a.data.foreach_get("vector", g)
             old[me.name] = P, g
+    for n in IN + STORE:
+        me = bpy.data.objects[n].data
+        P, w = np.empty(len(me.vertices)*3, "f4"), np.empty(len(me.loops)*2, "f4")
+        me.vertices.foreach_get("co", P)
+        me.uv_layers["light"].data.foreach_get("uv", w)
+        old[n, "map"] = P, w
     return old
 
 
@@ -160,6 +166,13 @@ def run(OUT, BLEND, again=False, more=False):
                 me.attributes.new("light", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", k[1])
                 me["kept"] = 1
         vert = [o for o in vert if "kept" not in o.data]
+        for o in imgs:                                       # the rooms keep their light maps, so they need their old places in them
+            if o.name not in OUTSIDE:
+                P, w = np.empty(len(o.data.vertices)*3, "f4"), old[o.name, "map"][1]
+                o.data.vertices.foreach_get("co", P)
+                if len(P) != len(old[o.name, "map"][0]) or np.abs(P - old[o.name, "map"][0]).max() > .001 or len(w) != len(o.data.loops)*2:
+                    raise SystemExit(f"{o.name} has changed: bake everything")
+                (o.data.uv_layers.get("light") or o.data.uv_layers.new(name="light")).data.foreach_set("uv", w)
         imgs = [o for o in imgs if o.name in OUTSIDE]
         print("new:", [o.name for o in vert])
     print("vertices", sum(len(o.data.vertices) for o in vert), "objects", len(vert), "maps", [o.name for o in imgs])

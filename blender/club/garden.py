@@ -477,6 +477,19 @@ def lawn_west():
 LAMPS = ((-20.6, 2.72), (-26.8, 4.85), (-31.4, 7.45), (-35.4, 7.9), (-22.15, 13.0), (-17.6, 18.95), (-7.4, 18.95), (3.0, 18.45))
 
 
+HOUSES = ((-9, 3, 8.5, 16), (-18.4, -11.2, 10, 16.4))         # clubhouse and shop: west, east, south, north
+
+
+def keep_out(P):
+    """Leaves that reach through a wall would show in the room: they are laid flat against the outside."""
+    for a, b, c, d in HOUSES:
+        D = np.c_[P[:, 0] - a, b - P[:, 0], P[:, 1] - c, d - P[:, 1]]
+        k, w = (D.min(1) > 0) & (P[:, 2] < 3.6), D.argmin(1)
+        for i, (ax, v) in enumerate(((0, a - .015), (0, b + .015), (1, c - .015), (1, d + .015))):
+            P[k & (w == i), ax] = v
+    return P
+
+
 def build():
     with zone("grove"):
         for x, y, h, k, s in GROVE:
@@ -502,3 +515,6 @@ def build():
     meadow()
     lawn_west()
     wood()
+    for z, m in (("beds", "plant"), ("shrubs", "plant"), ("meadow", "plant"), ("lawn", "leaf")):
+        for p in kit.DATA[(z, m)] if (z, m) in kit.DATA else ():
+            p[0][:] = keep_out(np.array(p[0], float))

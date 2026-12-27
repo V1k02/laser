@@ -4,6 +4,7 @@ import numpy as np
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+import bake
 from site_ import BEDS, off
 import kit, shop                                             # shop: for its materials
 from kit import MATS, MASK, lin
@@ -42,6 +43,11 @@ def corners(o):
 def run(OUT, BLEND):
     t0 = time.time()
     bpy.ops.wm.open_mainfile(filepath=f"{OUT}/lit.blend")
+    for n in bake.IN + bake.STORE + bake.OUTSIDE:            # without this the walls and floors would be black
+        w = np.zeros(len(bpy.data.objects[n].data.loops)*2)
+        if "light" in bpy.data.objects[n].data.uv_layers:
+            bpy.data.objects[n].data.uv_layers["light"].data.foreach_get("uv", w)
+        assert np.ptp(w) > .2, f"{n} has no place in the light map"
     sc = bpy.context.scene
     RAW = f"{OUT}/raw"
     os.makedirs(RAW, exist_ok=True)
