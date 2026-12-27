@@ -75,7 +75,9 @@
   const free = () => on && !covered() && ['settings', 'card', 'clist', 'cwinds'].every(i => $(i).hidden);
   const fresh = () => performance.now() - came < 700;      // the end of a double click on the button that led here
   function grab() { const c = $('club'); if (held || !mouse || !c.requestPointerLock) return; try { c.requestPointerLock()?.catch?.(() => {}); } catch (e) { /* the view then follows the free cursor */ } }
-  function sync() { const w = free(); if (!w && held) document.exitPointerLock(); if (w === wants) return; wants = w; if (w && had) grab(); }
+  /* The Esc that closes a page must be up before the view takes the cursor: some browsers free it when the key is released, and that would open the menu. */
+  let esc = false; const back = () => { if (wants && had && !esc && free()) grab(); };
+  function sync() { const w = free(); if (!w && held) document.exitPointerLock(); if (w === wants) return; wants = w; back(); }
   function look(dx, dy) { const k = .0023 * (S.cam.fov / 64), m = 150; me.yaw -= clamp(dx, -m, m) * k; me.pitch = clamp(me.pitch - clamp(dy, -m, m) * k, -1.35, 1.35); looked = S.t; turn = null; }
   /** What the dot in the middle points at: the thing itself, or its label. */
   function aim() { const x = innerWidth / 2, y = innerHeight / 2; return pick(x, y) || THINGS.find(t => !t.pin.hidden && Math.hypot(t.px - x, t.py - y) < 30) || null; }
@@ -99,6 +101,7 @@
     addEventListener('keyup', e => { delete keys[e.code]; }); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
     document.addEventListener('mousemove', e => { if (!mouse || !free()) return; look(e.movementX, e.movementY); const x = e.clientX / innerWidth; edge = held || c.requestPointerLock || e.target !== c ? 0 : x < .03 ? 1 : x > .97 ? -1 : 0; });
     document.documentElement.addEventListener('mouseleave', () => { edge = 0; });
+    addEventListener('keydown', e => { if (e.code === 'Escape') esc = true; }, true); const rest = () => { if (esc) { esc = false; setTimeout(back, 60); } }; addEventListener('keyup', e => { if (e.code === 'Escape') rest(); }, true); addEventListener('blur', rest);
     document.addEventListener('pointerlockchange', () => { held = document.pointerLockElement === c; c.classList.toggle('aim', held); if (held) { had = true; c.style.cursor = ''; if (!free()) document.exitPointerLock(); return; } over(null); if (free()) { freed = performance.now(); list(true, true); } });      // Esc: the browser gives the cursor back, and the menu opens
     c.classList.toggle('touch', pads());
   }
@@ -249,5 +252,5 @@
   }
   function frame(dt) { sync(); if (covered()) { dirty = Object.keys(S.boards); return; } if (dirty.length) paint(dirty.pop()); const still = !$('settings').hidden || !$('card').hidden; if (still) stop(); move(dt); furnish(); ambient(dt); if ((tick += dt) > 20) { tick = 0; paint('Clock'); } Marina.draw(dt); pins(); }
 
-  window.Ashore = { wanted, get on() { return on; }, me, arrive, leave, choice, dress, frame, key, paint, get things() { return THINGS; }, use: id => choose(THINGS.find(t => t.id === id)), route };
+  window.Ashore = { wanted, get on() { return on; }, me, arrive, leave, choice, dress, frame, sync, key, paint, get things() { return THINGS; }, use: id => choose(THINGS.find(t => t.id === id)), route };
 })();

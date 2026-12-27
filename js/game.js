@@ -385,7 +385,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       $('guide').onclick = () => { const g = P.rigGuide(this.me.tws * KN, this.me.twa, this.me.rig); for (const k in g) this.me.ctl[k] = g[k]; this.me.ctl.sheet = this.me.idealSheet(); };
       addEventListener('keydown', e => {
         if (e.ctrlKey || e.metaKey || e.altKey) return; if (!e.target.closest?.('input,select,textarea')) Keys.learn(e);
-        if (e.code === 'Space' && e.target.closest?.('button,input')) return;
+        if (e.code === 'Space' && e.target.closest?.('button,input')) return; if (e.code === 'Escape' && e.repeat) return;      // one press, one step back
         if (window.Parts?.on) { window.Parts.key(e); return; }
         if (window.Shop.on) { window.Shop.key(e); return; }
         if (window.Replay.on) { window.Replay.key(e); return; }
@@ -756,7 +756,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     /* ---------- frame ---------- */
     frame(now) {
       requestAnimationFrame(t => this.frame(t));
-      const dt = Math.min(.1, (now - this.last) / 1000), V = this.level; this.last = now; if (dt <= 0) return; if (window.Parts?.on || window.Shop.on) { (window.Shop.on ? window.Shop : window.Parts).frame(dt); return; }
+      const dt = Math.min(.1, (now - this.last) / 1000), V = this.level; this.last = now; if (dt <= 0) return; window.Ashore?.sync(); if (window.Parts?.on || window.Shop.on) { (window.Shop.on ? window.Shop : window.Parts).frame(dt); return; }
       if (window.Ashore?.on) { if (!$('brief').hidden && !$('regattas').hidden) this.brief(dt); window.Ashore.frame(dt); this.pace(dt); return; }
       if (V && V.mode === 'watch' && !this.paused) { const all = dt * V.run.pace(dt), n = Math.ceil(all * 40); for (let k = 0; k < n; k++) this.advance(all / n); this.ran = all; }      // in small steps, so that the helm keeps up when it runs fast
       else this.advance(this.race && this.race.net ? this.race.net.due(this.race.t, this.acc) : this.paused || window.Replay.on && this.race && this.race.rec.over ? 0 : dt);

@@ -1,0 +1,12 @@
+// node tests/clubesc.js [port]   Every page of the 3D club, with a captured mouse and the game's own loop: opening it gives the cursor back, and Esc leads straight back to the view without the menu, also in browsers that free the mouse when Esc is released. Needs the same as tests/club.js.
+const { chromium } = require('playwright'); let bad = 0; const ok = (c, ...a) => { if (!c) { bad++; console.log('FAIL', ...a); } }; (async () => {
+ const b = await chromium.launch({ channel: 'chromium', args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await (await b.newContext({ viewport: { width: 640, height: 400 } })).newPage(); p.on('pageerror', e => ok(false, 'error on the page:', e.message));
+ await p.goto(`http://127.0.0.1:${process.argv[2] || 8123}/index.html`); await p.waitForFunction(() => window.Ashore?.on && Ashore.things.some(t => t.id === 'counter'), null, { timeout: 50000 });
+ await p.evaluate(() => { Marina.draw = dt => { Marina.S.t += dt; Marina.S.cam.updateMatrixWorld(); }; game.renderer.render = () => {}; addEventListener('keyup', e => { if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock(); }); });
+ const st = () => p.evaluate(() => ({ held: !!document.pointerLockElement, list: !document.getElementById('clist').hidden, page: ['levels', 'regattas', 'site', 'parts', 'shop', 'settings', 'card'].filter(i => !document.getElementById(i).hidden).join() })), z = ms => p.waitForTimeout(ms);
+ await p.mouse.move(300, 200); await z(200);
+ for (const id of ['counter', 'caps', 'parts', 'prof', 'race', 'school', 'set', 'learn']) {
+  if (!(await st()).held) { await p.mouse.click(320, 60); await z(400); if ((await st()).list) { await p.mouse.click(600, 380); await z(400); } } const a = await st();
+  await p.evaluate(id => Ashore.things.find(t => t.id === id).act(), id); await z(500); const o = await st(); await p.keyboard.down('Escape'); await z(150); await p.keyboard.down('Escape'); await z(60); await p.keyboard.up('Escape'); await z(700); const c = await st();
+  ok(a.held, id, 'the mouse was not captured before'); ok(o.page && !o.held, id, 'opens without giving the cursor back', o); ok(!c.page && !c.list, id, 'Esc does not lead straight back', c); ok(c.held, id, 'the view does not take the mouse back');
+ } await b.close(); console.log(bad ? bad + ' failed' : 'all ok'); process.exit(bad ? 1 : 0); })().catch(e => { console.log('ERR', e.message.slice(0, 300)); process.exit(1); });

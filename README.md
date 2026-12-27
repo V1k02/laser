@@ -150,6 +150,7 @@ node tests/names.js              # no method is overwritten by a value of the sa
 node tests/lang.js               # every text has a Slovak translation, and none is left over
 node tests/rooms.js              # online races: a room and a whole race over slow links, with clocks that disagree
 node tests/club.js 8123 en       # the club in a browser: every place can be walked to and opens (needs Playwright, and a web server on that port)
+node tests/clubesc.js 8123       # the same with a captured mouse: every page gives the cursor back, and Esc leads straight back to the view
 node tests/register.js           # accounts: merging two devices, points, clubs
 node tests/coins.js              # coins: what sailing pays, what is left after buying, two devices, other players' gear
 npx firebase-tools emulators:exec --project demo-catspaw "node tests/register.js"   # the same, and attacks on firestore.rules (needs Java)
