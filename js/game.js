@@ -23,31 +23,37 @@
     return lerp(lerp(K[i][j], K[i][j + 1], v), lerp(K[i + 1][j], K[i + 1][j + 1], v), u);
   }
 
-  /** Where the boats of an online race wait for the start, by their place in the room. */
-  const SLOT = i => [-32 + i * 13, 50 + (i % 2) * 11];
+  /** How much of her speed takes a close-hauled boat towards the starting line, with the wind as it blows now: more when a shift lets her point at the line, less when it heads her. */
+  const towards = (b, wind) => { const up = wind.dir(b.x); return .93 * Math.max(.3, Math.cos(up - (Math.sign(wrap(up - b.heading)) || 1) * 45 * D)); };
+  /** Seconds a boat needs from here to the starting line, close-hauled: the way upwind at her speed for this wind, and what she loses while she gets going. */
+  function toLine(b, wind) { const v = Math.max(.4, targetSpeed(wind.mean * KN, 45 * D, b.rig) / KN), kn = wind.mean * KN * b.rig.k; return Math.max(0, b.z) / (towards(b, wind) * v) + (clamp(9.4 - .4 * kn, 4, 7.2) + Math.max(0, 8 - kn) * .9) * clamp(1.05 - b.u / v, 0, 1); }
+  /** In light wind the boats wait nearer to the line, or they would not reach it by the gun. */
+  const nearer = wind => clamp(wind.mean * KN / 10, .5, 1);
+  /** Where you wait for the start: from here a boat close-hauled on starboard tack crosses the line about its middle. The boats of an online race wait side by side, by their place in the room. */
+  const waiting = (wind, slot) => { const z = 52 * nearer(wind); return [(slot === undefined ? 3 : -27 + slot * 11) + z + 6, z]; };
 
   /* ---------- a rival: same physics, simple tactics ---------- */
   class Rival {
     constructor(i, wind, rig) {
       this.name = ['Tern', 'Dunlin', 'Plover'][i]; this.i = i;
-      this.b = new P.Boat({ x: -26 + i * 21, z: 40 + (i % 2) * 11, heading: wind.from - 48 * D, skill: [1, .97, .92][i], rig });
+      const z = [24, 33, 27][i] * nearer(wind); this.b = new P.Boat({ x: [-14, 17, 29][i] + z * 1.05 + 12, z, heading: wind.from - 62 * D, skill: [1, .97, .92][i], rig });
       this.b.settle(wind.from); this.leg = 0; this.done = 0; this.missed = 0; this.wear = false; this.trim = [1, .94, .88][i]; this.lane = {}; this.keen = [1, .55, .2][i];
     }
     act(dt, wind, t, race) {
       const C = race.C, b = this.b, c = b.ctl; b.tug = b.past > 36; const up = wind.dir(b.x), U = race.ump, me = this.i + 1, others = U ? U.boats.filter((q, i) => i !== me && !q.o.gone).map(q => q.b) : [];
       const g = P.rigGuide(wind.mean * KN, b.twa, b.rig); for (const k in g) c[k] += clamp(g[k] * (k === 'board' ? 1 : this.trim) - c[k], -.3 * dt, .3 * dt);
       if (b.capsized) { if (b.capsized > 3) b.rightUp(); return; }
-      if (t < 0) {                                                  // hold below the line, then sheet in to hit it at the gun
-        const run = b.z / Math.max(.7, Math.min(1.5, wind.mean * .28)) + 3 + this.i * 1.3, go = -t < run;
-        c.autoSheet = go; if (!go) c.sheet = Math.max(.15, c.sheet - dt); P.helm(b, this.clear(U, up - (go ? 45 : 62) * D, up, dt)); return;
+      if (t < 0) {                                                  // luff below the line, then sheet in so as to cross it just after the gun, and ease again if that would be too soon
+        this.go = -t + .5 + this.i * .8 - toLine(b, wind) < (this.go ? 1.5 : 0); this.way = Course.route(C, this, b, up, true); const a = Course.along(this.way, 7);
+        c.autoSheet = this.go && b.z > (.3 - t) * 1.12 * towards(b, wind) * b.u; if (!c.autoSheet) c.sheet += clamp((b.u < .4 ? .5 : .15) - c.sheet, -dt, .5 * dt); P.helm(b, this.clear(U, this.go ? a ? a[2] : up - 45 * D : up - 62 * D, up, dt)); return;
       }
       if (this.done && t - this.done > 9) { c.autoSheet = false; c.sheet = Math.max(.15, c.sheet - dt); P.helm(b, this.clear(U, up - 62 * D, up, dt)); return; }   // finished: wait to one side
       c.autoSheet = true;
       let hd;
       if (this.done) { const f = C.legs[C.legs.length - 1]; hd = Math.atan2(f.n[0], -f.n[1]); if (Math.abs(wrap(hd - up)) < 44 * D) hd = up + (Math.sign(wrap(b.heading - up)) || 1) * 44 * D; }
       else {                                                        // the same way round the player is shown, each with their own idea of when to tack
-        this.look = (this.look ?? 0) - dt; if (this.look <= 0) { this.look = .15; const T = Tactics.advise(this.beat(C, wind) ? wind.plan : null, this.lane, b, C.legs[this.leg].c, up, wind.from, t, this.keen); this.way = Course.route(C, this, b, up, false, T.wide, T.mid + this.gut(wind.plan), T.flip); }
-        const a = Course.along(this.way, 7) || Course.along(this.way, 1); hd = a ? a[2] : b.heading; if (Math.abs(wrap(hd - up)) < 60 * D) hd += (Math.sign(wrap(hd - up)) || 1) * this.i * .8 * D;
+        this.look = (this.look ?? 0) - dt; if (this.look <= 0) { this.look = .15; const T = Tactics.advise(this.beat(C, wind) ? wind.plan : null, this.lane, b, C.legs[this.leg].c, up, wind.from, t, this.keen); this.way = Course.route(C, this, b, up, false, T.wide, T.mid + this.gut(wind.plan), T.flip && t > 9); }
+        const a = Course.along(this.way, 7) || Course.along(this.way, 1); hd = a ? a[2] : b.heading; if (Math.abs(wrap(hd - up)) < 60 * D) hd += (Math.sign(wrap(hd - up)) || 1) * this.i * .8 * D; if (!this.leg && t < 7 + this.i * 2 && Math.abs(b.x) < 40) hd = up + (Math.sign(wrap(b.heading - up)) || 1) * 44 * D;      // just started: first get up to speed
       }
       const round = Rules.spin(this, b, others, t, U && U.C.floats.map(f => f.p).concat([U.C.boat])); if (round !== null) { this.irons = 0; this.missed = 0; b.assist = Math.abs(b.twa) < 45 * D ? 1 : 0; P.helm(b, round); return; }      // a penalty to take
       hd = this.clear(U, hd, up, dt);
@@ -543,7 +549,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     startRace(C = COURSES.club, net) {
       if (this.race) this.endRace(); const V = C.race, kn0 = Math.round(this.wind.mean * KN); this.wind.gust = V.gust; this.wind.chop = V.chop; this.wind.plan = Tactics.plan(V, net ? net.seed : this.seed ?? Math.random() * 600); this.seed = undefined; this.world.setHills(V.hills, !!V.light); this.layCourse(C); this.setWind(V.kn || (net ? net.kn : kn0)); $('wind').disabled = !!(V.kn || net);
       if (net) this.meet(net); else while (this.rivals.length < 3) { const i = this.rivals.length, [n, a, c, v] = this.pool[i], r = new Rival(i, this.wind, this.me.rig.id); r.view = this['rv' + i] || (this['rv' + i] = new BoatView(this.world, this.models, { number: n, rig: this.me.rig.id, accent: a, accentCss: c, vest: v, panel: a })); r.view.setNumber(n, ''); r.view.g.visible = r.view.wake.mesh.visible = true; r.view.wake.clear(); this.rivals.push(r); }
-      this.wind.plan.gun = this.wind.t + 40; const m = this.me, at = net ? SLOT(net.slot) : [20, 52]; this.turn = undefined; m.reset(...at, this.wind.from - 60 * D); const c = { ...m.ctl }; m.settle(this.wind.from); m.ctl.sheet = c.autoSheet ? m.ctl.sheet : .5; this.view.wake.clear();
+      this.wind.plan.gun = this.wind.t + 40; const m = this.me, at = waiting(this.wind, net ? net.slot : undefined); this.turn = undefined; m.reset(...at, this.wind.from - 60 * D); const c = { ...m.ctl }; m.settle(this.wind.from); m.ctl.sheet = c.autoSheet ? m.ctl.sheet : .5; this.view.wake.clear();
       this.race = { C, kn0, net, t: -40, leg: 0, ok: false, done: 0, order: [] }; this.acc = 0; document.body.classList.toggle('versus', !!net); $('again').textContent = net ? tr`Back to the room` : tr`Race again`; this.cams.h = m.heading; this.cams.jump = 1; $('race').textContent = tr`Leave race`; document.body.classList.add('racing'); $('over').hidden = true; this.setPause(false); this.say(`${Tactics.forecast(this.wind.plan)} ${this.assist.coach && this.w > 600 && this.h > 500 ? Tactics.tip(this.wind.plan) : ''}`.trim(), 10);
     }
     /** The race from above, with everybody's track (js/replay.js). */
@@ -553,7 +559,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const w = this.wind, up = w.from - 60 * D, run = w.mean * .8 * net.seed; w.t = net.seed; w.drift = [Math.sin(w.from + Math.PI) * run, -Math.cos(w.from + Math.PI) * run]; this.sea.build(w); this.sea.c.forEach((c, i) => { c.ph = i * 2.1; });
       this.ownRig = this.me.rig.id; if (net.rig) this.me.setRig(net.rig);
       net.crew.forEach((s, i) => {
-        const [n, a, c, v] = this.pool[i], rig = net.rig || s.rig, r = new window.Remote(s, ...SLOT(s.slot), up, rig, w.from); r.view = this['rv' + i] || (this['rv' + i] = new BoatView(this.world, this.models, { number: n, rig, accent: a, accentCss: c, vest: v, panel: a }));
+        const [n, a, c, v] = this.pool[i], rig = net.rig || s.rig, r = new window.Remote(s, ...waiting(w, s.slot), up, rig, w.from); r.view = this['rv' + i] || (this['rv' + i] = new BoatView(this.world, this.models, { number: n, rig, accent: a, accentCss: c, vest: v, panel: a }));
         r.view.setNumber(s.num || n, s.nat); r.view.g.visible = r.view.wake.mesh.visible = true; r.view.wake.clear(); this.rivals.push(r);
       });
       $('tags').innerHTML = this.rivals.map((r, i) => `<b style="border-color:${this.pool[i][2]}">${window.Room.esc(r.name)}</b>`).join('');
@@ -586,7 +592,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       if (e === 'start') this.say(tr`Clean start`, 3); else if (e === 'thru') this.say(tr`Through the gate`, 3); else if (e === 'back') this.say(tr`Go round the outside of a buoy, not back through the gate`, 5);
       else if (e === 'wrong') this.say(tr`Wrong way round. Keep the mark on your left`, 5); else if (e === 'leg') this.say(tr`Rounded. Next: ${Course.nameOf(s).toLowerCase()}`, 4); else if (e === 'finish') this.cross(R, 'You');
       if (R.held && !R.done && R.owe && R.t - R.held > 45) { R.done = R.held; R.dsq = true; this.finish(); }
-      if (!R.net) for (const r of this.rivals) if (Course.track(C, r, r.b, R.t) === 'finish') this.cross(r, r.name); else if (!r.ok && R.t > 0 && r.b.z < 0) r.ok = true;
+      if (!R.net) for (const r of this.rivals) if (Course.track(C, r, r.b, R.t) === 'finish') this.cross(r, r.name); else if (!r.ok && R.t > 60 && r.b.z < 0) r.ok = true;      // over early: back below the line first, like you
     }
     /** Over the finishing line. With a penalty still to do she has not finished (rule 44.2): turns first, then back to the course side and over the line again. */
     cross(o, name) {
@@ -607,12 +613,13 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     usual() { const w = this.wind; if (this.level) return w.from; let s = 0; for (let k = 0; k <= 30; k++) s += w.shift(w.t - k * 5); return w.from + s / 31; }
     /** Where to go now: name, distance, what to do, and the way there. With the coach on, the arrows play the wind too. */
     guidance() {
-      const R = this.race, b = this.me, w = this.wind, up = w.dir(b.x), s = R.ok ? R.C.legs[R.leg] : R.C.start; if (R.done) return null; const C = R.C, coach = this.assist?.coach !== false && !!w.plan, d = Course.away(s, b.x, b.z), wait = !R.ok && -R.t > Math.max(9, b.z / Math.max(.7, Math.min(1.5, w.mean * .28)) + 3);      /* time to sail to the line */
+      const R = this.race, b = this.me, w = this.wind, up = w.dir(b.x), s = R.ok ? R.C.legs[R.leg] : R.C.start; if (R.done) return null; const C = R.C, coach = this.assist?.coach !== false && !!w.plan, d = Course.away(s, b.x, b.z);
+      const spare = -R.t - toLine(b, w), wait = !R.ok && (R.wait = spare > (R.wait === false ? 4 : -1.2)), early = !R.ok && !wait && (R.early = spare > (R.early ? -1.1 : -.4));      // seconds left over before the gun if she went now: go when there are none, slow down when the wind brings her there too soon
      
       const from = R.leg ? C.legs[R.leg - 1].c : C.start.c, leg = R.ok && Tactics.upwind(from, s.c, w.from), T = Tactics.advise(coach && leg ? w.plan : null, R.tac || {}, b, s.c, up, this.usual(), R.t), q = w.plan;
       const way = Course.route(C, R, b, up, R.t < 0, T.wide, T.mid, T.flip), a = Course.along(way, 8) || Course.along(way, 2), rel = Math.abs(wrap(Math.atan2((way[1] || [b.x])[0] - b.x, -((way[1] || [0, b.z])[1] - b.z)) - up)), beat = way.some((p, i) => i && i < 3 && p[2]), zig = !this.ui || this.ui.hide.includes('route') ? tr`Upwind: zigzag towards it` : tr`Upwind: follow the arrows`; let sub;
       this.lifted = leg && beat && Math.abs(b.twa) < 65 * D ? T.lift : null;
-      if (!R.ok) { const n = Math.round(w.shift(w.plan ? w.plan.gun : w.t) / D); sub = R.t < 0 ? b.z < 1 ? tr`Too close. Drop back below the line` : wait ? coach && R.t > -26 && Math.abs(n) > 2 ? n < 0 ? tr`The buoy end of the line is ${-n}° nearer the wind` : tr`The launch end of the line is ${n}° nearer the wind` : tr`Wait below the line until the gun` : tr`Sheet in and head for the line` : b.z < 0 ? tr`Go back below the line, then cross it` : tr`Cross between the buoy and the launch`; }
+      if (!R.ok) { const n = Math.round(w.shift(w.plan ? w.plan.gun : w.t) / D); sub = R.t < 0 ? b.z < 1 ? tr`Too close. Drop back below the line` : wait ? coach && R.t > -26 && Math.abs(n) > 2 ? n < 0 ? tr`The buoy end of the line is ${-n}° nearer the wind` : tr`The launch end of the line is ${n}° nearer the wind` : tr`Wait below the line until the gun` : early ? b.ctl.autoSheet ? tr`Too early. Turn up a little to slow down` : tr`Too early. Ease the sheet to slow down` : tr`Sheet in and head for the line` : b.z < 0 ? tr`Go back below the line, then cross it` : tr`Cross between the buoy and the launch`; }
       else if (s.k === 'gate' && R.thru) sub = tr`Now turn up round either buoy`; else if (s.k === 'gate' && d < 45) sub = tr`Sail between the two buoys`; else if (s.k === 'mark' && d < 26) sub = tr`Turn round it, keep it on your left`;
       else if (beat) {
         const c = way[1], near = c[2] && Math.hypot(c[0] - b.x, c[1] - b.z) < 14, L = Math.round(Math.abs(T.lift)), to = q && q.dir * Tactics.heads(b, up) > 0 && way[1][2] && Math.hypot(way[1][0] - b.x, way[1][1] - b.z) > 14;
@@ -624,7 +631,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
         const m = R.m || {}, close = this.others().some(o => Math.hypot(o.x - b.x, o.z - b.z) < 9); sub = m.half ? m.seq.k === 'tack' ? tr`Now the gybe. Keep turning the same way` : tr`Now the tack. Keep turning the same way` : R.taking ? tr`Keep turning the same way` : close ? tr`Get clear of the other boats first` : tr`Turn right round: a tack and a gybe, all one way`;
         return { s, d, sub, way: R.taking || wait ? null : way, dir: R.taking || wait ? null : a && a[2], owe: R.owe };
       }
-      return { s, d, sub, way: wait ? null : way, dir: wait ? null : a && a[2] };
+      return { s, d, sub, early, way: wait ? null : way, dir: wait ? null : a && a[2] };
     }
     /** Who had to keep clear (Racing Rules of Sailing 10 to 13), for the message after a contact. */
     blame(a, b) {
@@ -646,10 +653,11 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     }
 
     /* ---------- input to controls ---------- */
-    /** Hands steady on the tiller: keep the heading you let go on, with only a gentle correction. */
+    /** Hands steady on the tiller: keep the heading you let go on, with only a gentle correction. trim: the helm she needs to go straight at all, when she is heeled or the sail pulls her round. By the lee he steers back a little whenever a wave or a gust would let the wind in behind the leech. */
     hold() {
-      const b = this.me; if (Math.abs(b.r) > .22 || this.course === undefined) { this.course = b.heading; return clamp(-b.r * .9, -.35, .35); }
-      return clamp((2.0 * wrap(this.course - b.heading) - 1.0 * b.r) / (.5 + .4 * Math.max(.5, b.u)), -.3, .3);
+      const b = this.me, trim = clamp(b.bal / (38 * D), -.2, .2); if (Math.abs(b.r) > .22 || this.course === undefined) { this.course = b.heading; return clamp(trim - b.r * .9, -.4, .4); }
+      const back = b.past > 0 ? Math.max(0, b.past - P.leeLimit(b.shape.leech) + 13) * Math.sign(b.boom) * D : 0;
+      return clamp(trim + (2.0 * wrap(this.course - back - b.heading) - 1.0 * b.r) / (.5 + .4 * Math.max(.5, b.u)), -.4, .4);
     }
     /** Tacks and gybes. Once the turn is committed, letting go of the helm finishes it on the new side. The sheet is the player's: unless it is on auto, nothing here touches it.
      *  A tack is over when the bow is through the wind, a gybe when the boom is across. Letting go in between, the wind already past the stern, is sailing by the lee: that course is held like any other. */
@@ -699,32 +707,39 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       this.leanOut(dt, on('lean') && !this.me.capsized);
     }
 
-    /* ---------- the coach reads the same strip data the forces come from ---------- */
+    /* ---------- the coach reads the same strip data the forces come from, and compares the trim with the best one for this wind and course ---------- */
     advice() {
-      const b = this.me, c = b.ctl, A = Math.abs(b.awa) / D, T = Math.abs(b.twa) / D, st = b.st, sh = b.shape, g = P.rigGuide(b.tws * KN, b.twa, b.rig), lee = -b.windward * b.heel / D;
+      const b = this.me, c = b.ctl, A = Math.abs(b.awa) / D, T = Math.abs(b.twa) / D, st = b.st, sh = b.shape, lee = -b.windward * b.heel / D, kn = (b.tws + this.wind.mean) / 2 * KN, g = P.rigGuide(kn, b.twa, b.rig), off = k => c[k] - g[k];
+      if (b.capsized && b.capsized < 5 && !b.righting && b.why) return { roll: tr`Death roll. Downwind in a strong wind: sheet in a little, vang on, some daggerboard down`, boom: tr`The boom dug into the water, so you could not ease. Less vang on a reach`, gybe: tr`Knocked over in the gybe. Go in fast and flat, then steer back under the sail`, power: tr`Blown over. Ease the sheet sooner, and tighten the cunningham, vang and outhaul` }[b.why];
       if (b.capsized) return b.righting ? tr`Coming up. Keep the sheet loose` : TOUCH || Keys.none('up') ? tr`Capsized. Press the button to right the boat` : tr`Capsized. Climb on the daggerboard and press ${Keys.of('up')}`;
       if (T < 26 && b.u < .9) return tr`In irons. Hold the helm over and ease the sheet to fall off`;
       if (this.race && b.dirty > .13) return T < 75 ? tr`Dirty wind from another boat. Tack for clear air` : T > 110 ? tr`Somebody is taking your wind. Turn up or gybe` : tr`You are in somebody’s wind shadow. Turn up and get out of it`;
       if (b.past > 4) {                                             // by the lee
         if (b.past > P.leeLimit(sh.leech) - 9) return tr`The leech is shaking. Steer back a little, or the boom swings across`;
         if (c.sheet > .32) return tr`Running. Ease the sheet right out`;
-        if (sh.leech > .6) return tr`By the lee. Ease the vang, so the leech can open`;
+        if (sh.leech > .5) return tr`By the lee. Ease the vang, so the leech can open`;
         if (c.board > .75) return tr`Running. Lift the daggerboard part way`;
         return b.rev > .55 || b.past > 20 ? tr`By the lee, and fast. The wind crosses the sail from the leech to the mast` : tr`Just past dead downwind. A little further and the sail starts to pull`;
       }
       if (b.flap > .5) return T < 38 ? tr`Pinching. Bear away until the sail fills` : tr`Sail is luffing. Sheet in`;
-      if (lee > 13) return c.cunningham < .7 || c.vang < .6 ? tr`Overpowered. Cunningham and vang on, dump some sheet` : tr`Overpowered. Ease the sheet and feather up`;
-      if (A < 112 && st[2].sep > .55 && st[3].sep > .5) return tr`Stalled low down. Ease the mainsheet`;
-      if (T > 125 && c.sheet > .32) return tr`Running. Ease the sheet right out`;
+      if (b.dip > .04) return c.vang > .45 ? tr`The boom is in the water. Ease the vang, so it can lift` : tr`The boom is in the water. Hike hard and turn away from the wind`;
+      if (b.rock > .2 && b.sway > .16) return c.sheet < .14 ? tr`Rolling. Sheet in a little and pull on the vang` : off('vang') < -.1 ? tr`Rolling. More vang` : tr`Rolling. Push the daggerboard down a little`;
+      if (lee > 13) return off('cunningham') < -.15 || off('vang') < -.15 ? tr`Overpowered. Cunningham and vang on, dump some sheet` : T > 75 ? tr`Overpowered. Ease the sheet and turn away from the wind` : tr`Overpowered. Ease the sheet and feather up`;
+      const best = b.idealSheet();
+      if (A < 112 && st[2].sep > .55 && st[3].sep > .5 && c.sheet > best + .05) return tr`Stalled low down. Ease the mainsheet`;
+      if (T > 125 && c.sheet > Math.max(.32, best + .08)) return tr`Running. Ease the sheet right out`;
       if (T > 125 && c.board > .75) return tr`Running. Lift the daggerboard part way`;
-      if (T < 80 && c.board < .8) return tr`Sliding sideways. Daggerboard fully down`;
-      if (lee > 7) return tr`Hike harder to flatten the boat`;
-      if (A < 100 && st[5].fill < .55 && st[2].fill > .85) return tr`Head is falling open. More vang`;
-      if (A < 100 && st[5].sep > .5 && st[2].sep < .3) return tr`Top of the leech is hooked. Ease the vang`;
-      if (T < 95 && sh.draft > .462) return tr`Draft has blown aft. Pull on the cunningham`;
-      if (T < 95 && sh.draft < .345) return tr`Draft too far forward. Ease the cunningham`;
-      if (T < 80 && c.outhaul - g.outhaul < -.33) return tr`Foot is too full for upwind. Outhaul on`;
-      if (c.outhaul - g.outhaul > .36) return tr`Foot is flat. Ease the outhaul for power`;
+      if (T > 145 && kn > 16 && off('board') < -.25) return tr`Strong wind. Leave some daggerboard down, or she starts to roll`;
+      if (T < 110 && off('board') < -.2) return T < 60 ? tr`Sliding sideways. Daggerboard fully down` : tr`Sliding sideways. Daggerboard further down`;
+      if (lee > 7 && Math.abs(b.crewY) < 1) return tr`Hike harder to flatten the boat`;
+      if (T < 60 && sh.thin > .5 && c.sheet > best + .04) return tr`Light air. Ease the sheet until the blocks are apart`;
+      if (T < 70 && kn < 6 && lee < 1 && !c.autoHike) return tr`Light air. Sit further in, so she heels a few degrees`;
+      if (T < 110 && off('cunningham') < -.22) return tr`Draft has blown aft. Pull on the cunningham`;
+      if (T < 125 ? off('vang') < -.2 : kn > 14 && off('vang') < -.2) return T < 125 ? tr`Head is falling open. More vang` : tr`Strong wind. More vang keeps her steady`;
+      if (off('vang') > .22) return T < 125 ? tr`Top of the leech is hooked. Ease the vang` : tr`Running. Ease the vang, so the leech can open`;
+      if (off('cunningham') > .28) return T < 110 ? tr`Draft too far forward. Ease the cunningham` : tr`Off the wind. Let the cunningham go`;
+      if (T < 110 && off('outhaul') < -.25) return T < 80 ? tr`Foot is too full for upwind. Outhaul on` : tr`Too much power low down. Outhaul on`;
+      if (off('outhaul') > .28) return tr`Foot is flat. Ease the outhaul for power`;
       return b.puff > .45 ? tr`Gust. Hike, ease, then trim back in` : tr`In the groove`;
     }
 
@@ -762,7 +777,12 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     }
     effects(dt) {
       for (const b of [this.me, ...this.others()]) {
-        if (b.capsized || b.spray < .06) continue; const n = b.spray * 90 * dt; let k = Math.floor(n + Math.random()); const sh = Math.sin(b.heading), ch = Math.cos(b.heading);
+        if (b.capsized) continue;
+        if (b.dip > 0 && b.u > .6) {                                 // the end of the boom drags through the water
+          const f = 1.08 - b.rig.foot * Math.cos(b.boom), s = b.rig.foot * Math.sin(b.boom) * Math.cos(b.heel) + .95 * Math.sin(b.heel), sh = Math.sin(b.heading), ch = Math.cos(b.heading), x = b.x + sh * f + ch * s, z = b.z - ch * f + sh * s, y = this.sea.height(x, z), out = Math.sign(b.boom);
+          for (let k = Math.floor((20 + 110 * b.dip) * Math.min(1, b.u / 3) * dt + Math.random()); k > 0; k--) { const a = Math.random(), v = (.4 + a) * out, w = b.u * (.15 + .5 * Math.random()); this.world.emit(x + (Math.random() - .5) * .3, y + .04, z + (Math.random() - .5) * .3, sh * w + ch * v, .8 + Math.random() * (1 + 1.6 * b.dip), -ch * w + sh * v); }
+        }
+        if (b.spray < .06) continue; const n = b.spray * 90 * dt; let k = Math.floor(n + Math.random()); const sh = Math.sin(b.heading), ch = Math.cos(b.heading);
         while (k-- > 0) { const s = Math.random() < .5 ? 1 : -1, f = 1.0 + Math.random() * .8, w = .30 + (1.8 - f) * .35, v = .7 + Math.random() * 1.6 * (.5 + b.spray); this.world.emit(b.x + sh * f + ch * s * w, b.y + .10, b.z - ch * f + sh * s * w, sh * b.u * .7 + ch * s * v, .7 + Math.random() * 2.0 * (.4 + b.spray), -ch * b.u * .7 + sh * s * v); }
       }
     }
@@ -914,5 +934,5 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
   const star = n => [1, 2, 3].map(k => `<svg viewBox="0 0 24 24"${k <= n ? ' class="y"' : ''} aria-hidden="true"><path d="M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3l-5.3-5 7.2-.9z"/></svg>`).join('');
   const nth = n => [tr`1st`, tr`2nd`, tr`3rd`, tr`4th`, tr`5th`, tr`6th`][n - 1];
   const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-  window.Game = Game; window.Rival = Rival; window.targetSpeed = targetSpeed; window.AUTO_LINES = AUTO; window.TOUCH_UI = TOUCH;
+  window.Game = Game; window.Rival = Rival; window.waiting = waiting; window.targetSpeed = targetSpeed; window.AUTO_LINES = AUTO; window.TOUCH_UI = TOUCH;
 })();

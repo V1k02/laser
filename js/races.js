@@ -109,7 +109,8 @@
   function route(C, o, b, up, before, wide, mid = 0, flip = false) {
     const out = [[b.x, b.z]]; let side = (Math.sign(wrap(b.heading - up)) || 1) * (flip ? -1 : 1); if (o.done) return out;
     const legs = o.ok && !before ? C.legs.slice(o.leg, o.leg + 2) : [C.start, C.legs[0]];
-    legs.forEach((s, i) => { const p = out[out.length - 1], pts = points(s, p[0], p[1], !i && o.thru); (i ? pts.slice(0, 1) : pts).forEach(q => { const a = out[out.length - 1]; if (i) side = Math.sign(a[0] - (out[out.length - 2] || a)[0]) || side; side = sail(a, q, up, side, out, wide, mid); }); });
+    /* run: how far a boat moves sideways before she crosses the starting line, close-hauled on the tack she is on */
+    legs.forEach((s, i) => { const p = out[out.length - 1], run = s.k === 'line' && p[1] > 0 ? Math.tan(clamp(up + side * CLOSE, -1.2, 1.2)) * (p[1] + 6) : 0, pts = points(s, p[0] + run, p[1], !i && o.thru); (i ? pts.slice(0, 1) : pts).forEach(q => { const a = out[out.length - 1]; if (i) side = Math.sign(a[0] - (out[out.length - 2] || a)[0]) || side; side = sail(a, q, up, side, out, wide, mid); }); });
     return out;
   }
   /** The whole course as one sailable line, for the preview. */

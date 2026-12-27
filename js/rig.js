@@ -374,7 +374,7 @@
       /* the boom turns with the mast, about its middle. d: metres aft of that, y above the boom's middle, s to starboard of it */
       const sb = ms, cb = mc, dir = V(-cb, 0, sb), side = V(sb, 0, cb), bs = b.boom >= 0 ? 1 : -1, M = this.mastAt(GOOSE, b);
       this.down += (sh.down * (1 - smooth(11 * D, 20 * D, Math.abs(b.boom))) * (1 - .9 * this.sailor.duck) - this.down) * (1 - Math.exp(-dt * 10));
-      const dn = this.down, rise = -.112 * dn + (1 - dn) * (1 - Math.min(1, sh.leech)) * (.05 + .07 * Math.min(1.2, b.load)) + .015 * (1 - dn), sr = Math.sin(rise), cr = Math.cos(rise);
+      const dn = this.down, rise = P.boomRise(sh, b.load, dn), sr = Math.sin(rise), cr = Math.cos(rise);
       const onBoom = (d, y = 0, s = 0) => M.clone().addScaledVector(dir, d * cr - y * sr).addScaledVector(side, s).setY(M.y + d * sr + y * cr - this.bow * (d / 2.6) ** 2);
       /* tight traveller: its block slides along the line to the corner under the boom, and is only lifted a little by the sheet */
       const E = AT.trav, half = .487, over = TILL + .0158, tw = .0160 / Math.cos(b.rudder), tan = -Math.tan(b.rudder);

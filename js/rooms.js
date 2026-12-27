@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', SRI = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-  const VERSION = 2, MOST = 6, LETTERS = 'BCDFGHJKLMNPQRSTVWXZ23456789', LONG = 5, LEAD = 40.5;   // LEAD: seconds from the button to the gun
+  const VERSION = 3, MOST = 6, LETTERS = 'BCDFGHJKLMNPQRSTVWXZ23456789', LONG = 5, LEAD = 40.5;   // VERSION: raise it when boats sail differently, so that nobody races an older game. LEAD: seconds from the button to the gun
   const P = window.Phys, { clamp, wrap } = P, KINDS = ['4', '6', '7'], $ = id => document.getElementById(id);
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), fin = (v, a, b, or = 0) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : or;
   const code = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, LONG);

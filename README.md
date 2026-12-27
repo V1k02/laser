@@ -43,6 +43,8 @@ Let go just past dead downwind, with the boom still on the old side, and you sai
 
 An umpire watches every race. Breaking a right-of-way rule costs two penalty turns and touching a mark costs one; a turn is a tack and a gybe, both turning the same way. A boat that finishes with turns still to do is disqualified, unless it does them within 45 seconds and crosses the line again. Settings can switch the penalties off, except online, where every player's game judges that player's own boat.
 
+Everybody waits below the line and sheets in so as to cross it just after the gun. The panel says when to go, and when to slow down because the wind would bring you there too soon.
+
 Every race also has a wind to read. It swings back and forth, keeps turning one way, or is stronger on one side of the course. The preview gives the forecast, and with the coach on, the arrows and hints follow it.
 
 After the finish, Replay shows every track on a map, with your own coloured by where it gained or lost on the boat you compare with, the gap to the leader over time, and the moments that decided it. The gap is counted in seconds to go; on a beat it is measured on lines square to the wind of that moment, so the parts add up to the difference between the finishing times.
@@ -70,7 +72,19 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 ## Code
 
 - `js/physics.js`: wind, waves, sail shape and boat dynamics. The sail is split into seven strips, each with its own depth, draft position, twist and angle of attack.
-  - Depowering (`sailShape`, `stallAt`): a tight vang keeps the mast bent and the boom down when the sheet is eased, so the whole sail eases as one instead of flogging at the top. The cunningham brings the draft forward and opens the head, the outhaul flattens the foot, and a flat sail has a lower maximum lift and stays quiet at a smaller angle. With all three on, a hiked-out sailor holds an ILCA 6 without flapping to about 20 to 24 knots, an ILCA 7 to about 20 and an ILCA 4 past 24. It follows the [ILCA coaching course on trim](https://media.sailing.org/sailing/wp-content/uploads/2025/10/22112005/ILCA-Trim.pdf), [ILCA](https://ilcasailing.org/lasers-in-strong-wind/) and [A. Day's performance model of the Laser](https://strathprints.strath.ac.uk/59980/1/Day_OE_2017_Performance_prediction_for_sailing_dinghies.pdf).
+  - Speed (`hullDrag`, `heelDrag`, `section`): the drag of the hull comes from two towing tanks ([Day and Nixon 2014](https://strathprints.strath.ac.uk/46407/7/Day_Nixon_IJSCT_2014_Measurement_and_prediction_of_the_resistance_of_a_laser_sailing.pdf), [Lindstrand Levin and Peter 2014](https://odr.chalmers.se/items/eb4167c0-4e0c-47cb-bf3e-3360c56d8bda)), planing from [tests of a skiff at full size](https://strathprints.strath.ac.uk/69827/1/Day_etal_JST_2019_Hydrodynamic_testing_of_a_high_performance_skiff_at_model_and_full_scale.pdf), the righting moment from the shape of the hull, and the force of the stalled sail from a [wind-tunnel test of the ILCA 7 sail](https://research.chalmers.se/publication/546299/file/546299_Fulltext.pdf). An ILCA 7 with an 80 kg sailor makes good, in knots on flat water:
+
+    | Wind | 6 | 8 | 10 | 12 | 16 | 20 |
+    | --- | --- | --- | --- | --- | --- | --- |
+    | Upwind, real | 2.7 | 3.3 | 3.6 | 3.7 | 3.8 | 3.9 |
+    | Upwind, here | 2.5 | 3.2 | 3.6 | 3.8 | 3.9 | 3.9 |
+    | Downwind, real | 3.0 | 3.8 | 4.6 | 5.2 | | |
+    | Downwind, here | 2.8 | 3.7 | 4.4 | 5.0 | | |
+
+    The real numbers are from [A. Day's performance model of the Laser](https://strathprints.strath.ac.uk/59980/1/Day_OE_2017_Performance_prediction_for_sailing_dinghies.pdf), which he checked against GPS tracks of races; the last one upwind is from a [measured polar](https://repository.tudelft.nl/record/uuid:2b697477-7d59-4083-b51d-70c0d3137261). Waves slow her a little upwind and carry her downwind.
+  - Vang, cunningham and outhaul (`sailShape`, `stallAt`, `rigGuide`): a tight vang keeps the mast bent and the boom down when the sheet is eased, so the whole sail eases as one instead of flogging at the top. The cunningham brings the draft forward and opens the head, the outhaul flattens the foot, and a flat sail has a lower maximum lift and stays quiet at a smaller angle. Each one has a best place for every wind and course, which the coach shows. In 20 knots upwind, leaving one of them off costs an ILCA 7 7 to 10 % of her speed to windward, and leaving all three off more than a third; in 6 knots pulling them all on costs a quarter. With all three on, a hiked-out sailor holds an ILCA 7 without flapping to about 20 knots, an ILCA 6 to about 23 and an ILCA 4 past 24. It follows the [ILCA coaching course on trim](https://media.sailing.org/sailing/wp-content/uploads/2025/10/22112005/ILCA-Trim.pdf), [ILCA](https://ilcasailing.org/lasers-in-strong-wind/), the [ILCA 7 settings of the Sailing Store](https://thesailingstore.com/how-to/ilca-7-sail-settings/), [Laser Radial tips](https://cdn.revolutionise.com.au/site/egrowoiiv2sb0vuz.pdf) and [A. Day's model](https://strathprints.strath.ac.uk/59980/1/Day_OE_2017_Performance_prediction_for_sailing_dinghies.pdf).
+  - Light air: pulled in block to block the leech closes and the boat slows, so the sheet is eased a little; a few degrees of heel to leeward help.
+  - Strong wind off the wind: running with the sail right out, the vang off and the daggerboard up, the boat starts to roll and goes over ([how sailors stop it](https://internationalsailingacademy.com/tips-tricks/preventing-capsizing-deathrolling)). On a reach a tight vang holds the end of the boom down until it digs into the water, and then the sail cannot be eased. After a capsize the coach says which of these it was.
   - By the lee (`leeFlow`, `leeLimit`): past dead downwind the wind crosses the sail from the leech to the mast and pulls harder. How far past, how loose the vang and where it ends follow [Steve Cockerill](https://www.yachtsandyachting.com/news/245173/Technique-Downwind-Sailing), [Doug Peckover](https://fleet20.blogspot.com/2011/11/downwind-part-5-speed-sailing-by-lee.html) and [SailZing](https://sailzing.com/?p=12775). The size of the gain is a judgement: coaches report a lot, while a [wind-tunnel test of the ILCA 7 sail](https://research.chalmers.se/publication/546299/file/546299_Fulltext.pdf) found none in steady air, but went only 10° past.
 - `js/rig.js`: bending mast, cloth sail, ropes, telltales and the sailor.
 - `js/world.js`: sky, sea, coast, wakes and spray.
@@ -117,6 +131,7 @@ node tests/polar.js controls     # effect of each control
 node tests/polar.js manoeuvres   # tacks and gybes
 node tests/hike.js               # hiking by hand and automatically
 node tests/helm.js               # tacks, gybes and sailing by the lee as a player does them
+node tests/real.js               # the boat against a real one: speeds, what each line does, what goes wrong in a strong wind
 node tests/lee.js                # by the lee against a dead run and a broad reach
 node tests/school.js              # sails every training level
 node tests/race.js garda         # one regatta: three rivals, and a boat that only follows the arrows (no name runs all)
