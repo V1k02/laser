@@ -244,7 +244,7 @@
   let tick = 0, dirty = [];
   /** From far away nobody sees the cups on the table through the windows, and nobody sees out of one building into the other. */
   function furnish() {
-    const w = where(), a = w !== 2 && Math.hypot(me.x + 3, me.z + 11) < 15, b = w !== 1 && Math.hypot(me.x + 14.8, me.z + 12) < (S.small ? 9 : 13); if (w !== room0) { if (w === 2 || room0 === 2) tinkle(); room0 = w; }
+    const w = where(), a = w !== 2 && Math.hypot(me.x + 3, me.z + 11) < 15, b = w !== 1 && Math.hypot(me.x + 14.8, me.z + 12) < 13; if (w !== room0) { if (w === 2 || room0 === 2) tinkle(); room0 = w; }
     if (S.near !== a) { S.near = a; for (const o of S.room) if (/props|plain|varnish|canvas|oak|timber|iron|bark/.test(o.name)) o.visible = a; } if (S.store && S.near2 !== b) { S.near2 = b; for (const o of S.store) if (!/boards|lining/.test(o.name)) o.visible = b; }
   }
   function frame(dt) { sync(); if (covered()) { dirty = Object.keys(S.boards); return; } if (dirty.length) paint(dirty.pop()); const still = !$('settings').hidden || !$('card').hidden; if (still) stop(); move(dt); furnish(); ambient(dt); if ((tick += dt) > 20) { tick = 0; paint('Clock'); } Marina.draw(dt); pins(); }
