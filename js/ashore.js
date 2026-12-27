@@ -75,7 +75,8 @@
   let mouse = false, held = false, wants = false, had = false, freed = 0, came = 0, looked = -9, edge = 0;
   const free = () => on && !covered() && ['settings', 'card', 'clist', 'cwinds'].every(i => $(i).hidden);
   const fresh = () => performance.now() - came < 700;      // the end of a double click on the button that led here
-  function grab() { const c = $('club'); if (held || !mouse || !c.requestPointerLock) return; try { c.requestPointerLock()?.catch?.(() => {}); } catch (e) { /* the view then follows the free cursor */ } }
+  let asked = false;                                       // asking twice for one click makes the browser take the cursor away again
+  function grab() { const c = $('club'); if (held || asked || !mouse || !c.requestPointerLock) return; try { const r = c.requestPointerLock(), done = () => { asked = false; }; if (r?.then) { asked = true; r.then(done, done); } } catch (e) { /* the view then follows the free cursor */ } }
   /* The Esc that closes a page must be up before the view takes the cursor: some browsers free it when the key is released, and that would open the menu. */
   let esc = false; const back = () => { if (wants && had && !esc && free()) grab(); };
   function sync() { const w = free(); if (!w && held) document.exitPointerLock(); if (w === wants) return; wants = w; back(); }

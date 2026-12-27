@@ -160,7 +160,7 @@
       $('setgfx').innerHTML = seg('gfx', tr`Quality`, [['auto', tr`Auto#quality`], ['low', tr`Low#quality`], ['medium', tr`Mid#quality`], ['high', tr`High#quality`]]) + row('sharp', tr`Sharpness`, 40, 100) + seg('shadow', tr`Shadows`, [['0', tr`Off#shown`], ['1', tr`On#shown`]]) + seg('mirror', tr`Reflections`, [['0', tr`Off#shown`], ['1', tr`On#shown`]]) + '<p id="gfxnow"></p>';
       $('u-sharp').addEventListener('input', e => this.setGfx('sharp', +e.target.value));
       $('setgfx').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) this.setGfx(b.dataset.k, b.dataset.k === 'gfx' ? b.dataset.v : b.dataset.v === '1'); });
-      $('setmenu').innerHTML = seg('club', tr`Main menu`, [['1', tr`3D club`], ['0', tr`Simple#menu`]]) + `<p>${tr`The 3D club loads about 11 MB the first time, 6 MB on a phone. A slow phone runs the simple menu more smoothly.`}</p>`;
+      $('setmenu').innerHTML = seg('club', tr`Main menu`, [['1', tr`3D club`], ['0', tr`Simple#menu`]]) + `<p>${tr`The 3D club loads about 14 MB the first time, 9 MB on a phone. A slow phone runs the simple menu more smoothly.`}</p>`;
       $('setmenu').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; this.ui.club = b.dataset.v === '1'; this.applyUI(); this.save(); window.Ashore?.choice(); });
       $('setshow').innerHTML = PARTS.map(([k, n]) => `<label class="p-${k}"><input type="checkbox" data-part="${k}">${n}</label>`).join('');
       for (const k of ['size', 'rope', 'pad', 'solid']) $('u-' + k).addEventListener('input', e => { this.ui[k] = +e.target.value; this.applyUI(); });

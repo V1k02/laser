@@ -620,7 +620,7 @@ def outside():
         for x, y, r, c, m in ((-.92, -4.55, .15, 0xe8e2d2, "matt"), (.95, -11.1, .16, 0x2458a0, "matt"), (-.9, -14.1, .15, 0xffffff, "rope"), (-5.6, JY + 1.95, .2, 0xffffff, "rope")):
             coil((x, y, DECK + .01), r, 7, .009, c, True, m, seed=int(y*3))
         put("metal_jerrycan", 1500, -.95, -10.3, DECK, 70)
-        with at(0, JY + 2.15, DECK - YARD - .005):
+        with at(-3.4, JY + 2.10, DECK - YARD - .005):          # beside the way out to the head, not across it
             bench(0, 0, 0)
         ropes()
 
