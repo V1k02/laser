@@ -1,4 +1,4 @@
-"""Builds the sailing club: python3 build_club.py model | look <camera..> [samples] | bake [shop] [samples samples] | export
+"""Builds the sailing club: python3 build_club.py model | look <camera..> [samples] | bake [shop | new] [samples samples] | export
 CLUB_SRC: what fetch.py downloaded. CLUB_OUT: work files."""
 import math, os, sys, time, json
 import numpy as np
@@ -16,15 +16,18 @@ SKY_SUN = 319.7                                                # where the sun s
 
 def model():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    import kit, site_, house, boats, props, shop, trees
+    import kit, site_, house, boats, props, shop, trees, plants, garden
     alone = "shop" in sys.argv                               # only the shop on its ground, for a quick look
     if not os.path.exists(kit.LEAF_PNG) or "leaves" in sys.argv:
         trees.atlas(kit.LEAF_PNG)
+    if not os.path.exists(kit.PLANT_PNG) or "plants" in sys.argv:
+        plants.atlas(kit.PLANT_PNG, 512, 40)
+        bpy.ops.wm.read_factory_settings(use_empty=True)
     t = time.time()
     x0, y0, w, h = kit.MASK
-    X, Y = np.meshgrid(x0 + (np.arange(1536) + .5)*w/1536, y0 + (np.arange(768) + .5)*h/768)
-    from PIL import Image
-    Image.fromarray((site_.path_mask(X, Y)[::-1]*255).astype("uint8")).save(kit.MASK_PNG)
+    X, Y = np.meshgrid(x0 + (np.arange(w*20) + .5)/20, y0 + (np.arange(h*20) + .5)/20)
+    from PIL import Image                                     # what covers the ground: red gravel, green long grass, blue soil
+    Image.fromarray((np.stack([site_.path_mask(X, Y), site_.wild(X, Y), site_.bed_mask(X, Y)], -1)[::-1]*255).astype("uint8")).save(kit.MASK_PNG)
     site_.build()
     shop.build()
     if not alone:
@@ -34,14 +37,15 @@ def model():
         props.outside()
         boats.build_boats()
         trees.planting()
+        garden.build()
     kit.finish()
-    for z, L in trees.LEAVES.items():
+    for (z, lm), L in trees.LEAVES.items():
         o, V, F, U, C, N = 0, [], [], [], [], []
         for v, f, u, c, n in L:
             F += [tuple(i + o for i in q) for q in f]
             V.append(v); U += list(u); C.append(c); N.append(n)
             o += len(v)
-        me = bpy.data.meshes.new(z + ".leaf")
+        me = bpy.data.meshes.new(f"{z}.{lm}")
         N = np.concatenate(N)
         me.from_pydata(np.concatenate(V).tolist(), [], F)
         me.uv_layers.new(name="uv").data.foreach_set("uv", np.concatenate(U).ravel())
@@ -50,10 +54,10 @@ def model():
         me.attributes.new("soft", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", N.ravel())
         me.polygons.foreach_set("use_smooth", np.ones(len(F), bool))
         me.normals_split_custom_set_from_vertices(N.tolist())
-        me.materials.append(kit.material("leaf"))
+        me.materials.append(kit.material(lm))
         ob = bpy.data.objects.new(me.name, me)
         bpy.context.scene.collection.objects.link(ob)
-        ob["zone"], ob["mat"] = z, "leaf"
+        ob["zone"], ob["mat"] = z, lm
     # each boat once as a pattern, then a copy for every place
     for i, (n, x, y, a, *q) in enumerate([] if alone else props.BOATS + props.AFAR + props.DINGHIES):
         for ob in [o for o in bpy.data.objects if o.get("zone") == "b_" + n]:
@@ -64,6 +68,7 @@ def model():
     for ob in bpy.data.objects:
         if str(ob.get("zone", "")).startswith("b_"):
             ob.hide_render = ob.hide_viewport = True
+    bpy.context.scene["block"] = json.dumps([[round(float(v), 3) for v in b] for b in garden.BLOCK])
     bpy.context.scene["lights"] = json.dumps(props.LIGHTS)
     bpy.context.scene["places"] = json.dumps(dict(site_.PL, boats=props.BOATS, afar=props.AFAR, dinghies=props.DINGHIES))
     env()
@@ -113,6 +118,8 @@ CAMS = {                                                     # eye, target, fiel
     "shop": ((-12.2, 3.2, 2.65), (-15.0, 10, 3.0), 72), "shop_w": ((-21.5, 5.0, 2.65), (-15.5, 10.5, 2.7), 70), "shop_e": ((-10.4, 7.6, 2.65), (-13.6, 11.5, 2.6), 80), "shop2": ((-14.8, 6.9, 2.75), (-14.8, 10, 2.5), 80),
     "st_door": ((-14.8, 10.7, 2.78), (-14.7, 16.2, 2.35), 90), "st_nw": ((-13.6, 11.5, 2.78), (-17.6, 15.6, 2.2), 85), "st_ne": ((-16.0, 11.6, 2.78), (-11.6, 14.8, 2.2), 85), "st_s": ((-14.6, 13.7, 2.78), (-15.2, 10, 2.1), 95), "st_se": ((-15.6, 13.4, 2.78), (-11.8, 10.8, 2.1), 85),
     "st_till": ((-13.6, 13.2, 2.75), (-12.6, 14.8, 2.2), 62), "st_table": ((-15.2, 11.9, 2.75), (-16.5, 12.8, 1.95), 60), "st_cat": ((-13.2, 11.2, 2.6), (-12.3, 10.1, 1.85), 45), "st_cat2": ((-12.7, 9.0, 2.05), (-12.3, 10.14, 1.95), 30), "st_shelf": ((-13.2, 14.5, 2.75), (-13.0, 16.2, 2.6), 78), "st_ship": ((-15.9, 11.6, 2.6), (-16.7, 10.0, 2.0), 50), "st_vest": ((-16.6, 13.9, 2.7), (-16.9, 16.2, 2.5), 80), "st_case": ((-12.8, 13.1, 2.3), (-12.4, 14.4, 1.75), 60),
+    "g_way": ((-15.5, 2.2, 2.65), (-24, 6.5, 1.8), 75), "g_walk": ((-22.5, 4.6, 2.65), (-33, 6.4, 1.6), 75), "g_fire": ((-33.6, 7.3, 2.8), (-39, 6.6, 1.5), 78), "g_back": ((-38.5, 4.6, 2.8), (-28, 12, 2.4), 80), "g_arch": ((-21.0, 6.2, 2.65), (-21.2, 12, 2.2), 70), "g_garden": ((-20.9, 13.6, 2.7), (-14, 19.4, 2.0), 78), "g_garden2": ((-11.5, 19.3, 2.7), (0, 20.4, 1.9), 75),
+    "g_pole": ((3.4, 2.2, 2.65), (7.6, 4.6, 1.3), 70), "g_gate": ((10.4, 18.5, 2.7), (12.6, 25, 1.8), 75), "g_lake": ((-20.5, -14, 2.6), (-30, 4, 1.8), 70), "g_ham": ((-23.4, 11.0, 2.6), (-25.6, 14, 1.7), 70), "g_top": ((-14, 8, 70), (-14, 8.01, 0), 62), "g_sign": ((-16.2, 3.4, 2.6), (-20, 4.8, 2.5), 45), "g_rock": ((-42.5, .6, 2.4), (-41.3, -4.5, .2), 70), "g_strap": ((-24.4, 12.2, 2.5), (-24.6, 14.4, 2.1), 60), "g_hedge": ((28.6, 4.0, 2.65), (31.6, 7, 1.6), 75), "g_all": ((-6, -16, 12), (-24, 14, 1), 70), "g_hill": ((9, 11, 2.65), (13, 30, 3.4), 80),
     "gable": ((-3, 2.0, 2.65), (-3, 8.5, 4.6), 60), "live": ((15.2, 3.4, 2.4), (11, 8, 1.4), 65), "slip": ((8.4, 1.0, 2.65), (13, -2, .3), 80), "west": ((-14, 3.5, 2.65), (-2, 4, 2), 75), "gate": ((11.5, 14, 2.65), (13, 25, 2.4), 70), "sofa": ((-5.0, 13.4, 2.9), (-9, 11.4, 2.0), 75), "shelf": ((-3.4, 13.2, 2.95), (-3.2, 8.6, 2.2), 85),
 }
 
@@ -164,7 +171,7 @@ if __name__ == "__main__":
         look(n, q[0] if q else 32, (q[1], q[1]*9//16) if len(q) > 1 else (960, 540))
     elif a == "bake":
         import bake
-        bake.run(OUT, BLEND, "shop" in sys.argv)
+        bake.run(OUT, BLEND, "shop" in sys.argv, "new" in sys.argv)
         bake.middles(OUT)
         bake.patterns(OUT)
     elif a == "patterns":

@@ -368,8 +368,12 @@ def material(name):
             m2.data_type = "RGBA"
             L = nt.links.new
             L(uvn.outputs[0], sc.inputs[0]); L(sc.outputs[0], g.inputs[0]); L(pos.outputs["Position"], mp.inputs[0]); L(mp.outputs[0], mk.inputs[0]); L(g.outputs[0], mt.inputs[0])
-            L(mk.outputs[0], m2.inputs[0]); L(src, m2.inputs[6]); L(mt.outputs[0], m2.inputs[7])
-            src = m2.outputs[2]
+            se, m3, m4 = nt.nodes.new("ShaderNodeSeparateColor"), nt.nodes.new("ShaderNodeMix"), nt.nodes.new("ShaderNodeMix")
+            m3.data_type = m4.data_type = "RGBA"
+            m3.inputs[7].default_value, m4.inputs[7].default_value = (.055, .034, .020, 1), (.075, .105, .028, 1)      # soil; the shade between long stalks
+            L(mk.outputs[0], se.inputs[0]); L(se.outputs[1], m4.inputs[0]); L(src, m4.inputs[6]); L(se.outputs[0], m2.inputs[0]); L(m4.outputs[2], m2.inputs[6]); L(mt.outputs[0], m2.inputs[7])
+            L(se.outputs[2], m3.inputs[0]); L(m2.outputs[2], m3.inputs[6])
+            src = m3.outputs[2]
         mx = nt.nodes.new("ShaderNodeMix")
         mx.data_type, mx.blend_type = "RGBA", "MULTIPLY"
         mx.inputs[0].default_value = 1
@@ -389,8 +393,9 @@ def material(name):
     return m
 
 
-MASK = (-20, 0, 52, 26)                                      # the paths: x, y, width, depth of the picture
+MASK = (-50, -5, 84, 35)                                      # the paths: x, y, width, depth of the picture
 MASK_PNG = os.path.join(os.environ.get("CLUB_OUT", "/tmp/club_out"), "paths.png")
+PLANT_PNG = os.path.join(os.environ.get("CLUB_OUT", "/tmp/club_out"), "plants.png")
 LEAF_PNG = os.path.join(os.environ.get("CLUB_OUT", "/tmp/club_out"), "leaves.png")
 
 
@@ -402,7 +407,7 @@ def leaf_material(name):
     nt.nodes.clear()
     N, L = nt.nodes.new, nt.links.new
     im = N("ShaderNodeTexImage")
-    im.image = bpy.data.images.load(LEAF_PNG, check_existing=True)
+    im.image = bpy.data.images.load(LEAF_PNG if name == "leaf" else PLANT_PNG, check_existing=True)
     at_ = N("ShaderNodeAttribute")
     at_.attribute_name = "tint"
     sp, mx = N("ShaderNodeSeparateColor"), N("ShaderNodeVectorMath")

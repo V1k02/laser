@@ -4,13 +4,16 @@ import numpy as np
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from site_ import BEDS, off
 import kit, shop                                             # shop: for its materials
 from kit import MATS, MASK, lin
 
 PLAIN = ("gel", "satin", "matt", "steel", "brass")
 SAME = dict(paint="painted", clad="painted", wains="painted", cork="painted")
 LMAX = 4.0                                                   # the brightest baked light that fits
-CELLS = (6, 4)
+CELLS, CELLS3 = (6, 4), (4, 2)
+GARDEN = ("garden", "grove", "wood", "beds", "shrubs", "meadow")
+parcel = lambda z: 1 if z in STORE else 2 if z in GARDEN else 0      # each has a picture of its own for the scanned models
 STORE = ("store", "storeglass")                              # the goods of the chandlery: a parcel of their own, loaded after the rest
 
 
@@ -44,8 +47,8 @@ def run(OUT, BLEND):
     os.makedirs(RAW, exist_ok=True)
     from PIL import Image
     pm = {}
-    for i, st, n in [(i, st, n) for st in (0, 1) for i, n in enumerate(sorted({o["mat"] for o in bpy.data.objects if str(o.get("mat", "")).startswith("p.") and (o["zone"] in STORE) == bool(st)}))]:      # which file each scanned model uses; how much of it is metal
-        assert i < CELLS[0]*CELLS[1], "too many scans for one picture"
+    for i, st, n in [(i, st, n) for st in (0, 1, 2) for i, n in enumerate(sorted({o["mat"] for o in bpy.data.objects if str(o.get("mat", "")).startswith("p.") and parcel(o["zone"]) == st}))]:      # which file each scanned model uses; how much of it is metal
+        assert i < (CELLS[0]*CELLS[1] if st < 2 else CELLS3[0]*CELLS3[1]), "too many scans for one picture"
         m = bpy.data.materials[n]
         diff = next(q.image.filepath for q in m.node_tree.nodes if q.type == "TEX_IMAGE")
         diff = os.path.abspath(bpy.path.abspath(diff))
@@ -68,13 +71,13 @@ def run(OUT, BLEND):
             continue
         d = MATS.get(m, {}) if not m.startswith("p.") else {}
         if m.startswith("p."):
-            q = pm[int(z in STORE), m]
+            q, C = pm[parcel(z), m], CELLS3 if parcel(z) == 2 else CELLS
             if q["i"] is not None:
                 U = np.mod(U, 1.0) if (U.min() < -.01 or U.max() > 1.01) else np.clip(U, 0, 1)
-                cx, cy = q["i"] % CELLS[0], q["i"]//CELLS[0]
+                cx, cy = q["i"] % C[0], q["i"]//C[0]
                 e = .012
-                U = np.c_[(cx + e + U[:, 0]*(1 - 2*e))/CELLS[0], 1 - (cy + e + (1 - U[:, 1])*(1 - 2*e))/CELLS[1]]
-            k, ro, me_ = "props2" if z in STORE else "props", 1.0, q["metal"]
+                U = np.c_[(cx + e + U[:, 0]*(1 - 2*e))/C[0], 1 - (cy + e + (1 - U[:, 1])*(1 - 2*e))/C[1]]
+            k, ro, me_ = ("props", "props2", "props3")[parcel(z)], 1.0, q["metal"]
         else:
             k, ro, me_ = SAME.get(m, "plain" if m in PLAIN else m), d.get("rough", 1), d.get("metal", 0)
         if m == "brass":                                     # the hues in the model are those of brass in a photograph; what it reflects by itself is a paler gold
@@ -101,7 +104,7 @@ def run(OUT, BLEND):
         a["p"][:, :3] = np.round((P - lo)/sp*65535)
         a["n"][:, :3] = np.round(N/np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)*127)
         a["u"] = np.round((U - ulo)/us*65535)
-        if k == "leaf":
+        if k in ("leaf", "plant"):
             a["c"][:, 0], a["c"][:, 1] = np.round(np.clip(T[:, 0]/2, 0, 1)*255), np.round(np.clip(np.abs(T[:, 1]), 0, 1)*255)
         else:
             a["c"][:, :3] = np.round(np.sqrt(np.clip(T/2.5, 0, 1))*255)
@@ -166,7 +169,7 @@ def run(OUT, BLEND):
     mats["painted"] = dict(rough=1, bump=.28, nor="rough_wood")
     man["mats"] = mats
     lightmaps(OUT, RAW)
-    json.dump(dict(man=man, store=store, tex={t: dict(q, src=files(t)) for t, q in texs.items()}, props=[p for k, p in pm.items() if k[0] == 0], props2=[p for k, p in pm.items() if k[0] == 1], cells=CELLS, leaves=kit.LEAF_PNG, mask=kit.MASK_PNG, dest=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "club"))), open(f"{RAW}/list.json", "w"))
+    json.dump(dict(man=man, store=store, tex={t: dict(q, src=files(t)) for t, q in texs.items()}, props=[p for k, p in pm.items() if k[0] == 0], props2=[p for k, p in pm.items() if k[0] == 1], props3=[p for k, p in pm.items() if k[0] == 2], cells=CELLS, cells3=CELLS3, leaves=kit.LEAF_PNG, plants=kit.PLANT_PNG, mask=kit.MASK_PNG, dest=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "club"))), open(f"{RAW}/list.json", "w"))
     print("written", round(time.time() - t0), "s")
 
 
@@ -210,14 +213,14 @@ def lightmaps(OUT, RAW):
         print("light map", k, "mean", c.mean().round(3), "max", c.max().round(2))
 
 
-STEP, X0, X1, Y0, Y1 = .15, -19.5, 32.1, -27.6, 25.2
+STEP, X0, X1, Y0, Y1 = .15, -46.95, 32.1, -27.6, 25.2
 
 
 def walk(sc, live, RAW):
     """Where one can stand: height per cell, or nothing."""
     V, F, o = [], [], 0
     for ob in sc.objects:
-        if ob.type != "MESH" or "zone" not in ob or ob["mat"] in ("leaf", "glass", "glow") or ob["mat"][0] == "@":
+        if ob.type != "MESH" or "zone" not in ob or ob["mat"] in ("leaf", "plant", "glass", "glow") or ob["mat"][0] == "@":
             continue
         z = ob["zone"]
         if z.startswith("b_") and ("copy" not in ob or z not in ("b_dinghy",)):
@@ -232,6 +235,11 @@ def walk(sc, live, RAW):
     T = BVHTree.FromPolygons(np.concatenate(V).tolist(), F)
     nx, ny = round((X1 - X0)/STEP), round((Y1 - Y0)/STEP)
     H = np.full((ny, nx), -9.0)
+    CX, CY = np.meshgrid(X0 + (np.arange(nx) + .5)*STEP, Y0 + (np.arange(ny) + .5)*STEP)
+    shut = off(CX, CY, BEDS.values()) < .02                  # flower beds and what is too dense to walk through
+    for a, b, r in json.loads(sc["block"]):
+        shut |= (CX - a)**2 + (CY - b)**2 < r*r
+    reach = (CY < 26) & ((CY > -4.5) | (abs(CX) < 9))
     dn = Vector((0, 0, -1))
     ca, sa = math.cos(math.radians(live[3])), math.sin(math.radians(live[3]))
     for j in range(ny):
@@ -241,16 +249,21 @@ def walk(sc, live, RAW):
             u, v = dx*ca + dy*sa, -dx*sa + dy*ca
             if -2.5 < u < 2.9 and abs(v) < .95:              # the boat of the player
                 continue
-            top, z = 3.35, 99.0
+            if shut[j, i] or not reach[j, i]:
+                continue
             best = -9
-            for _ in range(12):
-                h = T.ray_cast(Vector((x, y, top)), dn)
-                if h[0] is None:
+            for e in (0, .037):                              # once more beside it, if this fell through between two planks
+                top, z = 3.35, 99.0
+                for _ in range(12):
+                    h = T.ray_cast(Vector((x + e, y + e, top)), dn)
+                    if h[0] is None or h[0].z < .1:           # the bed of the lake below the jetty is no floor
+                        break
+                    if z - h[0].z > 1.8:
+                        best = h[0].z
+                    z = h[0].z
+                    top = z - .02
+                if best > -9:
                     break
-                if z - h[0].z > 1.8:
-                    best = h[0].z
-                z = h[0].z
-                top = z - .02
             H[j, i] = best
     ok = np.zeros_like(H, bool)
     s = (int((17 - X0)/STEP), int((5.5 - Y0)/STEP))

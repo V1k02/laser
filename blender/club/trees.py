@@ -5,8 +5,9 @@ import bpy
 from kit import *
 import kit, shop
 from site_ import *
+from plants import PCELL
 
-MATS["leaf"] = dict(rough=.72, leaf=1, bump=0)
+MATS["leaf"] = MATS["plant"] = dict(rough=.72, leaf=1, bump=0)
 CELL = {n: (i % 4, i//4) for i, n in enumerate(("linden", "linden2", "birch", "hedge", "grass", "reed", "tall", "flower"))}   # 4 x 2 cells
 
 
@@ -157,7 +158,11 @@ def atlas(path, S=512):
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True, scene=sc.name)
     bpy.data.scenes.remove(sc)
-    # spread the colour outside the leaves, so that small sizes do not get dark edges
+    bleed(path)
+
+
+def bleed(path):
+    """Spreads the colour outside the leaves, so that small sizes do not get dark edges."""
     from PIL import Image
     im = Image.open(path).convert("RGBA")
     a = np.asarray(im).astype(float)
@@ -182,7 +187,7 @@ def box_blur(z, r):
     return z
 
 
-def cards(items, zone_name="trees"):
+def cards(items, zone_name="trees", mat="leaf"):
     """items: (place, right, up, cell, shade 0..1, sway, normal). Leaves are lit as one soft body, by normals that point out of the crown."""
     V, F, U, C, Nn = [], [], [], [], []
     for p, r, u, cell, sh, sw, n in items:
@@ -190,12 +195,12 @@ def cards(items, zone_name="trees"):
         p, r, u = np.asarray(p, float), np.asarray(r, float), np.asarray(u, float)
         V += [p - r, p + r, p + r + u, p - r + u]
         F.append((k, k+1, k+2, k+3))
-        i, j = CELL[cell]
+        (i, j), n_ = (CELL[cell], 2) if mat == "leaf" else (PCELL[cell], 4)
         e = .004
-        U.append(np.array([((i + e)/4, (j + e)/2), ((i + 1 - e)/4, (j + e)/2), ((i + 1 - e)/4, (j + 1 - e)/2), ((i + e)/4, (j + 1 - e)/2)]))
+        U.append(np.array([((i + e)/4, (j + e)/n_), ((i + 1 - e)/4, (j + e)/n_), ((i + 1 - e)/4, (j + 1 - e)/n_), ((i + e)/4, (j + 1 - e)/n_)]))
         C += [(sh, sw*b, 0) for b in (0, 0, 1, 1)] if sw >= 0 else [(sh, -sw, 0)]*4
         Nn += [n]*4
-    LEAVES.setdefault(zone_name, []).append((np.array(V), F, U, np.array(C, float), np.array(Nn, float)))
+    LEAVES.setdefault((zone_name, mat), []).append((np.array(V), F, U, np.array(C, float), np.array(Nn, float)))
 
 
 LEAVES = {}
@@ -207,12 +212,13 @@ def indoors(p):
     return -.05 < x < shop.L + .05 and -.05 < y < shop.W + .05 and -.2 < z < shop.H + shop.PITCH*min(x, shop.L - x) + .1
 
 
-def tree(x, y, h, kind="linden", seed=1, lean=0, far=False):
+def tree(x, y, h, kind="linden", seed=1, lean=0, far=False, zone_name="trees"):
     """A trunk that divides three times; leaf cards sit on the thin branches."""
     q = np.random.default_rng(seed)
     z = ground(x, y) - .1
     B, tips = [], []
-    birch = kind == "birch"
+    birch = kind in ("birch", "willow")
+    white = kind == "birch"
 
     def grow(p, d, l, r, lev):
         n = 6 if lev == 0 else 4
@@ -243,23 +249,23 @@ def tree(x, y, h, kind="linden", seed=1, lean=0, far=False):
             grow(b, dd, ll, max(.004, R_[j]*(.52 if lev == 0 else .6)), lev+1)
         tips.append((P[-1], d))
 
-    grow((x, y, z), (lean, .02, 1), h*.62, h*(.017 if birch else .024), 0)
+    grow((x, y, z), (lean, .02, 1), h*.62, h*(.017 if white else .034 if birch else .024), 0)
     for P, R_, lev in B:
         if lev < (2 if far else 3) and not any(indoors(p) for p in P):
             c = None
-            if birch and lev < 2:
+            if white and lev < 2:
                 c = np.tile([2.3, 2.3, 2.2], (len(P)*((6, 4, 3) if far else (9, 6, 4))[lev], 1))
             if lev == 0:
                 P = [P[0] + np.array([0, 0, -.1]), P[0] + (P[1] - P[0])*.12] + P[1:]
                 R_ = [R_[0]*1.55, R_[0]*1.12] + R_[1:]
-                if birch:
+                if white:
                     c = np.tile([2.3, 2.3, 2.2], (len(P)*(6 if far else 9), 1))
             tube(P, R_, "bark", c if c is not None else 0xd8d2c8, ((6, 4, 3) if far else (9, 6, 4))[lev], caps=False)
     T = np.array([t[0] for t in tips])
     ctr = np.r_[T.mean(0)[:2], np.percentile(T[:, 2], 35)]
     rad = np.percentile(np.linalg.norm((T - ctr)*[1, 1, .8], axis=1), 92)
     I = []
-    s = h*(.105 if not birch else .10)
+    s = h*(.105 if not birch else .10 if white else .135)
     for p, d in tips:
         for _ in range(1):
             c = p + q.normal(0, .12*s, 3)
@@ -278,7 +284,8 @@ def tree(x, y, h, kind="linden", seed=1, lean=0, far=False):
             sh = np.clip(.30 + .62*f**1.6 + .16*(o[2]/rad), .22, 1.0)
             I.append((c - up*(.30 if not birch else .85), rt*k, up, "birch" if birch else q.choice(["linden", "linden2"]), sh, -.35 - .5*f, n))
     I = [c for c in I if not any(indoors(c[0] + c[1]*a + c[2]*b) for a in (-1, -.5, 0, .5, 1) for b in (0, .25, .5, .75, 1))]
-    cards(I)
+    I = [c for c in I if not (c[0][2] < z + 2.5 and off(c[0][0], c[0][1], PATHS) < 1.0 or c[0][2] < z + 1.95 and kind != "willow")]      # nothing in the face of who walks by
+    cards(I, zone_name)
     return len(I)
 
 
@@ -289,22 +296,22 @@ def hedge(a, b, h, w, seed=3, cell="hedge"):
     d = (b - a)/L
     n = np.array([-d[1], d[0]])
     I = []
-    for i in range(int(L*h*24)):
+    for i in range(int(L*h*64)):
         t, zz, s = q.random(), q.random(), q.choice([-1, 1])
         top = zz > .82
-        e = w/2*(q.uniform(-1, 1) if top else s*q.uniform(.75, 1.05))
+        e = w/2*(q.uniform(-1, 1) if top else s*q.uniform(.62, 1.05))
         p = a + (b - a)*t + n*e
         z = ground(*p) + h*(zz if not top else q.uniform(.86, .97))
         k = q.uniform(.24, .36)
         r = np.array([*(d*k*math.cos(.5*q.normal()) + n*k*.35*q.normal()), .05*q.normal()])
         nn = np.array([*(n*(0 if top else s)), .35 if not top else 1.2]); nn /= np.linalg.norm(nn)
-        I.append(((p[0], p[1], z - k*.8), r, (0, 0, 2*k*.9), cell, .28 + .72*min(1, zz*1.1), -.12, nn))
+        I.append(((p[0], p[1], z - k*.8), r, (0, 0, 2*k*.9), cell, (.28 + .72*min(1, zz*1.1))*q.uniform(.72, 1.05), -.12, nn))
     cards(I)
     # the dark inside, so that nobody looks through it
     c = (a + b)/2
     z = ground(*c)
     with zone("trees"):
-        box((c[0], c[1], z + h*.44), (L - .5, w*.5, h*.8), "matt", 0x2b3a17, .02, R("Z", math.degrees(math.atan2(d[1], d[0]))))
+        box((c[0], c[1], z + h*.44), (L - 1.3, w*.42, h*.76), "matt", 0x2b3a17, .02, R("Z", math.degrees(math.atan2(d[1], d[0]))))
 
 
 def tufts(P, cell, h, seed=5, sway=1.0, per=2, wide=.5, sh=(.55, .95)):
@@ -327,13 +334,13 @@ def planting():
     q = np.random.default_rng(21)
     n = 0
     with zone("trees"):
-        for x, y, h, k, s in ((-15.9, 19.3, 8.6, "birch", 4), (-23.6, 14.2, 7.4, "birch", 9), (-13.0, 21.6, 11.5, "linden", 2), (6.2, 20.8, 10.4, "linden", 5), (17.0, 21.9, 12.0, "linden", 8), (26.4, 20.6, 10.8, "linden", 12), (30.6, 9.6, 8.2, "birch", 14), (-27.0, 13.5, 9.8, "linden", 17), (-3.2, 23.0, 9.4, "linden", 23)):
+        for x, y, h, k, s in TREES:
             n += tree(x, y, h, k, s)
         for x, y, h, k, s in ((-30, 24, 11, "linden", 31), (-20, 33, 13, "linden", 32), (-8, 36, 12, "birch", 33), (3, 39, 14, "linden", 34), (20, 37, 12, "linden", 35), (30, 34, 13, "birch", 36), (39, 27, 12, "linden", 37), (40, 14, 11, "linden", 38)):
             n += tree(x, y, h, k, s, far=True)
         hedge((3.8, 16.9), (-9.4, 17.1), 1.3, .8, 3)
         hedge((31.4, 3.0), (31.6, 24.6), 1.5, .9, 6)
-        hedge((-17.6, 25.6), (-18.6, 17.4), 1.4, .9, 7)
+        hedge((-17.6, 25.4), (-18.1, 20.4), 1.4, .9, 7)
         # flowers in the boxes and low shrubs against the house
         for x in (-15.94, -13.66):                           # and in front of the shop
             cards([((x + u, 9.22 + v, ground(x, 9.2) + .22), np.array([math.cos(w), math.sin(w), 0])*.19, (0, 0, .36), "flower", .95, -.10, (0, -.5, .85)) for u, v, w in ((-.26, 0, .2), (-.12, .03, 1.4), (0, -.02, 2.6), (.13, .02, .8), (.26, 0, 2.2))])

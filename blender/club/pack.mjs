@@ -35,15 +35,15 @@ if (!only || only === 'tex') {
     if (q.c !== undefined) await save(await sharp(q.src.c).modulate({ saturation: q.c }).png().toBuffer(), t + '_c', S, 74);
     if (q.n) await save(await nr(q.src.n, q.src.r, q.src.ch, S), t + '_n', S, 74);
   }));
-  for (const [list, name, C] of [[L.props, 'props', 512], [L.props2, 'props2', 384]]) {
-    const cx = L.cells[0], cy = Math.ceil(list.length / cx), W = cx * C, H = L.cells[1] * C, A = [], B = []; if (cy > L.cells[1]) throw new Error('too many scans');
+  for (const [list, name, C, cells] of [[L.props, 'props', 512, L.cells], [L.props2, 'props2', 384, L.cells], [L.props3, 'props3', 512, L.cells3]]) {
+    const cx = cells[0], cy = Math.ceil(list.length / cx), W = cx * C, H = cells[1] * C, A = [], B = []; if (cy > cells[1]) throw new Error('too many scans');
     await Promise.all(list.map(async p => { const at = { left: p.i % cx * C, top: Math.floor(p.i / cx) * C }; A.push({ input: await sharp(p.diff).resize(C, C).toBuffer(), ...at }); if (fs.existsSync(p.nor)) B.push({ input: await (fs.existsSync(p.arm) ? nr(p.nor, p.arm, 1, C) : nr(p.nor, p.arm.replace('_arm_', '_rough_'), 0, C)), ...at }); }));
     const base = bg => sharp({ create: { width: W, height: H, channels: 3, background: bg } });
     await save(await base('#777').composite(A).png().toBuffer(), name + '_c', W, 76, {}, H); await save(await base({ r: 128, g: 128, b: 200 }).composite(B).png().toBuffer(), name + '_n', W, 72, {}, H);
   }
-  await save(fs.readFileSync(L.leaves), 'leaves', 2048, 78, { alphaQuality: 80 }, 1024);
+  await save(fs.readFileSync(L.leaves), 'leaves', 2048, 78, { alphaQuality: 80 }, 1024); await save(fs.readFileSync(L.plants), 'plants', 2048, 76, { alphaQuality: 75 });
   for (const k of ['in', 'out', 'store']) { const f = path.join(RAW, `lm_${k}.png`), b = await sharp(f).webp({ quality: 92, effort: 6, smartSubsample: true }).toBuffer(); fs.writeFileSync(path.join(D, `light_${k}.webp`), b); }
-  fs.writeFileSync(path.join(D, 'paths.webp'), await sharp(L.mask).resize(1024, 512).greyscale().webp({ quality: 85 }).toBuffer());
+  fs.writeFileSync(path.join(D, 'paths.webp'), await sharp(L.mask).webp({ quality: 88, smartSubsample: true }).toBuffer());
   for (const d of ['hi', 'lo']) { let s = 0; for (const f of fs.readdirSync(path.join(D, d))) s += fs.statSync(path.join(D, d, f)).size; console.log(d, s); }
 }
 {                                                                     // how much there is to load, for the progress bar

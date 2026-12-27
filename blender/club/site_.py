@@ -11,11 +11,21 @@ WOODGREY, NAVY, WHITE, CREAM, RED = 0xb9b1a4, 0x1c3850, 0xf0ede4, 0xe9e4d6, 0xa6
 
 def shore(x):
     """Where the natural bank meets the water, on either side of the quay."""
-    return 1.2*math.sin(x*.13 + 1) + .7*math.sin(x*.37) - (1.5 if x < 0 else .5)
+    return 1.2*math.sin(x*.13 + 1) + .7*math.sin(x*.37) - (1.5 if x < 0 else .5) + .16*max(0, -42 - x, x - 44)**1.6      # far out it bends away: a bay on either side
+
+
+def swell(x, y):
+    """The land outside the yard is not flat: low mounds to the west, a rise with trees to the north."""
+    d = max(-20.5 - x, x - 33, 0)
+    s = shore(x)
+    a = min(1, d/12)**1.4*max(0, min(1, (y - s - 3)/6))
+    h = a*(.34 + .42*math.sin(x*.31 + .8*math.sin(y*.19))*math.cos(y*.27 + 1) + .20*math.sin(x*.71 + y*.47))
+    n = max(0, min(1, (y - 27)/26))
+    return h*(1 - .5*n) + n*n*(3 - 2*n)*(2.6 + .8*math.sin(x*.11 + 2)) + min(1, max(0, y - 26)/6)*.16*math.sin(x*.5 + y*.3)
 
 
 def ground(x, y):
-    rise = 1.0*max(0, min(1, (y - 19)/20))**1.5 + .10*math.sin(x*.21 + 1)*math.sin(y*.17)*min(1, max(0, (y - 5)/5))*(1 if y > 17 or x > 17 or x < -12 else .0)
+    rise = swell(x, y) + 1.0*max(0, min(1, (y - 19)/20))**1.5 + .10*math.sin(x*.21 + 1)*math.sin(y*.17)*min(1, max(0, (y - 5)/5))*(1 if y > 17 or x > 17 or x < -12 else .0)
     if QX0 <= x <= QX1:
         return YARD + rise
     d = min(abs(x - QX0), abs(x - QX1))
@@ -38,25 +48,61 @@ PATHS = [                                                    # centre lines and 
     ([(10.5, 9.4), (15.5, 9.5)], 1.3),
     ([(-8, 4.4), (-11.5, 5.0), (-13.8, 6.4), (-14.8, 8.2), (-14.8, 9.8)], .85),
     ([(-17.4, 8.9), (-12.2, 8.9)], .70),
+    # the walk along the shore to the fire place, and the garden walk behind the houses
+    ([(-18.4, 2.7), (-21.4, 3.9), (-24.8, 6.0), (-29, 5.6), (-32.6, 6.9), (-36.4, 6.9)], .66),
+    ([(-17.4, 8.9), (-20.3, 8.6), (-22.6, 7.5), (-24.8, 6.0)], .62),
+    ([(-20.8, 8.4), (-21.6, 11.4), (-21.3, 15.4), (-19.3, 18.0), (-15.6, 18.15), (-10.6, 19.5), (-4, 19.9), (2, 19.3), (5.6, 17.3), (10.7, 15.2)], .58),
+    ([(-38.2, 7.0), (-38.2, 7.05)], 2.35),
 ]
+FIRE = (-38.2, 7.0)
+# flower beds: a line and its half width
+BEDS = dict(pole=([(6.6, 3.9), (6.6, 3.91)], 1.22), shop_w=([(-19.0, 10.7), (-19.0, 16.0)], .42), shop_n=([(-17.8, 16.95), (-11.8, 16.95)], .36), walk_a=([(-8.6, 21.1), (-5.2, 21.35)], .62), walk_b=([(-1.4, 21.1), (3.0, 20.5)], .60),
+            gate_l=([(8.3, 24.45), (10.4, 24.45)], .46), gate_r=([(14.7, 24.45), (17.4, 24.45)], .46), bend=([(-22.9, 10.2), (-23.1, 12.0)], .55), turn=([(-26.9, 7.6), (-29.4, 7.5)], .60))
+TREES = ((-15.9, 19.3, 8.6, "birch", 4), (-23.6, 14.2, 7.4, "birch", 9), (-13.0, 21.6, 11.5, "linden", 2), (6.2, 20.8, 10.4, "linden", 5), (17.0, 21.9, 12.0, "linden", 8), (26.4, 20.6, 10.8, "linden", 12), (30.6, 9.6, 8.2, "birch", 14), (-27.0, 13.5, 9.8, "linden", 17), (-3.2, 23.0, 9.4, "linden", 23))
+GROVE = ((-31.6, 2.2, 8.4, "willow", 41), (-42.6, 12.4, 8.6, "linden", 42), (-43.6, 19.6, 11.0, "birch", 43), (-34.6, 23.2, 9.6, "birch", 45), (-28.4, 21.4, 9.0, "birch", 46), (-44.6, 4.6, 7.6, "birch", 47))
+HAMMOCK = ((-27.0, 13.5), (-23.6, 14.2))
+MOWN = ((-25.3, 13.7, 2.5), (-38.2, 7.0, 3.2), (-24.6, 2.6, 1.6))      # short grass: under the hammock, at the fire, by the boat
 
 
-def path_mask(x, y):
-    """0 grass .. 1 gravel, for arrays."""
-    d = np.full(x.shape, 9.0)
-    for pts, w in PATHS:
+def off(x, y, lines):
+    """How far from the nearest of these strips, for arrays; less than nothing inside."""
+    d = np.full(np.shape(x), 99.0)
+    for pts, w in lines:
         for a, b in zip(pts, pts[1:]):
             a, b = np.array(a, float), np.array(b, float)
             ab = b - a
             t = np.clip(((x - a[0])*ab[0] + (y - a[1])*ab[1])/(ab @ ab), 0, 1)
             d = np.minimum(d, np.hypot(x - a[0] - t*ab[0], y - a[1] - t*ab[1]) - w)
+    return d
+
+
+def bed_mask(x, y):
+    return np.clip(.5 - off(x, y, BEDS.values())/.10, 0, 1)
+
+
+def wild(x, y):
+    """0 lawn .. 1 long grass, for arrays."""
+    wob = .28*np.sin(x*1.3 + 1.1*np.sin(y*.9)) + .16*np.sin(y*2.3 + x*.7)
+    m = np.clip(np.maximum.reduce([-20.3 - x, x - 31.8, y - 25.5, -.5 - y])/.8 + wob*.5, 0, 1)      # west, east, behind the fence
+    m = np.minimum(m, np.clip((off(x, y, PATHS) - .55 + wob*.8)/.45, 0, 1))
+    for a, b, r in MOWN:
+        m = np.minimum(m, np.clip((np.hypot(x - a, y - b) - r + wob)/.6, 0, 1))
+    for a, b, h, *_ in TREES:                                # and round the trunks, where the mower turns
+        if a > -19 and b < 25:
+            m = np.maximum(m, np.clip((.55 + .055*h + wob*.5 - np.hypot(x - a, y - b))/.35, 0, 1)*(off(x, y, PATHS) > .15))
+    return np.where(bed_mask(x, y) > .3, 0, m)
+
+
+def path_mask(x, y):
+    """0 grass .. 1 gravel, for arrays."""
+    d = np.minimum(off(x, y, PATHS), 9.0)
     wob = .10*np.sin(x*2.1 + 1.7*np.sin(y*1.3)) + .07*np.sin(y*3.7 + x*1.1) + .05*np.sin(x*7.3 - y*5.1)
     return np.clip(.5 - (d + wob)/.36, 0, 1)
 
 
 def terrain():
-    xs = np.unique(np.round(np.r_[np.arange(-64, -24, 2.0), np.arange(-24, QX0, .5), np.arange(QX0, QX1, 1.0), QX1, np.arange(QX1, 32, .5), np.arange(32, 66, 2.0), SX0, SX1], 3))
-    ys = np.unique(np.round(np.r_[np.arange(-6, 0, .75), 0, .42, np.arange(1, 6, .6), SY, np.arange(6, 26, 1.2), np.arange(26, 60, 3.0)], 3))
+    xs = np.unique(np.round(np.r_[np.arange(-66, -50, 2.0), np.arange(-50, -24, 1.0), np.arange(-24, QX0, .5), np.arange(QX0, QX1, 1.0), QX1, np.arange(QX1, 32, .5), np.arange(32, 66, 2.0), SX0, SX1], 3))
+    ys = np.unique(np.round(np.r_[np.arange(-6, 0, .75), 0, .42, np.arange(1, 6, .6), SY, np.arange(6, 26, 1.2), np.arange(26, 62, 2.0)], 3))
     V, F, id_ = [], [], {}
     for i, x in enumerate(xs):
         for j, y in enumerate(ys):

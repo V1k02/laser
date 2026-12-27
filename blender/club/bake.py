@@ -6,7 +6,7 @@ import bpy
 from kit import MASK
 
 OX, OY, FLOOR, L, W, H, PITCH = -9.0, 8.5, 1.40, 12.0, 7.5, 2.75, .90
-LM_OUT = (1248, 624)                                         # the ground, from above, over the same area as the picture of the paths
+LM_OUT = (1680, 700)                                         # the ground, from above, over the same area as the picture of the paths
 LM_IN = (1152, 960)
 RECT = dict(floor=(0, 0, 768, 480), n=(0, 490, 576, 132), s=(0, 632, 576, 132), e=(778, 0, 360, 298), w=(778, 306, 360, 298), c0=(586, 612, 384, 162), c1=(586, 782, 384, 162))
 T = .16
@@ -96,8 +96,23 @@ def dull():
                 n.inputs["Metallic"].default_value = 0
 
 
-def run(OUT, BLEND, again=False):
-    """again: only the shop and what is of metal, in a scene that was lit before."""
+def remember(OUT):
+    """What an earlier bake (lit_base.blend) found out about each mesh, by name: points and light."""
+    bpy.ops.wm.open_mainfile(filepath=f"{OUT}/lit_base.blend")
+    old = {}
+    for me in bpy.data.meshes:
+        a = me.attributes.get("light")
+        if a and a.data_type == "FLOAT_VECTOR":
+            P, g = np.empty(len(me.vertices)*3, "f4"), np.empty(len(me.vertices)*3, "f4")
+            me.vertices.foreach_get("co", P)
+            a.data.foreach_get("vector", g)
+            old[me.name] = P, g
+    return old
+
+
+def run(OUT, BLEND, again=False, more=False):
+    """again: only the shop and what is of metal, in a scene that was lit before. more: only what is new since lit_base.blend, and the ground."""
+    old = remember(OUT) if more else {}
     q = [int(x) for x in sys.argv[2:] if x.isdigit()]
     spp_v, spp_i = q if len(q) == 2 else (192, 384)
     bpy.ops.wm.open_mainfile(filepath=f"{OUT}/baked.blend" if again else BLEND)
@@ -120,7 +135,7 @@ def run(OUT, BLEND, again=False):
     for o in bpy.data.objects:
         if o.type == "MESH" and o.get("mat") in ("glass", "glow"):
             o.hide_render = True
-    obs = [o for o in bpy.data.objects if o.type == "MESH" and "zone" in o and o["mat"] not in ("glass", "glow", "leaf") and not o.hide_render]
+    obs = [o for o in bpy.data.objects if o.type == "MESH" and "zone" in o and o["mat"] not in ("glass", "glow", "leaf", "plant") and not o.hide_render]
     seen, vert, imgs = set(), [], []
     for o in obs:
         if o.data.name in seen:
@@ -134,6 +149,19 @@ def run(OUT, BLEND, again=False):
         raise SystemExit("light map objects missing")
     if again:
         vert, imgs = [o for o in vert if o["zone"] == "store" or o["mat"] in ("brass", "steel", "iron")], [o for o in imgs if o.name in STORE]
+    if more:
+        new = []
+        for o in {o.data.name: o for o in bpy.data.objects if o.type == "MESH" and "zone" in o}.values():
+            me = o.data
+            P = np.empty(len(me.vertices)*3, "f4")
+            me.vertices.foreach_get("co", P)
+            k = old.get(me.name)
+            if k and len(k[0]) == len(P) and np.abs(k[0] - P).max() < .001:
+                me.attributes.new("light", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", k[1])
+                me["kept"] = 1
+        vert = [o for o in vert if "kept" not in o.data]
+        imgs = [o for o in imgs if o.name in OUTSIDE]
+        print("new:", [o.name for o in vert])
     print("vertices", sum(len(o.data.vertices) for o in vert), "objects", len(vert), "maps", [o.name for o in imgs])
 
     def select(L_):
@@ -276,7 +304,7 @@ def middles(OUT):
     t0 = time.time()
     seen, todo, V, F = set(), [], [], []
     for o in bpy.data.objects:
-        if o.type != "MESH" or "zone" not in o or o.data.name in seen or str(o["zone"]).startswith("b_") or "light" not in o.data.attributes or o.data.attributes["light"].data_type != "FLOAT_VECTOR":
+        if o.type != "MESH" or "zone" not in o or o.data.name in seen or str(o["zone"]).startswith("b_") or "light" not in o.data.attributes or o.data.attributes["light"].data_type != "FLOAT_VECTOR" or "kept" in o.data:
             continue
         seen.add(o.data.name)
         me = o.data
@@ -360,7 +388,7 @@ def patterns(OUT):
         if o.type != "MESH":
             continue
         o.hide_render = True
-        if str(o.get("zone", "")).startswith("b_") and "copy" not in o and o["mat"] != "glass":
+        if str(o.get("zone", "")).startswith("b_") and "copy" not in o and o["mat"] != "glass" and "kept" not in o.data:
             kinds.setdefault(o["zone"], []).append(o)
     bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0))
     P = bpy.context.object
