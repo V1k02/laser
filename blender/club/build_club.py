@@ -1,4 +1,4 @@
-"""Builds the sailing club: python3 build_club.py model | look <camera..> [samples] | bake | export
+"""Builds the sailing club: python3 build_club.py model | look <camera..> [samples] | bake [shop] [samples samples] | export
 CLUB_SRC: what fetch.py downloaded. CLUB_OUT: work files."""
 import math, os, sys, time, json
 import numpy as np
@@ -164,7 +164,7 @@ if __name__ == "__main__":
         look(n, q[0] if q else 32, (q[1], q[1]*9//16) if len(q) > 1 else (960, 540))
     elif a == "bake":
         import bake
-        bake.run(OUT, BLEND)
+        bake.run(OUT, BLEND, "shop" in sys.argv)
         bake.middles(OUT)
         bake.patterns(OUT)
     elif a == "patterns":

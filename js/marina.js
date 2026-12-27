@@ -133,7 +133,7 @@ window.Marina = { load(game, tell) { window.Marina = window.Marina.start(); retu
     R.setRenderTarget(eq); quad.draw(R, em); R.setRenderTarget(null); eq.texture.mapping = THREE.EquirectangularReflectionMapping; S.env = pm.fromEquirectangular(eq.texture).texture; eq.dispose(); em.dispose(); scene.environment = S.env;
     /* materials */
     const cache = new Map(), mat = (m, inst) => {
-      const store = m.zone === 'store' || m.zone === 'storeglass', inside = store || m.zone === 'inside', kind = m.mat, bake = m.lm ? 'in' : ['ground', 'pave', 'slip'].includes(kind) && !inside ? 'out' : 'vertex', key = [kind, bake, inside, store, inst, m.zone === 'lawn' || kind === 'plain' && m.zone === 'house' && m.zone].join(); if (cache.has(key)) return cache.get(key);
+      const store = m.zone === 'store' || m.zone === 'storeglass', inside = store || m.zone === 'inside', kind = m.mat.replace('props2', 'props'), bake = m.lm ? 'in' : ['ground', 'pave', 'slip'].includes(kind) && !inside ? 'out' : 'vertex', key = [kind, bake, inside, store, inst, m.zone === 'lawn' || kind === 'plain' && m.zone === 'house' && m.zone].join(); if (cache.has(key)) return cache.get(key);
       const d = man.mats[kind] || {}, o = { bake, inside, nor: !!(d.nor || kind === 'props'), ground: kind === 'ground', leaf: kind === 'leaf', lawn: m.zone === 'lawn', glow: kind === 'glow', ...(store && m.lm ? { u: { uIn: { value: S.lightStore } } } : {}) }, p2 = store ? 'props2' : 'props'; let M;
       if (kind === 'glass') M = new THREE.MeshStandardMaterial({ color: 0x9fb4b4, roughness: .06, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide });
       else {

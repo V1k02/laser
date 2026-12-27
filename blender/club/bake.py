@@ -88,9 +88,11 @@ STORE = ("store.boards", "store.lining")
 OUTSIDE = ("site.ground", "site.pave", "site.slip")
 
 
-def run(OUT, BLEND):
-    spp_v, spp_i = (int(x) for x in (sys.argv[2:4] if len(sys.argv) > 3 else (192, 384)))
-    bpy.ops.wm.open_mainfile(filepath=BLEND)
+def run(OUT, BLEND, again=False):
+    """again: only the shop, in a scene that was lit before."""
+    q = [int(x) for x in sys.argv[2:] if x.isdigit()]
+    spp_v, spp_i = q if len(q) == 2 else (192, 384)
+    bpy.ops.wm.open_mainfile(filepath=f"{OUT}/baked.blend" if again else BLEND)
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     c = sc.cycles
@@ -100,11 +102,12 @@ def run(OUT, BLEND):
     c.use_denoising = False
     sun = bpy.data.objects["sun"]
     # a plane for the water, dark as the lake
-    bpy.ops.mesh.primitive_plane_add(size=300, location=(0, -149.9, 0))
-    wm = bpy.data.materials.new("lake")
-    wm.use_nodes = True
-    next(n for n in wm.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (.03, .055, .06, 1)
-    bpy.context.object.data.materials.append(wm)
+    if not again:
+        bpy.ops.mesh.primitive_plane_add(size=300, location=(0, -149.9, 0))
+        wm = bpy.data.materials.new("lake")
+        wm.use_nodes = True
+        next(n for n in wm.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (.03, .055, .06, 1)
+        bpy.context.object.data.materials.append(wm)
     for o in bpy.data.objects:
         if o.type == "MESH" and o.get("mat") in ("glass", "glow"):
             o.hide_render = True
@@ -118,9 +121,11 @@ def run(OUT, BLEND):
             imgs.append(o)
         else:
             vert.append(o)
-    print("vertices", sum(len(o.data.vertices) for o in vert), "objects", len(vert), "maps", [o.name for o in imgs])
     if len(imgs) != 9:
         raise SystemExit("light map objects missing")
+    if again:
+        vert, imgs = [o for o in vert if o["zone"] == "store"], [o for o in imgs if o.name in STORE]
+    print("vertices", sum(len(o.data.vertices) for o in vert), "objects", len(vert), "maps", [o.name for o in imgs])
 
     def select(L_):
         bpy.ops.object.select_all(action="DESELECT")
@@ -167,13 +172,13 @@ def run(OUT, BLEND):
         q = src == i
         w = np.zeros((len(o.data.vertices), 3))
         w[nr[q]] = v[q]
-        o.data.attributes.new("light", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", w.ravel())
+        (o.data.attributes.get("light") or o.data.attributes.new("light", "FLOAT_VECTOR", "POINT")).data.foreach_set("vector", w.ravel())
     c.samples = spp_i
     res = {}
     for o in imgs:
         size, f, key = (LM_IN, uv_in, "in") if o.name in IN else (SHOP["size"], uv_store, "store") if o.name in STORE else (LM_OUT, uv_out, "out")
         me = o.data
-        lay = me.uv_layers.new(name="light")
+        lay = me.uv_layers.get("light") or me.uv_layers.new(name="light")
         lay.data.foreach_set("uv", f(me).ravel())
         me.uv_layers.active = lay
         keep = me.materials[0]

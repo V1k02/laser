@@ -4,7 +4,7 @@ import numpy as np
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-import kit
+import kit, shop                                             # shop: for its materials
 from kit import MATS, MASK, lin
 
 PLAIN = ("gel", "satin", "matt", "steel", "brass")

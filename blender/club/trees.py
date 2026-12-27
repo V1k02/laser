@@ -3,7 +3,7 @@ import math, os
 import numpy as np
 import bpy
 from kit import *
-import kit
+import kit, shop
 from site_ import *
 
 MATS["leaf"] = dict(rough=.72, leaf=1, bump=0)
@@ -201,6 +201,12 @@ def cards(items, zone_name="trees"):
 LEAVES = {}
 
 
+def indoors(p):
+    """Is this point in the shop? A birch behind it would else grow through the wall."""
+    x, y, z = p[0] - shop.OX, p[1] - shop.OY, p[2] - shop.FLOOR
+    return -.05 < x < shop.L + .05 and -.05 < y < shop.W + .05 and -.2 < z < shop.H + shop.PITCH*min(x, shop.L - x) + .1
+
+
 def tree(x, y, h, kind="linden", seed=1, lean=0, far=False):
     """A trunk that divides three times; leaf cards sit on the thin branches."""
     q = np.random.default_rng(seed)
@@ -239,7 +245,7 @@ def tree(x, y, h, kind="linden", seed=1, lean=0, far=False):
 
     grow((x, y, z), (lean, .02, 1), h*.62, h*(.017 if birch else .024), 0)
     for P, R_, lev in B:
-        if lev < (2 if far else 3):
+        if lev < (2 if far else 3) and not any(indoors(p) for p in P):
             c = None
             if birch and lev < 2:
                 c = np.tile([2.3, 2.3, 2.2], (len(P)*((6, 4, 3) if far else (9, 6, 4))[lev], 1))
@@ -271,6 +277,7 @@ def tree(x, y, h, kind="linden", seed=1, lean=0, far=False):
             up *= 2*k/np.linalg.norm(up)
             sh = np.clip(.30 + .62*f**1.6 + .16*(o[2]/rad), .22, 1.0)
             I.append((c - up*(.30 if not birch else .85), rt*k, up, "birch" if birch else q.choice(["linden", "linden2"]), sh, -.35 - .5*f, n))
+    I = [c for c in I if not any(indoors(c[0] + c[1]*a + c[2]*b) for a in (-1, -.5, 0, .5, 1) for b in (0, .25, .5, .75, 1))]
     cards(I)
     return len(I)
 
