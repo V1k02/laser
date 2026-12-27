@@ -93,17 +93,17 @@ def wains(L, holes, T, h=1.02, col=0x7f9aa0):
         box(((a+b)/2, T + .018, .055), (b - a, .036, .11), "paint", col, .008)
 
 
-def window(x0, x1, z0, z1, nx=2, nz=3, T=.16, shut=True, col=WHITE):
+def window(x0, x1, z0, z1, nx=2, nz=3, T=.16, shut=True, col=WHITE, room="inside"):
     """Casing, sill, sashes with glazing bars, glass. Shutters on the outside."""
     w, h, cx, cz = x1 - x0, z1 - z0, (x0+x1)/2, (z0+z1)/2
     for x in (x0 - .045, x1 + .045):
         box((x, -.028, cz), (.09, .04, h + .02), "paint", col)
-        with zone("inside"):
+        with zone(room):
             box((x, T + .014, cz), (.09, .028, h), "paint", col)
     box((cx, -.030, z1 + .055), (w + .24, .046, .11), "paint", col)
     box((cx, -.055, z1 + .118), (w + .30, .10, .022), "paint", col)
     box((cx, -.05, z0 - .025), (w + .26, .15, .05), "paint", col, .01)
-    with zone("inside"):
+    with zone(room):
         box((cx, T + .014, z1 + .045), (w + .18, .028, .09), "paint", col)
         box((cx, T + .05, z0 - .018), (w + .22, .16, .036), "paint", col, .01)
     for x in (x0 + .012, x1 - .012):                         # reveals

@@ -10,6 +10,8 @@ LM_OUT = (1248, 624)                                         # the ground, from 
 LM_IN = (1152, 960)
 RECT = dict(floor=(0, 0, 768, 480), n=(0, 490, 576, 132), s=(0, 632, 576, 132), e=(778, 0, 360, 298), w=(778, 306, 360, 298), c0=(586, 612, 384, 162), c1=(586, 782, 384, 162))
 T = .16
+SHOP = dict(o=(-18.4, 10.0, 1.13), L=7.2, W=6.4, H=2.6, T=.14, top=5.72, size=(1152, 960),      # the chandlery's room, whose ridge runs north
+            rect=dict(floor=(0, 0, 504, 448), n=(512, 0, 504, 378), s=(512, 386, 504, 378), c0=(0, 456, 448, 240), c1=(0, 704, 448, 240), e=(456, 772, 340, 178), w=(804, 772, 340, 178)))
 
 
 def faces(me):
@@ -53,12 +55,36 @@ def uv_in(me):
     return uv
 
 
+def uv_store(me):
+    """The same for the chandlery."""
+    S = SHOP
+    N, C, lt, lv, V = faces(me)
+    N, P, c = np.repeat(N, lt, 0), V[lv] - S["o"], np.repeat(C, lt, 0) - S["o"]
+    x, y, z = P.T
+    k = np.full(len(lv), "floor", dtype="U5")
+    k[(N[:, 2] < -.3) & (c[:, 0] < S["L"]/2)] = "c0"
+    k[(N[:, 2] < -.3) & (c[:, 0] >= S["L"]/2)] = "c1"
+    side = np.abs(N[:, 2]) < .3
+    dn = np.c_[S["W"] - S["T"] - c[:, 1], c[:, 1] - S["T"], S["L"] - S["T"] - c[:, 0], c[:, 0] - S["T"]]
+    k[side] = np.array(["n", "s", "e", "w"])[np.argmin(np.abs(dn), 1)][side]
+    u, v, q = x/S["L"], y/S["W"], np.clip(z, 0, None)
+    m = dict(floor=(u, v), c0=(v, u*2), c1=(v, 2 - u*2), n=(u, q/S["top"]), s=(u, q/S["top"]), e=(v, q/(S["H"] + .1)), w=(v, q/(S["H"] + .1)))
+    uv = np.zeros((len(lv), 2))
+    for n, (a, b) in m.items():
+        i = k == n
+        X, Y, w, h = S["rect"][n]
+        uv[i, 0] = (X + 1 + np.clip(a[i], 0, 1)*(w - 2))/S["size"][0]
+        uv[i, 1] = 1 - (Y + 1 + (1 - np.clip(b[i], 0, 1))*(h - 2))/S["size"][1]
+    return uv
+
+
 def uv_out(me):
     _, _, _, lv, V = faces(me)
     return np.c_[(V[lv, 0] - MASK[0])/MASK[2], (V[lv, 1] - MASK[1])/MASK[3]]
 
 
 IN = ("inside.floor", "inside.plaster", "inside.clad", "inside.wains")
+STORE = ("store.boards", "store.lining")
 OUTSIDE = ("site.ground", "site.pave", "site.slip")
 
 
@@ -88,12 +114,12 @@ def run(OUT, BLEND):
         if o.data.name in seen:
             continue
         seen.add(o.data.name)
-        if o.name in IN + OUTSIDE:
+        if o.name in IN + STORE + OUTSIDE:
             imgs.append(o)
         else:
             vert.append(o)
     print("vertices", sum(len(o.data.vertices) for o in vert), "objects", len(vert), "maps", [o.name for o in imgs])
-    if len(imgs) != 7:
+    if len(imgs) != 9:
         raise SystemExit("light map objects missing")
 
     def select(L_):
@@ -145,7 +171,7 @@ def run(OUT, BLEND):
     c.samples = spp_i
     res = {}
     for o in imgs:
-        size, f, key = (LM_IN, uv_in, "in") if o.name in IN else (LM_OUT, uv_out, "out")
+        size, f, key = (LM_IN, uv_in, "in") if o.name in IN else (SHOP["size"], uv_store, "store") if o.name in STORE else (LM_OUT, uv_out, "out")
         me = o.data
         lay = me.uv_layers.new(name="light")
         lay.data.foreach_set("uv", f(me).ravel())

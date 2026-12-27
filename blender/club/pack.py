@@ -11,6 +11,7 @@ PLAIN = ("gel", "satin", "matt", "steel", "brass")
 SAME = dict(paint="painted", clad="painted", wains="painted", cork="painted")
 LMAX = 4.0                                                   # the brightest baked light that fits
 CELLS = (6, 4)
+STORE = ("store", "storeglass")                              # the goods of the chandlery: a parcel of their own, loaded after the rest
 
 
 def corners(o):
@@ -41,19 +42,17 @@ def run(OUT, BLEND):
     sc = bpy.context.scene
     RAW = f"{OUT}/raw"
     os.makedirs(RAW, exist_ok=True)
-    props = sorted({o["mat"] for o in bpy.data.objects if str(o.get("mat", "")).startswith("p.")})
-    print("props", len(props), props)
-    assert len(props) <= CELLS[0]*CELLS[1]
     from PIL import Image
     pm = {}
-    for i, n in enumerate(props):                            # which file each scanned model uses; how much of it is metal
+    for i, st, n in [(i, st, n) for st in (0, 1) for i, n in enumerate(sorted({o["mat"] for o in bpy.data.objects if str(o.get("mat", "")).startswith("p.") and (o["zone"] in STORE) == bool(st)}))]:      # which file each scanned model uses; how much of it is metal
+        assert i < CELLS[0]*CELLS[1], "too many scans for one picture"
         m = bpy.data.materials[n]
         diff = next(q.image.filepath for q in m.node_tree.nodes if q.type == "TEX_IMAGE")
         diff = os.path.abspath(bpy.path.abspath(diff))
         b = diff.replace("_diff_1k.jpg", "")
         arm = b + "_arm_1k.jpg"
         met = np.asarray(Image.open(arm).convert("RGB").resize((64, 64)))[..., 2].mean()/255 if os.path.exists(arm) else 0
-        pm[n] = dict(i=i, diff=diff, nor=b + "_nor_gl_1k.jpg", arm=arm, metal=round(float(met), 2))
+        pm[st, n] = dict(i=i, diff=diff, nor=b + "_nor_gl_1k.jpg", arm=arm, metal=round(float(met), 2))
     groups, boards = {}, {}
     for o in bpy.data.objects:
         if o.type != "MESH" or "zone" not in o or "copy" in o:
@@ -69,12 +68,13 @@ def run(OUT, BLEND):
             continue
         d = MATS.get(m, {}) if not m.startswith("p.") else {}
         if m.startswith("p."):
-            if pm[m]["i"] is not None:
+            q = pm[int(z in STORE), m]
+            if q["i"] is not None:
                 U = np.mod(U, 1.0) if (U.min() < -.01 or U.max() > 1.01) else np.clip(U, 0, 1)
-                cx, cy = pm[m]["i"] % CELLS[0], pm[m]["i"]//CELLS[0]
+                cx, cy = q["i"] % CELLS[0], q["i"]//CELLS[0]
                 e = .012
                 U = np.c_[(cx + e + U[:, 0]*(1 - 2*e))/CELLS[0], 1 - (cy + e + (1 - U[:, 1])*(1 - 2*e))/CELLS[1]]
-            k, ro, me_ = "props", 1.0, pm[m]["metal"]
+            k, ro, me_ = "props2" if z in STORE else "props", 1.0, q["metal"]
         else:
             k, ro, me_ = SAME.get(m, "plain" if m in PLAIN else m), d.get("rough", 1), d.get("metal", 0)
         key = (z, k + ("" if U2 is None or m in ("ground", "pave", "slip") else ".lm"))
@@ -128,13 +128,18 @@ def run(OUT, BLEND):
     live = pl.pop("live")
     places = {k: P3(v) for k, v in pl.items() if isinstance(v, (list, tuple)) and len(v) == 3}
     places["live"] = P3(live) + [round(math.radians(live[3]), 4)]
-    man = dict(meshes=out, boards=boards, copies=copies, places=places, lmax=LMAX, mask=[MASK[0], -(MASK[1] + MASK[3]), MASK[2], MASK[3]], walk=walk(sc, live, RAW))
+    man = dict(meshes=[m for m in out if m["zone"] not in STORE], boards=boards, copies=copies, places=places, lmax=LMAX, mask=[MASK[0], -(MASK[1] + MASK[3]), MASK[2], MASK[3]], walk=walk(sc, live, RAW))
+    store = dict(meshes=[m for m in out if m["zone"] in STORE], mats={})
+    own = {m["mat"] for m in store["meshes"]} - {m["mat"] for m in man["meshes"]}      # materials only the goods have
+    print("store", sum(m["nt"] for m in store["meshes"]), "triangles, own materials", sorted(own))
     texs = {}
     mats = {}
     for m, d in MATS.items():
         if m in ("cork", "wains", "clad", "paint") or d.get("prop"):
             continue
         t, n = d.get("tex"), d.get("tex") or d.get("nor")
+        if d.get("pic"):
+            n = None
         q = dict(rough=d.get("rough", 1), bump=d.get("bump", 0))
         for k in ("metal", "coat", "two", "glass", "glow"):
             if d.get(k):
@@ -152,13 +157,14 @@ def run(OUT, BLEND):
         if n:
             texs[n]["n"] = 1
         if d.get("mix"):
+            assert m not in own
             q["mix"], q["mixtile"], q["mixtint"], q["tile"] = d["mix"], d["mixtile"], [round(x, 3) for x in lin(d["mixtint"])], d["tile"]
             texs.setdefault(d["mix"], {}).update(c=1, n=1)
-        mats[m] = q
+        (store["mats"] if m in own else mats)[m] = q
     mats["painted"] = dict(rough=1, bump=.28, nor="rough_wood")
     man["mats"] = mats
     lightmaps(OUT, RAW)
-    json.dump(dict(man=man, tex={t: dict(q, src=files(t)) for t, q in texs.items()}, props=pm, cells=CELLS, leaves=kit.LEAF_PNG, mask=kit.MASK_PNG, dest=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "club"))), open(f"{RAW}/list.json", "w"))
+    json.dump(dict(man=man, store=store, tex={t: dict(q, src=files(t)) for t, q in texs.items()}, props=[p for k, p in pm.items() if k[0] == 0], props2=[p for k, p in pm.items() if k[0] == 1], cells=CELLS, leaves=kit.LEAF_PNG, mask=kit.MASK_PNG, dest=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "club"))), open(f"{RAW}/list.json", "w"))
     print("written", round(time.time() - t0), "s")
 
 
@@ -173,7 +179,7 @@ def files(t):
 def lightmaps(OUT, RAW):
     """Fills the gaps, takes out the grain, stores the square root in 8 bits."""
     from PIL import Image
-    for k in ("in", "out"):
+    for k in ("in", "out", "store"):
         a = np.load(f"{OUT}/lm_{k}.npy").astype(float)
         c, m = a[..., :3], a[..., 3] > .5
         # blurs across the image, but not across a step in brightness

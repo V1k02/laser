@@ -320,7 +320,7 @@ def planting():
     q = np.random.default_rng(21)
     n = 0
     with zone("trees"):
-        for x, y, h, k, s in ((-16.8, 15.5, 8.6, "birch", 4), (-19.2, 13.2, 7.4, "birch", 9), (-13.0, 21.6, 11.5, "linden", 2), (6.2, 20.8, 10.4, "linden", 5), (17.0, 21.9, 12.0, "linden", 8), (26.4, 20.6, 10.8, "linden", 12), (30.6, 9.6, 8.2, "birch", 14), (-24.5, 7.5, 9.8, "linden", 17), (-3.2, 23.0, 9.4, "linden", 23)):
+        for x, y, h, k, s in ((-15.9, 19.3, 8.6, "birch", 4), (-23.6, 14.2, 7.4, "birch", 9), (-13.0, 21.6, 11.5, "linden", 2), (6.2, 20.8, 10.4, "linden", 5), (17.0, 21.9, 12.0, "linden", 8), (26.4, 20.6, 10.8, "linden", 12), (30.6, 9.6, 8.2, "birch", 14), (-27.0, 13.5, 9.8, "linden", 17), (-3.2, 23.0, 9.4, "linden", 23)):
             n += tree(x, y, h, k, s)
         for x, y, h, k, s in ((-30, 24, 11, "linden", 31), (-20, 33, 13, "linden", 32), (-8, 36, 12, "birch", 33), (3, 39, 14, "linden", 34), (20, 37, 12, "linden", 35), (30, 34, 13, "birch", 36), (39, 27, 12, "linden", 37), (40, 14, 11, "linden", 38)):
             n += tree(x, y, h, k, s, far=True)
@@ -328,6 +328,8 @@ def planting():
         hedge((31.4, 3.0), (31.6, 24.6), 1.5, .9, 6)
         hedge((-17.6, 25.6), (-18.6, 17.4), 1.4, .9, 7)
         # flowers in the boxes and low shrubs against the house
+        for x in (-15.94, -13.66):                           # and in front of the shop
+            cards([((x + u, 9.22 + v, ground(x, 9.2) + .22), np.array([math.cos(w), math.sin(w), 0])*.19, (0, 0, .36), "flower", .95, -.10, (0, -.5, .85)) for u, v, w in ((-.26, 0, .2), (-.12, .03, 1.4), (0, -.02, 2.6), (.13, .02, .8), (.26, 0, 2.2))])
         for x in (-8.0, -6.35, -.25, 1.4):
             cards([((x + u, 5.55 + v, YARD + .36), np.array([math.cos(w), math.sin(w), 0])*.24, (0, 0, .46), "flower", .95, -.10, (0, -.5, .85)) for u, v, w in ((-.42, 0, .2), (-.2, .05, 1.4), (0, -.04, 2.6), (.2, .03, .8), (.42, 0, 2.2), (.1, .06, 1.8), (-.3, -.05, 2.9))])
         for x0, x1, y in ((3.45, 3.8, 15.6),):
@@ -358,6 +360,8 @@ def planting():
             E.append(flat((x, 16.22 + abs(q.normal(0, .12)))))
         for y in np.arange(9, 16, .2):
             E.append(flat((3.22 + abs(q.normal(0, .1)), y))); E.append(flat((-9.2 - abs(q.normal(0, .1)), y)))
+        for t in np.arange(0, 1, .03):                       # and round the shop
+            E += [flat((-18.4 - .18 - abs(q.normal(0, .1)), 10 + 6.4*t)), flat((-11.2 + .18 + abs(q.normal(0, .1)), 10 + 6.4*t)), flat((-18.4 + 7.2*t, 16.4 + .18 + abs(q.normal(0, .1))))]
         cards(tufts(E, "tall", .38, 8, .5))
         # the lawn: many low tufts, thick near the paths where the player walks
         X = np.c_[q.uniform(-18.5, 30.8, 26000), q.uniform(3.25, 25, 26000)]
@@ -365,7 +369,7 @@ def planting():
         edge = path_mask(X[:, 0] + .0, X[:, 1])
         keep = []
         for (x, y), k in zip(X, m):
-            if k > .35 or (-9.2 < x < 3.2 and 5.7 < y < 16.2) or SX0 - .3 < x < SX1 + .3 and y < SY + .3:
+            if k > .35 or (-9.2 < x < 3.2 and 5.7 < y < 16.2) or (-18.5 < x < -11.1 and 9.5 < y < 16.5) or SX0 - .3 < x < SX1 + .3 and y < SY + .3:
                 continue
             near = path_mask(np.array([x, x+.35, x-.35, x, x]), np.array([y, y, y, y+.35, y-.35])).max() > .3
             if near or q.random() < .5:

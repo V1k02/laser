@@ -3,11 +3,14 @@
   'use strict';
   const $ = id => document.getElementById(id), D = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), RM = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const EYE = 1.66, HAND = 12, REACH = 3.4, INK = '#102d38', PAPER = '#f6f2e6', RED = '#c93a16', SEA = '#0f5a68';
-  let G, S, W, on = false, ready = false, gone = false, booted = false;
+  let G, S, W, open = false, room0 = 0, on = false, ready = false, gone = false, booted = false;
   const me = { x: -13, z: -2, y: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, step: 0 }, keys = {}, stick = { id: null, x: 0, y: 0 }, view = { id: null }; let path = null, goal = null, turn = null, near = null, used = false;
 
   /* ---------- the floor: a height for every 15 cm, or nothing ---------- */
-  function floor(q) { const h = new Float32Array(q.nx * q.ny); let o = 0; for (let i = 0; i < q.r.length; i += 2) { const v = q.r[i], n = q.r[i + 1]; if (v) h.fill(q.lo + v * q.q, o, o + n); o += n; } W = { ...q, h }; }
+  function floor(q) { const h = new Float32Array(q.nx * q.ny); let o = 0; for (let i = 0; i < q.r.length; i += 2) { const v = q.r[i], n = q.r[i + 1]; if (v) h.fill(q.lo + v * q.q, o, o + n); o += n; } W = { ...q, h }; lock(); }
+  /** The shop stays shut until its goods have come. */
+  function lock() { const H = Marina.STORE; W.shut = []; for (let c = 0; c < W.h.length; c++) if (W.h[c]) { const [x, z] = mid(c); if (x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1 + .1) { W.shut.push([c, W.h[c]]); if (!open) W.h[c] = 0; } } }
+  function unlock() { open = true; for (const [c, h] of W.shut) W.h[c] = h; things(); }
   const cell = (x, z) => { const i = Math.floor((x - W.x) / W.s), j = Math.floor((z - W.z) / W.s); return i < 0 || j < 0 || i >= W.nx || j >= W.ny ? -1 : j * W.nx + i; }, level = (x, z) => { const c = cell(x, z); return c < 0 ? 0 : W.h[c]; }, mid = c => [W.x + (c % W.nx + .5) * W.s, W.z + (Math.floor(c / W.nx) + .5) * W.s];
   function nearest(x, z, max = 14) { let c = cell(x, z); if (c >= 0 && W.h[c]) return c; let best = -1, d = 1e9; const i0 = Math.floor((x - W.x) / W.s), j0 = Math.floor((z - W.z) / W.s); for (let j = -max; j <= max; j++) for (let i = -max; i <= max; i++) { const a = i0 + i, b = j0 + j, r = i * i + j * j; if (r < d && a >= 0 && b >= 0 && a < W.nx && b < W.ny && W.h[b * W.nx + a]) { d = r; best = b * W.nx + a; } } return best; }
   const clear = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (W.s * .5)); let h = level(...a); for (let i = 1; i <= n; i++) { const q = level(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n); if (!q || Math.abs(q - h) > .35) return false; h = q; } return true; };
@@ -38,8 +41,11 @@
       board('Board_settings', 1.2, { id: 'set', r: .32, in: 1, name: tr`Settings`, act: () => G.settings(true) }),
       { id: 'bell', at: [-4.70, 3.22, -8.86], r: .28, in: 1, stand: [-4.7, -10.2], name: tr`Ship's bell`, act: () => { bell(); } }
     ];
+    const goods = (id, place, dx, dz, r, name, shelf, at = [0, 0, 0]) => ({ id, in: 2, r, at: [L[place][0] + at[0], L[place][1] + at[1], L[place][2] + at[2]], stand: [L[place][0] + dx, L[place][2] + dz], name, act: () => window.Shop.open(G, shelf) }), shelf = id => window.Shop.SHELF.find(K => K.id === id).name;
+    if (open) THINGS.push(goods('counter', 'shop_counter', 0, 1.15, .75, tr`Counter`), goods('vests', 'shop_vests', .15, 1.0, .5, shelf('vest'), 'vest'), goods('suits', 'shop_suits', 1.05, 0, .55, shelf('suit'), 'suit'), goods('ropes', 'shop_ropes', -1.05, 0, .55, shelf('sheet'), 'sheet'), goods('caps', 'shop_table', 0, 1.05, .5, tr`Caps and sunglasses`, 'cap'), goods('case', 'shop_case', -.3, 1.1, .35, tr`Compasses and wind vanes`, 'compass'), goods('paint', 'shop_paint', 0, 1.1, .4, shelf('hull'), 'hull'));
+    const D2 = L.shop_door, shop = open ? { id: 'shop', at: [D2[0], 3.75, Marina.STORE.z1 + .5], r: 0, stand: [D2[0], Marina.STORE.z1 - 1.0], name: tr`Shop`, walk: 1 } : { id: 'shop', at: [D2[0], 2.5, Marina.STORE.z1], r: .9, stand: [D2[0], Marina.STORE.z1 + 1.1], name: tr`Shop`, act: () => window.Shop.open(G) }, shopout = { id: 'shopout', at: [D2[0], 2.75, Marina.STORE.z1], r: 0, in: 2, stand: [D2[0], Marina.STORE.z1 + 1.6], name: tr`Outside`, walk: 1 };
     const door = { id: 'door', at: [-3, 4.9, -6.2], r: 0, stand: [-3, -10.4], name: tr`Clubhouse`, walk: 1 }, out = { id: 'out', at: [-3, 2.9, -8.5], r: 0, in: 1, stand: [-2.4, -4.6], name: tr`Outside`, walk: 1 };
-    for (const t of [...THINGS]) { const s = nearest(t.stand[0], t.stand[1], 20); if (s >= 0) t.stand = mid(s); else console.warn('no place to stand:', t.id); } THINGS.push(door, out);
+    for (const t of [...THINGS]) { const s = nearest(t.stand[0], t.stand[1], 20); if (s >= 0) t.stand = mid(s); else console.warn('no place to stand:', t.id); } THINGS.push(door, out, shop, ...(open ? [shopout] : [])); near = null; over(null);
     $('cpins').innerHTML = THINGS.map(t => `<button class="cpin" data-t="${t.id}" tabindex="-1" hidden><i></i><span>${t.name}</span></button>`).join(''); for (const e of $('cpins').children) { const t = THINGS.find(q => q.id === e.dataset.t); t.pin = e; e.onclick = () => { if (fresh()) return; if (t.walk) grab(); choose(t); }; }
   }
   function choose(t) { used = true; winds(false); if (!t) return; const d = Math.hypot(t.at[0] - me.x, t.at[2] - me.z); if (!t.walk && d < (t.reach || REACH)) { path = null; face(t); return use(t); } walk(t.stand, t); }
@@ -53,12 +59,12 @@
   function list(open, byKey) { const l = $('clist'), b = $('cmenu'); l.hidden = !open; b.setAttribute('aria-expanded', open); if (open) { used = true; winds(false); if (byKey) l.querySelector('button').focus({ preventScroll: true }); } sync(); }
   function winds(open, byKey) { const w = $('cwinds'); if (w.hidden === !open) return; w.hidden = !open; if (open) { list(false); const k = Math.round(G.wind.mean * 1.94384); for (const b of $('cwindset').children) b.setAttribute('aria-checked', +b.dataset.kn === k); if (byKey) ($('cwindset').querySelector('[aria-checked=true]') || $('cwindok')).focus({ preventScroll: true }); } sync(); }
   function menu() {
-    LIST = [['sail', tr`Set sail`, () => leaveFor(() => G.setSail(false))], ['race', tr`Race`, () => G.openRaces()], ['online', tr`Race online`, () => { G.openRaces(); window.Rooms.open(); }], ['school', tr`Training`, () => G.openSchool()], ['parts', tr`Boat parts`, () => window.Parts.open(G, true)], ['prof', tr`Profile`, () => window.Clubhouse.open(G)], ['wind', tr`Wind`, () => winds(true)], ['learn', tr`How to sail`, () => click('learn')], ['set', tr`Settings`, () => G.settings(true)]];
+    LIST = [['sail', tr`Set sail`, () => leaveFor(() => G.setSail(false))], ['race', tr`Race`, () => G.openRaces()], ['online', tr`Race online`, () => { G.openRaces(); window.Rooms.open(); }], ['school', tr`Training`, () => G.openSchool()], ['parts', tr`Boat parts`, () => window.Parts.open(G, true)], ['shop', tr`Shop`, () => window.Shop.open(G)], ['prof', tr`Profile`, () => window.Clubhouse.open(G)], ['wind', tr`Wind`, () => winds(true)], ['learn', tr`How to sail`, () => click('learn')], ['set', tr`Settings`, () => G.settings(true)]];
     $('clist').innerHTML = LIST.map(([id, n]) => `<button data-id="${id}">${n}</button>`).join('') + `<div role="radiogroup" aria-label="${tr`Language`}"><button role="radio" data-lang="en" aria-label="English" aria-checked="${LANG.now === 'en'}">EN</button><button role="radio" data-lang="sk" aria-label="Slovenčina" aria-checked="${LANG.now === 'sk'}">SK</button></div>`;
     $('clist').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.lang) return LANG.set(b.dataset.lang); list(false); stop(); LIST.find(q => q[0] === b.dataset.id)[2](); };
     $('cmenu').onclick = e => list($('clist').hidden, !e.detail); $('csnd').onclick = () => { click('snd'); sign(); if (G.sound.on) bell(); };
     $('cwindset').innerHTML = [...$('winds').children].map(b => `<button role="radio" data-kn="${b.dataset.kn}">${b.innerHTML}</button>`).join(''); $('cwindset').onclick = e => { const b = e.target.closest('[data-kn]'); if (!b) return; G.setWind(+b.dataset.kn); for (const q of $('cwindset').children) q.setAttribute('aria-checked', q === b); paint('wind'); }; $('cwindok').onclick = () => winds(false);
-    $('cuse').onclick = () => near && choose(near); $('csimple').onclick = () => { G.ui.club = false; G.applyUI(); G.save(); choice(); };
+    $('cpurse').onclick = () => { stop(); window.Shop.open(G); }; $('cuse').onclick = () => near && choose(near); $('csimple').onclick = () => { G.ui.club = false; G.applyUI(); G.save(); choice(); };
   }
   const sign = () => { $('csnd').setAttribute('aria-pressed', G.sound.on); $('csnd').textContent = G.sound.on ? tr`Sound on` : tr`Sound off`; };
 
@@ -98,15 +104,15 @@
   }
   const ray = () => { const r = S.ray ??= new THREE.Raycaster(); return r; };
   function pick(px, py) {
-    const r = ray(); r.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), S.cam); const o = r.ray.origin, d = r.ray.direction, room = inside(); let best = null, bd = 40;
-    for (const t of THINGS) { if (!t.r || !!t.in !== room) continue; const v = new THREE.Vector3(...t.at).sub(o), a = v.dot(d); if (a < 0) continue; const m = Math.sqrt(Math.max(0, v.lengthSq() - a * a)); if (m < t.r && a < Math.min(bd, HAND)) { bd = a; best = t; } } return best;
+    const r = ray(); r.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), S.cam); const o = r.ray.origin, d = r.ray.direction, room = where(); let best = null, bd = 40;
+    for (const t of THINGS) { if (!t.r || (t.in || 0) !== room) continue; const v = new THREE.Vector3(...t.at).sub(o), a = v.dot(d); if (a < 0) continue; const m = Math.sqrt(Math.max(0, v.lengthSq() - a * a)); if (m < t.r && a < Math.min(bd, HAND)) { bd = a; best = t; } } return best;
   }
   function tapAt(px, py) {
-    used = true; const t = pick(px, py); if (t) return choose(t); const o = S.ray.ray.origin, d = S.ray.ray.direction, H = Marina.HOUSE, ins = (x, z) => x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1; let was = ins(o.x, o.z);
-    for (let s = .4; s < 45; s += .07) { const x = o.x + d.x * s, y = o.y + d.y * s, z = o.z + d.z * s, i = ins(x, z); if (i !== was) { if (!(Math.abs(z - H.z1) < .25 && x > -3.95 && x < -2.05 && y < 3.65)) return; was = i; } if (y < -.1) return; const h = level(x, z); if (h && y <= h + .02) { walk([x, z]); return; } }
+    used = true; const t = pick(px, py); if (t) return choose(t); const o = S.ray.ray.origin, d = S.ray.ray.direction, ins = Marina.roomAt; let was = ins(o.x, o.z);
+    for (let s = .4; s < 45; s += .07) { const x = o.x + d.x * s, y = o.y + d.y * s, z = o.z + d.z * s, i = ins(x, z); if (i !== was) { const H = Marina.ROOMS[(i || was) - 1]; if (!(Math.abs(z - H.z1) < .25 && x > H.door[0] && x < H.door[1] && y < H.door[2])) return; was = i; } if (y < -.1) return; const h = level(x, z); if (h && y <= h + .02) { walk([x, z]); return; } }
   }
   function over(t) { if (!S || S.over === t) return; S.over?.pin?.classList.remove('on'); S.over = t; t?.pin?.classList.add('on'); }
-  const inside = () => { const H = Marina.HOUSE; return me.x > H.x0 && me.x < H.x1 && me.z < H.z1 - .05 && me.z > H.z0; };
+  const where = () => Marina.roomAt(me.x, me.z + .05), inside = () => where() > 0;
   function key(e) {
     if (e.code === 'Escape') { if (performance.now() - freed < 300) return; if (!$('clist').hidden || !$('cwinds').hidden) { list(false); winds(false); $('cmenu').focus({ preventScroll: true }); } else list(true, true); return; }
     if (e.target.closest?.('button,input,select') && (e.code === 'Enter' || e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Tab')) { const l = [...(e.target.closest('#clist,#cwindset')?.querySelectorAll('button') || [])], i = l.indexOf(e.target.closest('button')), k = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.code]; if (l.length && k) { e.preventDefault(); l[(i + k + l.length) % l.length].focus(); } if (l.length || !k) return; }
@@ -129,8 +135,8 @@
   /* ---------- labels on things ---------- */
   const v3 = () => (S.v ??= new THREE.Vector3());
   function pins() {
-    const room = inside(), wide = innerWidth, h = innerHeight; let best = null, score = 0; S.cam.updateMatrixWorld();
-    for (const t of THINGS) { const p = v3().set(...t.at), d = Math.hypot(t.at[0] - me.x, t.at[2] - me.z), max = t.id === 'sail' || t.walk ? 40 : room ? 12 : 11; if (t.id !== 'door' && t.id !== 'out' || t.r) p.y += Math.min(.5, t.r * .55); p.project(S.cam); let show = !!t.in === room && d < max && p.z < 1 && Math.abs(p.x) < .96 && Math.abs(p.y) < .92; if (t.walk && d < 2.4) show = false; if (!room && !t.walk && t.id !== 'sail' && me.z < -8.5 && d > 5) show = false;
+    const room = where(), wide = innerWidth, h = innerHeight; let best = null, score = 0; S.cam.updateMatrixWorld();
+    for (const t of THINGS) { const p = v3().set(...t.at), d = Math.hypot(t.at[0] - me.x, t.at[2] - me.z), max = t.id === 'sail' || t.walk ? 40 : room ? 12 : 11; if (t.r) p.y += Math.min(.5, t.r * .55); p.project(S.cam); let show = (t.in || 0) === room && d < max && p.z < 1 && Math.abs(p.x) < .96 && Math.abs(p.y) < .92; if (t.walk && d < 2.4) show = false; if (!room && !t.walk && t.id !== 'sail' && me.z < -8.5 && d > 5) show = false;
       const c = 1 - Math.hypot(p.x * .8, p.y * .6); const w = c * (t.reach ? .35 : 1.4 - d / 6); if (show && !t.walk && d < (t.reach || REACH) && c > .25 && w > score) { score = w; best = t; }
       if (t.pin.hidden !== !show) t.pin.hidden = !show; if (show) { t.px = (p.x * .5 + .5) * wide; t.py = (.5 - p.y * .5) * h; t.pin.style.transform = `translate(${t.px.toFixed(1)}px,${t.py.toFixed(1)}px)`; t.pin.classList.toggle('far', d > (t.big || t.walk ? 40 : 6.5)); } }
     if (best !== near) { near?.pin?.classList.remove('near'); near = best; near?.pin?.classList.add('near'); const u = $('cuse'); u.hidden = !near; if (near) u.innerHTML = `${matchMedia('(pointer:coarse)').matches ? '' : '<kbd>E</kbd>'}${near.name}`; }
@@ -141,6 +147,8 @@
   function tone(f, g, len, type = 'sine') { const A = G.sound.ac, o = A.createOscillator(), q = A.createGain(), t = A.currentTime; o.type = type; o.frequency.value = f; q.gain.setValueAtTime(0, t); q.gain.linearRampToValueAtTime(g, t + .004); q.gain.exponentialRampToValueAtTime(1e-4, t + len); o.connect(q).connect(A.destination); o.start(t); o.stop(t + len); }
   function bell() { if (!G.sound.on) return; for (const [i, t] of [[0, 0], [1, 330]]) setTimeout(() => { for (const [f, g, l] of [[1180, .10, 1.9], [2360 * 1.01, .05, 1.2], [3290, .035, .8], [590, .04, 2.2], [4710, .02, .4]]) tone(f, g, l); }, t); }
   function foot() { if (!G.sound.on) return; const A = G.sound.ac, n = A.createBufferSource(), b = A.createBiquadFilter(), q = A.createGain(), t = A.currentTime, wood = me.z > 0 || inside() || me.z < -5.9 && me.x > -9 && me.x < 3; n.buffer = S.noise ??= (() => { const B = A.createBuffer(1, A.sampleRate * .4, A.sampleRate), d = B.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return B; })(); b.type = wood ? 'lowpass' : 'bandpass'; b.frequency.value = wood ? 210 : 1500 + Math.random() * 500; b.Q.value = wood ? 2 : .6; q.gain.setValueAtTime(wood ? .30 : .035, t); q.gain.exponentialRampToValueAtTime(1e-4, t + (wood ? .13 : .16)); n.connect(b).connect(q).connect(A.destination); n.start(t, Math.random() * .2, .2); }
+  /** The little bell over the door of the shop. */
+  function tinkle() { if (!G.sound.on) return; for (const [f, t] of [[2640, 0], [3120, 90], [2640, 210], [2960, 330]]) setTimeout(() => { tone(f, .035, .7); tone(f * 2.76, .012, .3); }, t); }
   let clink = 3;
   function ambient(dt) { if (!G.sound.on) return; const w = Marina.u.uWind.value, i = S.inside; G.sound.update({ aws: (3 + 7 * w) * (1 - .65 * i), u: (.9 + w) * (1 - .8 * i) * clamp(1.3 - Math.max(0, -me.z) * .06, .25, 1), flap: .16 * w * (1 - i) }, S.t); if ((clink -= dt * (.4 + w)) < 0) { clink = .5 + Math.random() * 3.2; const g = .010 * (1 - .7 * i); tone(2100 + Math.random() * 500, g, .22); tone(5200, g * .5, .09); } }
 
@@ -205,6 +213,7 @@
     g.fillStyle = '#24506b'; FONT(g, h * .04, 600); let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 34; i++) { const x = .18 + r() * .64, y = .2 + r() * .56; g.fillText((2 + r() * 14).toFixed(0), X(x), Y(y)); } g.strokeStyle = g.fillStyle = RED; g.lineWidth = w * .003; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(X(.46), Y(.66)); g.lineTo(X(.60), Y(.28)); g.lineTo(X(.34), Y(.44)); g.closePath(); g.stroke(); g.setLineDash([]); for (const [x, y] of [[.46, .66], [.60, .28], [.34, .44]]) { g.beginPath(); g.arc(X(x), Y(y), w * .010, 0, 7); g.fill(); } g.fillStyle = INK; FONT(g, h * .06); g.fillText('CATSPAW', X(.05), Y(.12)); g.save(); g.translate(X(.86), Y(.82)); g.strokeStyle = INK; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, h * .09, 0, 7); g.stroke(); for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(0, -h * .13); g.lineTo(h * .018, 0); g.lineTo(-h * .018, 0); g.fill(); } g.restore(); rough(g, w, h, .05); };
   DRAW.Chart = DRAW.Table_map = lake;
   const name = (g, w, h, c, bg) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = c; g.textAlign = 'center'; g.textBaseline = 'middle'; const t = tr`Catspaw Sailing Club`.toUpperCase(); fit(g, t, w * .90, h * .72); g.fillText(t, w / 2, h * .54); g.textAlign = 'left'; };
+  DRAW.Sign_shop = (g, w, h) => { g.fillStyle = '#1d3b33'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d9b566'; g.lineWidth = h * .035; g.strokeRect(h * .09, h * .09, w - h * .18, h - h * .18); g.textAlign = 'center'; g.textBaseline = 'middle'; const t = tr`Catspaw Chandlery`.toUpperCase(); g.letterSpacing = `${h * .05}px`; let px = h * .60; do FONT(g, px--, 700, 'Georgia,"Times New Roman",serif'); while (g.measureText(t).width > w * .80 && px > 8); g.fillStyle = 'rgba(0,0,0,.45)'; g.fillText(t, w / 2 + h * .02, h * .55 + h * .02); const q = g.createLinearGradient(0, h * .2, 0, h * .85); q.addColorStop(0, '#f3dc9a'); q.addColorStop(.5, '#d9b160'); q.addColorStop(1, '#a87b2f'); g.fillStyle = q; g.fillText(t, w / 2, h * .55); g.textAlign = 'left'; rough(g, w, h, .10, 1600); };
   DRAW.Sign_house = (g, w, h) => name(g, w, h, '#f6efdc', '#1c3850'); DRAW.Sign_gate = (g, w, h) => name(g, w, h, '#1c3850', '#f4f1e6');
   DRAW.Emblem = (g, w, h) => { g.fillStyle = '#f4f1e6'; g.fillRect(0, 0, w, h); logo(g, w * .14, h * .24, w / 164, SEA); g.fillStyle = RED; g.beginPath(); g.arc(w * .14 + 92 * w / 164, h * .24 + 17 * w / 164, 12.5 * w / 164, 0, 7); g.fill(); };
   DRAW.Rib_port = DRAW.Rib_starboard = (g, w, h) => { g.fillStyle = '#e2571d'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'center'; fit(g, tr`RESCUE`, w * .9, h * .95); g.fillText(tr`RESCUE`, w / 2, h * .54); g.textAlign = 'left'; };
@@ -216,7 +225,7 @@
 
   /* ---------- coming and going ---------- */
   const wanted = g => g.ui.club ?? !(navigator.connection?.saveData || location.protocol === 'file:');
-  const covered = () => ['levels', 'regattas', 'site', 'parts', 'replay'].some(i => !$(i).hidden);
+  const covered = () => ['levels', 'regattas', 'site', 'parts', 'shop', 'replay'].some(i => !$(i).hidden);
   function wait(open, p = 0) { $('cwait').hidden = !open; if (open) { $('cwaitbar').style.setProperty('--v', Math.round(p * 100) + '%'); $('cwaitbar').setAttribute('aria-valuenow', Math.round(p * 100)); } }
   /** At the end of the quay, the clubhouse and the boat to the left: nothing within reach, and nothing in the middle where a hasty click would land. */
   function spawn() { const [x, z] = mid(nearest(-13, -2)); Object.assign(me, { x, z, y: level(x, z), yaw: (innerWidth < innerHeight ? -87 : innerHeight > 500 ? -94 : -103) * D, pitch: innerWidth > innerHeight ? .02 : .1 }); came = performance.now(); }
@@ -226,15 +235,18 @@
   /** The game is at its main menu. Shows the club if it is wanted, loading it the first time. */
   async function arrive(g) {
     G = g; if (!booted) { booted = true; menu(); hands(); } if (!wanted(g) || gone) return choice(); if (on) { dirty = Object.keys(S.boards); return; } if (ready) return enter(); document.body.classList.add('ashoring'); wait(!covered(), 0); $('csimple').focus({ preventScroll: true });
-    try { await Marina.load(g, p => { if (!$('cwait').hidden) wait(true, p); }); if (!ready) { ready = true; floor(S.man.walk); things(); } enter(); }
+    try { await Marina.load(g, p => { if (!$('cwait').hidden) wait(true, p); }); if (!ready) { ready = true; floor(S.man.walk); things(); setTimeout(() => Marina.stock().then(unlock, e => console.warn('shop:', e)), 400); } enter(); }
     catch (e) { console.warn('club:', e); gone = true; choice(); }
   }
   function leave() { if (on) Marina.sleep(); on = false; edge = 0; stop(); sync(); list(false); winds(false); wait(false); over(null); document.body.classList.remove('club', 'ashoring'); $('club').hidden = true; }
   /** The switch in Settings, or a computer that cannot show the club: back to the simple menu. */
   function choice() { if (G.home && wanted(G) && !gone) { if (!on) arrive(G); } else { leave(); if (G.home) $('home').hidden = false; } }
   let tick = 0, dirty = [];
-  /** From far away nobody sees the cups on the table through the windows. */
-  function furnish() { const near = Math.hypot(me.x + 3, me.z + 11) < 15; if (S.near !== near) { S.near = near; for (const o of S.room) if (/props|plain|varnish|canvas|oak|timber|iron|bark/.test(o.name)) o.visible = near; } }
+  /** From far away nobody sees the cups on the table through the windows, and nobody sees out of one building into the other. */
+  function furnish() {
+    const w = where(), a = w !== 2 && Math.hypot(me.x + 3, me.z + 11) < 15, b = w !== 1 && Math.hypot(me.x + 14.8, me.z + 12) < 13; if (w !== room0) { if (w === 2 || room0 === 2) tinkle(); room0 = w; }
+    if (S.near !== a) { S.near = a; for (const o of S.room) if (/props|plain|varnish|canvas|oak|timber|iron|bark/.test(o.name)) o.visible = a; } if (S.store && S.near2 !== b) { S.near2 = b; for (const o of S.store) if (!/boards|lining/.test(o.name)) o.visible = b; }
+  }
   function frame(dt) { sync(); if (covered()) { dirty = Object.keys(S.boards); return; } if (dirty.length) paint(dirty.pop()); const still = !$('settings').hidden || !$('card').hidden; if (still) stop(); move(dt); furnish(); ambient(dt); if ((tick += dt) > 20) { tick = 0; paint('Clock'); } Marina.draw(dt); pins(); }
 
   window.Ashore = { wanted, get on() { return on; }, me, arrive, leave, choice, dress, frame, key, paint, get things() { return THINGS; }, use: id => choose(THINGS.find(t => t.id === id)), route };

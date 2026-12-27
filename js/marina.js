@@ -6,7 +6,10 @@ window.Marina = { load(game, tell) { window.Marina = window.Marina.start(); retu
   const P = window.Phys, D = Math.PI / 180, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), RM = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const AZ = 218 * D, EL = 13 * D, SUN = V(Math.cos(EL) * Math.cos(AZ), Math.sin(EL), -Math.cos(EL) * Math.sin(AZ)), SUNLIGHT = [7 * 1, 7 * .78, 7 * .52], WIND = 62 * D;     // the wind blows toward WIND, anticlockwise from east
   const SKY = 6;                                                        // the brightest value in the picture of the sky
-  const HOUSE = { x0: -9, x1: 3, z0: -16, z1: -8.5 };
+  /* the two buildings one can walk into, and the door of each in its south wall. up: how much the eye opens up in there */
+  const HOUSE = { x0: -9, x1: 3, z0: -16, z1: -8.5, door: [-3.95, -2.05, 3.65], up: 1.15 }, STORE = { x0: -18.4, x1: -11.2, z0: -16.4, z1: -10, door: [-15.34, -14.26, 3.28], up: 1.15 }, ROOMS = [HOUSE, STORE];
+  /** In which building: 0 outside, 1 the clubhouse, 2 the shop. */
+  const roomAt = (x, z) => ROOMS.findIndex(H => x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1) + 1;
 
   /* ---------- shared by all shaders ---------- */
   const u = { uT: { value: 0 }, uSunD: { value: SUN }, uGo: { value: 1 }, uWind: { value: .35 }, uSky: { value: null }, uShore: { value: null }, uOut: { value: null }, uIn: { value: null }, uPaths: { value: null }, uMask: { value: null }, uMix: { value: null }, uMixN: { value: null }, uMixT: { value: V(1, 1, 1) } };
@@ -83,17 +86,26 @@ window.Marina = { load(game, tell) { window.Marina = window.Marina.start(); retu
   }
   /** The geometry comes as a gzip file, unless the server has opened it on the way. */
   const open_ = async b => b[0] === 31 && b[1] === 139 ? new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : b;
+  const how = game => { const small = Math.min(screen.width, screen.height) < 700 || (navigator.deviceMemory || 8) < 4 || game.renderer.capabilities.maxTextureSize < 8192, aniso = Math.min(small ? 4 : 8, game.renderer.capabilities.getMaxAnisotropy()); return { small, q: small ? 'lo' : 'hi', aniso }; };
+  const picture = (aniso, add) => async (f, { srgb = false, clampTo = false, mip = true } = {}) => { const b = await createImageBitmap(new Blob([await get(f, add)], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(b); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = clampTo ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.generateMipmaps = mip; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = mip ? aniso : 1; t.needsUpdate = true; return t; };
+  /** The pictures that the materials of a parcel need. */
+  const wanted = mats => { const s = new Set(); for (const m of Object.values(mats)) { if (m.map) s.add(m.map + '_c'); if (m.nor) s.add(m.nor + '_n'); if (m.mix) { s.add(m.mix + '_c'); s.add(m.mix + '_n'); } } return s; };
+  const decoder = async () => { const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js'); await MeshoptDecoder.ready; return MeshoptDecoder; };
+  async function shapes(man, bin) { const dec = await decoder(), geos = new Map(); for (const m of man.meshes) { geos.set(m.name, unpack(m, bin, dec)); await rest(); } return geos; }
   async function load(game, tell = () => {}) {
-    const small = Math.min(screen.width, screen.height) < 700 || (navigator.deviceMemory || 8) < 4 || game.renderer.capabilities.maxTextureSize < 8192, q = small ? 'lo' : 'hi';
-    const man = await (await fetch(url('club.json'))).json(), total = man.sizes.mesh + man.sizes[q]; let got = 0; const add = n => { got += n; tell(Math.min(.97, got / total)); };
-    const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js'), R = game.renderer, tex = {}, aniso = Math.min(small ? 4 : 8, R.capabilities.getMaxAnisotropy());
-    const pic = async (f, { srgb = false, clampTo = false, mip = true } = {}) => { const b = await createImageBitmap(new Blob([await get(f, add)], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(b); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = clampTo ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.generateMipmaps = mip; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = mip ? aniso : 1; t.needsUpdate = true; return t; };
-    const names = new Set(); for (const m of Object.values(man.mats)) { if (m.map) names.add(m.map + '_c'); if (m.nor) names.add(m.nor + '_n'); if (m.mix) { names.add(m.mix + '_c'); names.add(m.mix + '_n'); } } names.add('props_c'); names.add('props_n'); names.add('leaves');
-    const [bin] = await Promise.all([get('club.bin.gz', add).then(open_), MeshoptDecoder.ready, ...[...names].map(async n => { tex[n] = await pic(`${q}/${n}.webp`, { srgb: !n.endsWith('_n'), clampTo: n.startsWith('props') }); }),
+    const { small, q, aniso } = how(game), man = await (await fetch(url('club.json'))).json(), total = man.sizes.mesh + man.sizes[q]; let got = 0; const add = n => { got += n; tell(Math.min(.97, got / total)); }, tex = {}, pic = picture(aniso, add);
+    const names = wanted(man.mats); for (const n of ['props_c', 'props_n', 'leaves']) names.add(n);
+    const [bin] = await Promise.all([get('club.bin.gz', add).then(open_), decoder(), ...[...names].map(async n => { tex[n] = await pic(`${q}/${n}.webp`, { srgb: !n.endsWith('_n'), clampTo: n.startsWith('props') }); }),
       pic(`${q}/sky.webp`, { mip: false }).then(t => { t.wrapT = THREE.ClampToEdgeWrapping; u.uSky.value = t; }), pic(`${q}/shore.webp`, { mip: false }).then(t => { t.wrapT = THREE.ClampToEdgeWrapping; u.uShore.value = t; }),
       pic('light_in.webp', { clampTo: true, mip: false }).then(t => { u.uIn.value = t; }), pic('light_out.webp', { clampTo: true, mip: false }).then(t => { u.uOut.value = t; }), pic('paths.webp', { clampTo: true }).then(t => { u.uPaths.value = t; })]);
-    const geos = new Map(); for (const m of man.meshes) { geos.set(m.name, unpack(m, bin, MeshoptDecoder)); await rest(); }
-    await build(game, man, geos, tex, small); tell(1); return S;
+    await build(game, man, await shapes(man, bin), tex, small); tell(1); return S;
+  }
+  /** What stands in the shop comes in a parcel of its own, once the club can be seen: nobody has to wait for it. */
+  async function stock() {
+    const { small, q, aniso } = how(S.game), none = () => {}, pic = picture(aniso, none), man = await (await fetch(url('shop.json'))).json(), tex = S.tex, R = S.R, all = [...wanted(man.mats), 'props2_c', 'props2_n'];
+    const [bin, light] = await Promise.all([get('shop.bin.gz', none).then(open_), pic('light_store.webp', { clampTo: true, mip: false }), ...all.map(async n => { tex[n] = await pic(`${q}/${n}.webp`, { srgb: !n.endsWith('_n'), clampTo: n.startsWith('props') }); })]);
+    const geos = await shapes(man, bin); for (const t of [light, ...all.map(n => tex[n])]) { R.initTexture(t); await rest(); } Object.assign(S.man.mats, man.mats); S.lightStore = light; const o = S.hang(man.meshes, geos); S.store = o;
+    try { await S.go(() => R.compileAsync(S.scene, S.cam)); } catch (e) { /* when first drawn, then */ } S.sun.shadow.needsUpdate = true; S.envStore = glint(-14.8, 2.75, -12.6); for (const M of S.ownStore) M.envMap = S.envStore; return S;
   }
   let lastRest = 0; const rest = () => performance.now() - lastRest < 12 ? null : new Promise(r => setTimeout(() => { lastRest = performance.now(); r(); }));
   function unpack(m, bin, dec) {
@@ -113,7 +125,7 @@ window.Marina = { load(game, tell) { window.Marina = window.Marina.start(); retu
     u.uMix.value = tex.gravel_floor_02_c; u.uMixN.value = tex.gravel_floor_02_n; u.uMixT.value.set(...man.mats.ground.mixtint);
     const sun = new THREE.DirectionalLight(new THREE.Color(1, SUNLIGHT[1] / 7, SUNLIGHT[2] / 7), 7); sun.position.copy(SUN).multiplyScalar(90).add(V(5, 2, -2)); sun.target.position.set(5, 2, -2); scene.add(sun, sun.target);
     sun.castShadow = true; const N = small ? 2048 : 4096; sun.shadow.mapSize.set(N, N / 2); Object.assign(sun.shadow.camera, { left: -38, right: 38, bottom: -13, top: 15, near: 10, far: 175 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .035; sun.shadow.radius = 1.4; sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = true;
-    S = { game, man, R, scene, cam, sun, small, kit, boats: [], flags: [], boards: {}, exposure: .62, t: 0, inside: 0, tex, own: new Set() };
+    S = { game, man, R, scene, cam, sun, small, kit, boats: [], flags: [], boards: {}, exposure: .62, t: 0, inside: 0, tex, own: new Set(), ownStore: new Set(), room: [], store: null };
     /* sky */
     const sky = S.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.ShaderMaterial({ uniforms: { ...u, uShow: { value: 1 } }, side: THREE.BackSide, depthWrite: false, depthTest: false, vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }', fragmentShader: `${HEAVEN} uniform float uShow; varying vec3 vD; void main(){ gl_FragColor = vec4(heaven(normalize(vD), uShow), 1.0); #include <tonemapping_fragment>\n #include <colorspace_fragment>\n }`.replace(/ #include/g, '\n#include') })); sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
     /* the light of the sky, for reflections */
@@ -121,21 +133,22 @@ window.Marina = { load(game, tell) { window.Marina = window.Marina.start(); retu
     R.setRenderTarget(eq); quad.draw(R, em); R.setRenderTarget(null); eq.texture.mapping = THREE.EquirectangularReflectionMapping; S.env = pm.fromEquirectangular(eq.texture).texture; eq.dispose(); em.dispose(); scene.environment = S.env;
     /* materials */
     const cache = new Map(), mat = (m, inst) => {
-      const inside = m.zone === 'inside', kind = m.mat, bake = m.lm ? 'in' : ['ground', 'pave', 'slip'].includes(kind) && !inside ? 'out' : 'vertex', key = [kind, bake, inside, inst, m.zone === 'lawn' || kind === 'plain' && m.zone === 'house' && m.zone].join(); if (cache.has(key)) return cache.get(key);
-      const d = man.mats[kind] || {}, o = { bake, inside, nor: !!(d.nor || kind === 'props'), ground: kind === 'ground', leaf: kind === 'leaf', lawn: m.zone === 'lawn', glow: kind === 'glow' }; let M;
+      const store = m.zone === 'store' || m.zone === 'storeglass', inside = store || m.zone === 'inside', kind = m.mat, bake = m.lm ? 'in' : ['ground', 'pave', 'slip'].includes(kind) && !inside ? 'out' : 'vertex', key = [kind, bake, inside, store, inst, m.zone === 'lawn' || kind === 'plain' && m.zone === 'house' && m.zone].join(); if (cache.has(key)) return cache.get(key);
+      const d = man.mats[kind] || {}, o = { bake, inside, nor: !!(d.nor || kind === 'props'), ground: kind === 'ground', leaf: kind === 'leaf', lawn: m.zone === 'lawn', glow: kind === 'glow', ...(store && m.lm ? { u: { uIn: { value: S.lightStore } } } : {}) }, p2 = store ? 'props2' : 'props'; let M;
       if (kind === 'glass') M = new THREE.MeshStandardMaterial({ color: 0x9fb4b4, roughness: .06, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide });
       else {
-        M = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); if (kind === 'props') { M.side = THREE.DoubleSide; M.map = tex.props_c; M.normalMap = tex.props_n; M.normalScale.set(.9, -.9); } if (d.map) M.map = tex[d.map + '_c']; if (d.nor) { M.normalMap = tex[d.nor + '_n']; M.normalScale.set(d.bump, -d.bump); } if (d.tint) M.color.setRGB(...d.tint);
+        M = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); if (kind === 'props') { M.side = THREE.DoubleSide; M.map = tex[p2 + '_c']; M.normalMap = tex[p2 + '_n']; M.normalScale.set(.9, -.9); } if (d.map) M.map = tex[d.map + '_c']; if (d.nor) { M.normalMap = tex[d.nor + '_n']; M.normalScale.set(d.bump, -d.bump); } if (d.tint) M.color.setRGB(...d.tint);
         if (kind === 'leaf') { M.map = tex.leaves; M.alphaTest = .42; M.side = THREE.DoubleSide; M.alphaToCoverage = true; } if (kind === 'glow') { M.map = tex.gravel_floor_02_c; M.color.set(0); } if (d.two) M.side = THREE.DoubleSide; if (kind === 'plain' && m.zone === 'house') M.side = THREE.DoubleSide;
         lit(M, o);
       }
-      if (kind !== 'leaf') M.shadowSide = THREE.DoubleSide; M.envMap = S.env; if (inside) S.own.add(M); cache.set(key, M); return M;
+      if (kind !== 'leaf') M.shadowSide = THREE.DoubleSide; M.envMap = S.env; if (inside) (store ? S.ownStore : S.own).add(M); cache.set(key, M); return M;
     };
     const far = o => { o.layers.set(1); };                               // layer 1: not worth a place in the reflection
-    for (const m of man.meshes) {
-      const g = geos.get(m.name), kind = m.mat; if (m.zone.startsWith('b_')) continue; const o = new THREE.Mesh(g, mat(m)); o.name = m.name; o.matrixAutoUpdate = false; o.receiveShadow = kind !== 'glow'; o.castShadow = !['glass', 'glow', 'ground'].includes(kind) && m.zone !== 'lawn';
-      if (kind === 'leaf' && o.castShadow) o.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex.leaves, alphaTest: .42, side: THREE.DoubleSide }); if (kind === 'glass') o.renderOrder = 5; if (m.zone === 'inside' || m.zone === 'lawn' || /rope|yard.props|yard.plain|house.props|house.iron/.test(m.name)) far(o); if (m.zone === 'inside') (S.room ??= []).push(o); scene.add(o); S[m.name] = o;
-    }
+    S.hang = (meshes, geos) => meshes.filter(m => !m.zone.startsWith('b_')).map(m => {
+      const g = geos.get(m.name), kind = m.mat, store = m.zone.startsWith('store'), o = new THREE.Mesh(g, mat(m)); o.name = m.name; o.matrixAutoUpdate = false; o.receiveShadow = kind !== 'glow'; o.castShadow = !['glass', 'glow', 'ground'].includes(kind) && m.zone !== 'lawn';
+      if (kind === 'leaf' && o.castShadow) o.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex.leaves, alphaTest: .42, side: THREE.DoubleSide }); if (kind === 'glass') o.renderOrder = 5; if (store || m.zone === 'inside' || m.zone === 'lawn' || /rope|yard.props|yard.plain|house.props|house.iron/.test(m.name)) far(o); if (m.zone === 'inside') S.room.push(o); scene.add(o); S[m.name] = o; return o;
+    });
+    S.hang(man.meshes, geos);
     S['house.plain'].material.shadowSide = THREE.DoubleSide;
     /* boats: every pattern once, drawn at all its places */
     const kinds = {}; man.copies.forEach((c, i) => (kinds[c.kind] ??= []).push({ ...c, i }));
@@ -152,10 +165,13 @@ window.Marina = { load(game, tell) { window.Marina = window.Marina.start(); retu
     await own(game, man);
     S.post = post(small); S.pm = pm; if (window.Ashore) window.Ashore.dress(S);
     for (const t of [...Object.values(tex), u.uSky.value, u.uShore.value, u.uIn.value, u.uOut.value, u.uPaths.value]) { R.initTexture(t); await rest(); }
-    const tm = R.toneMapping, go = f => { const t = R.getRenderTarget(); if (game.ui.gfx !== 'low') { R.setRenderTarget(S.post.main); R.toneMapping = THREE.NoToneMapping; } try { return f(); } finally { R.setRenderTarget(t); R.toneMapping = tm; } };
+    const tm = R.toneMapping, go = S.go = f => { const t = R.getRenderTarget(); if (game.ui.gfx !== 'low') { R.setRenderTarget(S.post.main); R.toneMapping = THREE.NoToneMapping; } try { return f(); } finally { R.setRenderTarget(t); R.toneMapping = tm; } };
     try { await go(() => R.compileAsync(scene, cam)); } catch (e) { /* they are then compiled when first drawn */ }
     /* what the lamp-lit room looks like in shiny things */
-    const cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: false }), cc = new THREE.CubeCamera(.1, 200, cube); cc.position.set(-3, 3.0, -12.2); cc.layers.enable(1); cc.children.forEach(c => c.layers.enable(1)); R.toneMapping = THREE.NoToneMapping; cc.update(R, scene); S.envIn = pm.fromCubemap(cube.texture).texture; R.toneMapping = tm; cube.dispose(); for (const M of S.own) M.envMap = S.envIn;
+    S.envIn = glint(-3, 3.0, -12.2); for (const M of S.own) M.envMap = S.envIn;
+  }
+  function glint(x, y, z) {
+    const { R, scene, pm } = S, tm = R.toneMapping, cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: false }), cc = new THREE.CubeCamera(.1, 200, cube); cc.position.set(x, y, z); cc.layers.enable(1); cc.children.forEach(c => c.layers.enable(1)); R.toneMapping = THREE.NoToneMapping; cc.update(R, scene); const t = pm.fromCubemap(cube.texture).texture; R.toneMapping = tm; cube.dispose(); return t;
   }
   function moor(t) {
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), one = V(1, 1, 1), p = V();
@@ -200,7 +216,7 @@ window.Marina = { load(game, tell) { window.Marina = window.Marina.start(); retu
   function shafts() {
     const g = new THREE.BufferGeometry(), P = [], U = [], I = [], dir = SUN.clone().multiplyScalar(-1);
     const beam = (a, b, z0, z1, n, len) => { for (let i = 0; i < n; i++) { const t = (i + .5) / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, k = P.length / 3; for (const [y, l, v] of [[z0, 0, 0], [z1, 0, 1], [z1, len, 1], [z0, len, 0]]) { P.push(x + dir.x * l, y + dir.y * l, z + dir.z * l); U.push(l / len, v, i); } I.push(k, k + 1, k + 2, k, k + 2, k + 3); } };
-    beam([-8.84, -9.8], [-8.84, -11.5], 2.35, 3.5, 9, 4.6); beam([-3.9, -8.66], [-2.1, -8.66], 1.45, 3.0, 9, 4.2);
+    beam([-8.84, -9.8], [-8.84, -11.5], 2.35, 3.5, 9, 4.6); beam([-3.9, -8.66], [-2.1, -8.66], 1.45, 3.0, 9, 4.2); for (const x of [-17.78, -13.92]) beam([x, -10.06], [x + 2.1, -10.06], 1.75, 3.22, 7, 3.4);
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv3', new THREE.Float32BufferAttribute(U, 3)); g.setIndex(I);
     const m = new THREE.ShaderMaterial({ uniforms: { ...u, uRip: S.w.uRip }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'attribute vec3 uv3; varying vec3 vU, vW; void main(){ vU = uv3; vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform float uT; uniform sampler2D uRip; uniform vec3 uSunD; varying vec3 vU, vW; void main(){ vec3 d = normalize(vW - cameraPosition); float dust = texture2D(uRip, vU.xy * vec2(.6, .35) + vec2(uT * .006, vU.z * .17 + uT * .004)).z, e = smoothstep(0.0, .12, vU.y) * smoothstep(1.0, .88, vU.y) * pow(1.0 - vU.x, 1.4) * smoothstep(0.0, .03, vU.x); float ph = .30 + .55 * pow(max(dot(d, uSunD), 0.0), 3.0); gl_FragColor = vec4(vec3(1.0, .76, .46) * e * ph * (.35 + 1.1 * dust) * .042, 1.0); }` });
@@ -236,7 +252,7 @@ window.Marina = { load(game, tell) { window.Marina = window.Marina.start(); retu
     v.b = new P.Boat({ x: 0, z: 0, heading: Math.PI / 2, rig: o.rig }); v.b.y = 0; S.fit = o.rig; const keep = new Set(); g.traverse(m => { if (m.isMesh) { m.frustumCulled = false; keep.add(m); } });
   }
   function shake(dt) {
-    const v = S.boat, b = v.b, G = S.game, w = u.uWind.value, t = S.t, c = b.ctl; if (b.rig.id !== G.me.rig.id) { b.rig = P.RIGS[G.me.rig.id]; S.sun.shadow.needsUpdate = true; } const o = G.view.opt; if (v.opt.number !== o.number || v.opt.nat !== o.nat) v.setNumber(o.number, o.nat);
+    const v = S.boat, b = v.b, G = S.game, w = u.uWind.value, t = S.t, c = b.ctl; if (b.rig.id !== G.me.rig.id) { b.rig = P.RIGS[G.me.rig.id]; S.sun.shadow.needsUpdate = true; } const o = G.view.opt; if (v.opt.number !== o.number || v.opt.nat !== o.nat) v.setNumber(o.number, o.nat); if (v.opt.kit !== o.kit) v.wear(o.kit);
     Object.assign(c, { sheet: .55, vang: .25, cunningham: .1, outhaul: .4, board: 1, tiller: 0 }); b.load = 0; P.sailShape(c, 0, b.shape); b.heel = b.pitch = b.rudder = 0; b.x = b.z = 0; b.heading = Math.PI / 2;
     b.boom = (Math.sin(t * .9) * .6 + Math.sin(t * 2.3 + 1) * .4) * (.05 + .12 * w); b.flap = .25 + .5 * w; b.aws = 2 + 5 * w; b.tws = b.aws; b.twa = b.awa = 0; b.sog = b.u = 0; v.update(b, dt, true);
   }
@@ -270,7 +286,7 @@ window.Marina = { load(game, tell) { window.Marina = window.Marina.start(); retu
   function draw(dt) {
     const { R, scene, cam, game } = S, q = game.ui.gfx, mir = game.world.mirror, W = R.domElement.width, H = R.domElement.height, tm = R.toneMapping, ex = R.toneMappingExposure, info = R.info.autoReset; S.t += dt; u.uT.value = S.t % 3600;
     if (cam.aspect !== W / H) { cam.aspect = W / H; cam.fov = cam.aspect < 1 ? 76 : 64; cam.updateProjectionMatrix(); }
-    const p = cam.position, k = n => clamp((n + .6) / 1.8, 0, 1), into = Math.min(k(p.x - HOUSE.x0), k(HOUSE.x1 - p.x), k(p.z - HOUSE.z0), k(HOUSE.z1 - p.z)); S.inside += (into - S.inside) * (1 - Math.exp(-dt * 2.4)); if (S.jump) { S.inside = into; S.jump = 0; S.jumped = 1; } S.exposure = .62 * (1 + 1.15 * S.inside);
+    const p = cam.position, k = n => clamp((n + .6) / 1.8, 0, 1), deep = ROOMS.map(H => Math.min(k(p.x - H.x0), k(H.x1 - p.x), k(p.z - H.z0), k(H.z1 - p.z))), into = Math.max(...deep); if (into) S.up = ROOMS[+(deep[1] > deep[0])].up; S.inside += (into - S.inside) * (1 - Math.exp(-dt * 2.4)); if (S.jump) { S.inside = into; S.jump = 0; S.jumped = 1; } S.exposure = .62 * (1 + (S.up || 1.15) * S.inside);
     u.uWind.value += (clamp((game.wind.mean * 1.94384 - 3) / 18, .1, 1) - u.uWind.value) * (1 - Math.exp(-dt)); u.uGo.value = RM ? 0 : 1; moor(RM ? 0 : S.t); fly(S.t); shake(dt); S.live?.(S.t, dt);
     cam.layers.enable(1); cam.updateMatrixWorld(); R.info.autoReset = false; R.info.reset(); const wet = p.z > -7 || S.inside < .5;
     S.w.uMir.value = mir && wet ? 1 : 0; R.toneMapping = THREE.NoToneMapping; if (mir && wet) { const s = mir > .3 ? .5 : .33, w = Math.max(16, Math.round(W * s)), h = Math.max(16, Math.round(H * s)); const fit = S.mirror.width === w && S.mirror.height === h; if (!fit) S.mirror.setSize(w, h); if (!S.small || !fit || S.odd || S.jumped) reflect(); S.odd = !S.odd; S.jumped = 0; }      // a phone draws the mirror image every other frame: it keeps its own matrix, so it stays in place
@@ -278,5 +294,6 @@ window.Marina = { load(game, tell) { window.Marina = window.Marina.start(); retu
     S.calls = R.info.render.calls; S.tris = R.info.render.triangles; R.info.autoReset = info; R.setRenderTarget(null); R.toneMapping = tm; R.toneMappingExposure = ex;
   }
 
-  return { get S() { return S; }, u, lit, HOUSE, SUN, load(game, tell) { return busy ||= load(game, tell).catch(e => { busy = S = null; throw e; }); }, draw, sleep };
+  let stocked = null;
+  return { get S() { return S; }, u, lit, HOUSE, STORE, ROOMS, roomAt, SUN, stock() { return stocked ||= stock().catch(e => { stocked = null; throw e; }); }, load(game, tell) { return busy ||= load(game, tell).catch(e => { busy = S = null; throw e; }); }, draw, sleep };
 } };

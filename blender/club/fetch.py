@@ -1,5 +1,6 @@
 """Downloads the CC0 textures, props and sky the club is built from into CLUB_SRC.   CLUB_SRC=... python3 fetch.py
-Poly Haven (polyhaven.com) and ambientCG (ambientcg.com). About 250 MB."""
+Poly Haven (polyhaven.com) and ambientCG (ambientcg.com). About 300 MB.
+The old yacht photographs and charts in the shop are from the Library of Congress (loc.gov), no known restrictions on publication."""
 import io
 import json
 import os
@@ -9,9 +10,15 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 SRC = os.environ["CLUB_SRC"]
-POLY = "brushed_concrete bark_brown_02 clay_roof_tiles_03 concrete_floor_02 dark_wood denim_fabric_03 gravel_floor_02 large_sandstone_blocks_01 oak_wood_planks rough_wood white_plaster_02 wood_floor".split()
+POLY = "brushed_concrete bark_brown_02 clay_roof_tiles_03 concrete_floor_02 dark_wood denim_fabric_03 gravel_floor_02 large_sandstone_blocks_01 oak_wood_planks rough_wood white_plaster_02 wood_floor weathered_brown_planks wood_cabinet_worn_long wood_planks".split()
 MODELS = "binoculars brass_goblets garden_hose_wall_mounted_01 industrial_wall_lamp life_jacket lifebuoy metal_jerrycan mid_century_lounge_chair planter_box_02 plastic_crate_02 potted_plant_02 rubber_boots sofa_02 standing_chalkboard_01 wooden_bucket_01 wooden_crate_01 wooden_picnic_table".split()
+MODELS += "CashRegister_01 bronze_whale_statue fishermans_hat lambis_shell mantel_clock_01 seadogs_compass ship_pinnace vintage_binocular vintage_oil_lamp wicker_basket_01 wine_barrel_01 wooden_lantern_01 wooden_stool_01".split()      # the shop
 AMBIENT = "Cork002 Foliage001 Foliage002 Grass004 LeafSet009 Rope001 Wood051".split()
+DET, GMD = "https://tile.loc.gov/storage-services/service/pnp/det/", "https://tile.loc.gov/image-services/iiif/service:gmd:"
+OLD = {                                                      # yachts, 1886 to 1903 (Detroit Publishing Co.); the Mediterranean, 1797; Charleston Harbor, 1862
+    "start": DET + "4a10000/4a15000/4a15200/4a15226v.jpg", "three": DET + "4a00000/4a04000/4a04400/4a04426v.jpg", "pair": DET + "4a00000/4a04000/4a04300/4a04377v.jpg", "close": DET + "4a00000/4a04000/4a04400/4a04493v.jpg",
+    "tack": DET + "4a00000/4a04000/4a04800/4a04823v.jpg", "cruise": DET + "4a00000/4a05000/4a05200/4a05224v.jpg", "beat": DET + "4a00000/4a04000/4a04500/4a04564v.jpg", "kite": DET + "4a20000/4a21000/4a21600/4a21644v.jpg", "deck": DET + "4a00000/4a04000/4a04300/4a04335v.jpg",
+    "sea": GMD + "gmd5:g5672:g5672m:ct003682/full/pct:12.5/0/default.jpg", "harbour": GMD + "gmd391:g3912:g3912c:cw0383000/full/pct:12.5/0/default.jpg"}
 SKY = "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/kloppenheim_06_puresky_4k.hdr"
 
 
@@ -51,7 +58,7 @@ def ambient(i):
             open(f"{SRC}/tex/{i}/{os.path.basename(n)}", "wb").write(z.read(n))
 
 
-jobs = [(poly, i) for i in POLY] + [(model, i) for i in MODELS] + [(ambient, i) for i in AMBIENT] + [(lambda u: put(u, "sky/k4.hdr"), SKY)]
+jobs = [(poly, i) for i in POLY] + [(model, i) for i in MODELS] + [(ambient, i) for i in AMBIENT] + [(lambda u: put(u, "sky/k4.hdr"), SKY)] + [(lambda n: put(OLD[n], f"old/{n}.jpg"), n) for n in OLD]
 
 
 def run(j):

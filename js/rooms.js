@@ -10,7 +10,7 @@
   const P = window.Phys, { clamp, wrap } = P, KINDS = ['4', '6', '7'], $ = id => document.getElementById(id);
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), fin = (v, a, b, or = 0) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : or;
   const code = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, LONG);
-  const sailor = d => { d = d && typeof d === 'object' ? d : {}; const T = window.Online.tidy; return { name: T(d.name, 24), nat: String(d.nat || '').replace(/[^A-Z]/g, '').slice(0, 3), num: String(d.num || '').replace(/\D/g, '').slice(0, 6), rig: KINDS.includes(d.rig) ? d.rig : '6' }; };
+  const sailor = d => { d = d && typeof d === 'object' ? d : {}; const T = window.Online.tidy; return { name: T(d.name, 24), nat: String(d.nat || '').replace(/[^A-Z]/g, '').slice(0, 3), num: String(d.num || '').replace(/\D/g, '').slice(0, 6), rig: KINDS.includes(d.rig) ? d.rig : '6', kit: window.Shop ? window.Shop.clean(d.kit) : {} }; };
   const plan = d => { d = d && typeof d === 'object' ? d : {}; const R = window.RACES.find(r => r.id === d.race) || window.RACES[0]; return { race: R.id, kn: R.kn || Math.round(fin(d.kn, 4, 24, 11)), rig: KINDS.includes(d.rig) ? d.rig : '' }; };
 
   /* ---------- a boat as it goes over the wire ---------- */
@@ -137,7 +137,7 @@
     },
     err(t) { $('rerr').textContent = t; $('rerr').hidden = !t; },
     wait(on) { this.busy = on; for (const id of ['rmake', 'rjoin']) $(id).disabled = on; $('rsay').textContent = on ? tr`Connecting...` : tr`Sail against friends, everyone on their own device.`; },
-    who() { const G = this.game, p = G.profile, name = window.Online.tidy($('rname').value, 24); if (!name) { this.err(tr`Type your name first.`); $('rname').focus(); return null; } if (!p.name) { p.name = name; p.at = Date.now(); G.save(); } return { name, nat: p.nat, num: p.num || '', rig: G.me.rig.id }; },
+    who() { const G = this.game, p = G.profile, name = window.Online.tidy($('rname').value, 24); if (!name) { this.err(tr`Type your name first.`); $('rname').focus(); return null; } if (!p.name) { p.name = name; p.at = Date.now(); G.save(); } return { name, nat: p.nat, num: p.num || '', rig: G.me.rig.id, kit: window.Shop.kit(G) }; },
     lib() {
       return this.loading || (this.loading = new Promise((ok, no) => { if (window.Peer) return ok(); const s = document.createElement('script'); s.src = LIB; s.integrity = SRI; s.crossOrigin = 'anonymous'; s.onload = () => ok(); s.onerror = () => { s.remove(); this.loading = null; no({ type: 'network' }); }; document.head.append(s); }));
     },

@@ -106,14 +106,19 @@
   const cam = { az: -128, el: 12, size: 1, to: null, T: null, off: [0, 0], free: [1, 1], zoom: 1, pan: [0, 0, 0], home: true };
 
   /* ---------- the room and the boat in it ---------- */
-  function build(game) {
+  /** A place to look at the boat out of the water: a coloured background, a lamp, a floor, and a boat of its own. The shop uses it too. */
+  function studio(game, sky = [[0, '#0b3f4c'], [.55, '#2a7f8e'], [.72, '#1c6776'], [1, '#07303b']], ground = 0x3f9aa8) {
     const scene = new THREE.Scene(), eye = new THREE.PerspectiveCamera(30, 1, .05, 120), sun = V(-.45, .75, -.62).normalize();
-    const c = document.createElement('canvas'); c.width = 8; c.height = 512; const g = c.getContext('2d'), f = g.createLinearGradient(0, 0, 0, 512); [[0, '#0b3f4c'], [.55, '#2a7f8e'], [.72, '#1c6776'], [1, '#07303b']].forEach(q => f.addColorStop(...q)); g.fillStyle = f; g.fillRect(0, 0, 8, 512);
+    const c = document.createElement('canvas'); c.width = 8; c.height = 512; const g = c.getContext('2d'), f = g.createLinearGradient(0, 0, 0, 512); sky.forEach(q => f.addColorStop(...q)); g.fillStyle = f; g.fillRect(0, 0, 8, 512);
     const bg = new THREE.CanvasTexture(c); bg.colorSpace = THREE.SRGBColorSpace; scene.background = bg; scene.environment = game.world.env; scene.environmentIntensity = .8;
     const light = new THREE.DirectionalLight(0xfff3e0, 3); light.position.copy(sun).multiplyScalar(16); light.target.position.set(0, 2, 0); light.castShadow = true; light.shadow.mapSize.set(2048, 2048); light.shadow.bias = -.0004; light.shadow.normalBias = .018; Object.assign(light.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 34 }); scene.add(light, light.target);
     const r = document.createElement('canvas'); r.width = r.height = 256; const q = r.getContext('2d'), k = q.createRadialGradient(128, 128, 0, 128, 128, 128); [[0, '#fff'], [.45, '#999'], [1, '#000']].forEach(p => k.addColorStop(...p)); q.fillStyle = k; q.fillRect(0, 0, 256, 256);
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3f9aa8, roughness: .9, transparent: true, alphaMap: new THREE.CanvasTexture(r), depthWrite: false })); floor.position.y = -.98; floor.receiveShadow = true; floor.renderOrder = -1; scene.add(floor);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: ground, roughness: .9, transparent: true, alphaMap: new THREE.CanvasTexture(r), depthWrite: false })); floor.position.y = -.98; floor.receiveShadow = true; floor.renderOrder = -1; scene.add(floor);
     const view = new BoatView({ scene, sun, cam: eye, u: game.world.u }, game.models, { ...game.view.opt }); view.wake.update = () => {}; view.wake.mesh.visible = false; view.close = true;
+    return { scene, eye, view, light };
+  }
+  function build(game) {
+    const { scene, eye, view, light } = studio(game);
     view.g.children[1].visible = false; view.sailor.pose = function () { this.handA.set(-.12, .43, -.52); this.handF.set(-.22, .25, -.05); };   // nobody aboard: the extension lies on the side deck, the sheet on the floor
     view.taleAt = i => { const a = view.tales[i].m.geometry.attributes.position.array; return V(a[0], a[1], a[2]); };
     S = { scene, eye, view, light, ray: new THREE.Raycaster(), solid: [], meshes: [], n: 0, own: {} };
@@ -240,12 +245,12 @@
   }
 
   window.Parts = {
-    LIST,
+    LIST, studio,
     get on() { return on; },
     open(game, home) {
       from = home; $('pback').textContent = home ? tr`Main menu` : tr`Training`;
       G = game; if (!S) { build(game); hands(); seen = new Set(); }
-      const v = S.view, o = game.view.opt; v.b = new P.Boat({ rig: game.me.rig.id, heading: Math.PI / 2 }); Object.assign(v.b, { u: 0, aws: 5, load: .45, boom: .2, st: v.b.st.map(q => ({ ...q, fill: 1, sep: 0, dir: 1 })) }); v.setNumber(o.number, o.nat);
+      const v = S.view, o = game.view.opt; v.b = new P.Boat({ rig: game.me.rig.id, heading: Math.PI / 2 }); Object.assign(v.b, { u: 0, aws: 5, load: .45, boom: .2, st: v.b.st.map(q => ({ ...q, fill: 1, sep: 0, dir: 1 })) }); v.setNumber(o.number, o.nat); v.wear(o.kit);
       ctl = { ...REST }; pick = over = null; wander = true; Object.assign(cam, { az: -128, el: 12, to: null, zoom: 1, pan: [0, 0, 0], home: true, T: null, d: undefined, jump: true }); S.light.castShadow = game.world.light.castShadow; S.scene.environment = game.world.env;
       $('levels').hidden = true; $('parts').hidden = false; on = true; list(); light(); game.sound.update({ aws: 0, u: 0, flap: 0 }, 0); $('pbody').querySelector('h3').focus({ preventScroll: true });
     },

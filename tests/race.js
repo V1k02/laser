@@ -2,12 +2,12 @@
 // RIG=4, 6 (default) or 7 picks the sail. BLIND=1: "you" keeps clear of nobody. Every boat must finish, and must have done every turn it owed.
 const P = require('../js/physics.js'); const rig = process.env.RIG || '6';
 globalThis.window = globalThis; window.Phys = P; globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {};
-for (const f of ['i18n', 'keys', 'targets', 'races', 'tactics', 'rules', 'game']) require(`../js/${f}.js`);
+for (const f of ['i18n', 'keys', 'targets', 'races', 'tactics', 'rules', 'shop', 'game']) require(`../js/${f}.js`);
 const ids = !process.argv[2] || process.argv[2] === 'all' ? RACES.map(r => r.id) : [process.argv[2]]; let bad = 0;
 for (const id of ids) {
   const V = RACES.find(r => r.id === id), C = window.COURSE = COURSES[id], kn = +process.argv[3] || V.kn || 12, wind = new P.Wind(kn, 0); wind.gust = V.gust; wind.chop = V.chop; wind.t = 20; wind.plan = Tactics.plan(V, +process.argv[4] || 20); wind.plan.gun = 60; const sea = new P.Sea(wind);
   const rivals = [0, 1, 2].map(i => new Rival(i, wind, rig)), me = new P.Boat({ rig, x: waiting(wind)[0], z: waiting(wind)[1], heading: -60 * P.D }); me.settle(0); const said = [];
-  const g = Object.assign(Object.create(Game.prototype), { me, rivals, wind, sea, assist: { coach: process.env.COACH !== '0' }, bests: {}, log: [], save() {}, race: { C, t: -40, leg: 0, ok: false, done: 0, order: [] }, say(t) { said.push(t); }, floats: C.floats.map(f => ({ x: f.p[0], z: f.p[1] })), launch: { x: 40, z: 0 } });
+  const g = Object.assign(Object.create(Game.prototype), { me, rivals, wind, sea, assist: { coach: process.env.COACH !== '0' }, bests: {}, log: [], stars: {}, gain: {}, have: {}, wallet: 'test', save() {}, race: { C, t: -40, leg: 0, ok: false, done: 0, order: [] }, say(t) { said.push(t); }, floats: C.floats.map(f => ({ x: f.p[0], z: f.p[1] })), launch: { x: 40, z: 0 } });
   wind.boats = [me, ...rivals.map(r => r.b)]; const log = [[], [], [], []], caps = [0, 0, 0, 0], legs = [0, 0, 0, 0], h = 1 / 120, all = [[me, g.race, 'You'], ...rivals.map(r => [r.b, r, r.name])]; let give = 0, soft = false;
   for (let i = 0; i < 120 * 1300 && !all.every(a => a[1].done); i++) {
     wind.step(h); sea.step(h);
@@ -20,6 +20,7 @@ for (const id of ids) {
   }
   const q = wind.plan; console.log(`${V.name} (${kn} kn, ${q.kind}${q.dir ? q.dir > 0 ? ' right' : ' left' : ''}): ${Course.orderText(C)}`);
   const turns = g.race.calls.filter(e => e.turns).map(e => `${e.t.toFixed(0)}s ${all[e.i][2]} ${e.turns} (${e.why}${e.k === 'forced' ? ', forced' : ''}${e.j !== undefined ? ', ' + all[e.j][2] : ''})`);
+  { const p = g.log[0].o.indexOf('You'), n = Shop.pays(g.log[0]) + (p ? 0 : Shop.FIRST); if (g.race.coins !== n || Shop.purse(g) !== n) { bad++; console.log('FAIL coins', g.race.coins, 'for place', p + 1); } }
   all.forEach(([b, r, n], k) => { if (!r.done || r.owe || r.dsq) bad++; console.log('  ' + n.padEnd(7), log[k].join(' ').padEnd(26), r.done ? `finish ${r.done.toFixed(0)}s` : `NOT FINISHED at leg ${r.leg} (${b.x.toFixed(0)}, ${b.z.toFixed(0)})`, 'capsizes', caps[k], r.owe ? `OWES ${r.owe}` : '', r.dsq ? 'DISQUALIFIED' : ''); });
   if (turns.length) console.log('   penalties:', turns.join(', ')); if (process.env.V) console.log('   ', [...new Set(said)].join(' | '));
 }

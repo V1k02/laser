@@ -179,7 +179,7 @@ body{--ks:max(.74,var(--k))}
 #recap{background:var(--sea);color:#fff}#recap:hover{background:#0b4855}
 #levels{position:fixed;inset:0;z-index:6;overflow:auto;touch-action:pan-y;color:#fff;background:rgba(5,42,53,.93);padding:max(24px,var(--t)) max(5vw,var(--r)) 40px max(5vw,var(--l))}
 #levels header{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center;max-width:1180px;margin:0 auto}#levels h2{font-size:clamp(38px,5vw,58px)}#levels header p{margin:0;font-size:17px;grid-row:2;grid-column:1/-1}#levels header button{color:var(--ink);min-height:44px}
-body:has(:is(#levels,#regattas,#site,#parts):not([hidden])) #home{visibility:hidden}
+body:has(:is(#levels,#regattas,#site,#parts,#shop):not([hidden])) #home{visibility:hidden}
 #groups{max-width:1180px;margin:0 auto}#levels h3{font:700 24px/1 var(--head);margin:30px 0 10px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(252px,1fr));gap:10px}
 .lev{display:grid;grid-template-columns:34px 1fr auto;gap:2px 8px;align-items:baseline;align-content:center;text-align:left;white-space:normal;min-height:76px;padding:10px 14px;color:var(--ink);border-radius:6px}
@@ -304,6 +304,23 @@ body.lesson :is(#air,#right,#say,#top){visibility:hidden}
 @media(max-width:760px){#card2{grid-template-columns:minmax(0,150px) minmax(0,1fr)}}@media(max-width:430px){#card2{grid-template-columns:1fr}#card2 figure{order:1}}
 @media(prefers-reduced-motion:reduce){#snews span{animation:none;padding-left:8px}#site .new{animation:none}}
 
+/* ---------- coins and the shop: js/shop.js ---------- */
+.coin{width:1.35em;height:1.35em;flex:none;vertical-align:-.3em;fill:#7a4d06}.coin circle{fill:#d99a1c}.coin .in{fill:#f6cf5c}
+.purse{display:inline-flex;align-items:center;gap:7px;font:700 20px/1 var(--head);font-variant-numeric:tabular-nums}
+#purse{position:absolute;right:calc(var(--r) + 4px);top:calc(var(--t) + 4px);min-height:44px;padding:0 14px 0 11px;border-radius:22px;color:#fff;background:rgba(5,42,53,.62)}#purse:hover{background:rgba(5,42,53,.85)}#home>#purse{animation-delay:.2s}
+.won{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 14px;border-radius:6px;background:#fbeec4;color:#3c2a05}#over .won,#result .won{margin:0 0 14px}.won[hidden]{display:none}.won .coin{width:40px;height:40px}.won b{display:block;font:700 21px/1.15 var(--head)}.won small{display:block;font-size:14px;line-height:1.3}
+#shop{position:fixed;inset:0;z-index:6}#kview{position:absolute;inset:0;touch-action:none;cursor:grab}#kview:active{cursor:grabbing}
+#khead{position:absolute;left:var(--l);top:var(--t);display:flex;align-items:center;gap:16px;color:#fff;pointer-events:none}#khead h2{font-size:clamp(28px,4vw,44px)}#khead button{pointer-events:auto;color:var(--ink);min-height:44px}#khead .purse{padding:0 14px 0 11px;min-height:44px;border-radius:22px;background:rgba(24,15,8,.72)}
+#kpanel{position:absolute;right:var(--r);top:14px;bottom:14px;width:min(420px,46vw);display:flex;flex-direction:column;overflow:hidden}
+#ktabs{flex:none;display:flex;flex-wrap:wrap;gap:4px;padding:12px 12px 10px;background:#dfe2da}#ktabs button{flex:none;min-height:38px;padding:0 11px;font-size:15px;background:none}#ktabs button:hover{background:#cfd5cd}#ktabs [aria-selected=true],#ktabs [aria-selected=true]:hover{background:var(--sea);color:#fff}
+#kbody{flex:1;overflow:auto;touch-action:pan-y;padding:16px 16px 12px;font-size:16px;line-height:1.42}#kbody p{margin:0 0 14px}
+#klist{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-bottom:16px}#klist button{display:grid;justify-items:center;align-content:start;gap:3px;min-height:112px;padding:12px 6px 9px;background:#fff;white-space:normal;line-height:1.15;border-radius:6px}#klist button:hover{background:#eef3ef}#klist [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--sea)}
+#klist i{width:46px;height:46px;margin-bottom:4px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(16,45,56,.28),inset -5px -7px 12px rgba(0,0,0,.16)}#klist i.none{background:linear-gradient(135deg,transparent 46%,#b0432a 47%,#b0432a 53%,transparent 54%);box-shadow:inset 0 0 0 2px #b9c0b8}#klist b{font-size:15px}#klist small{font-size:15px;color:var(--dim);display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}#klist .on small{color:var(--sea);font-weight:600}
+#khow{padding:0;background:none;color:var(--sea);text-decoration:underline;text-underline-offset:4px}#khow:hover{color:var(--ink)}#khows{margin:2px 0 12px;font-size:15px}#kbody #kfair{margin:8px 0 0;font-size:15px;color:var(--dim)}
+#kpanel footer{flex:none;padding:12px 16px 16px}#kbuy{width:100%;min-height:52px;font-size:18px;background:var(--sea);color:#fff}#kbuy:hover{background:#0b4855}#kbuy.buy{background:var(--red)}#kbuy.buy:hover{background:#e0451d}#kbuy:disabled,#kbuy:disabled:hover{background:#d3d8d1;color:var(--dim);cursor:default}
+@media(max-width:600px){#purse{right:18px}#khead{right:var(--r);gap:10px}#khead h2{margin-right:auto;font-size:26px}#khead button{order:2;padding:0 12px}#kpanel{left:0;right:0;top:auto;bottom:0;width:auto;height:54%;border-radius:12px 12px 0 0}#ktabs{flex-wrap:nowrap;overflow-x:auto;touch-action:pan-x;scrollbar-width:none;padding:10px 12px 8px}#ktabs button{min-height:44px}#kbody{padding:12px 14px 6px}#kpanel footer{padding:8px 14px max(12px,env(safe-area-inset-bottom))}#klist{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}#klist button{min-height:100px}}
+@media(max-height:500px){#purse{top:var(--t)}#kpanel{top:6px;bottom:6px;width:min(400px,50vw)}#ktabs{flex-wrap:nowrap;overflow-x:auto;touch-action:pan-x;scrollbar-width:none;padding:6px 8px}#kbody{padding:8px 12px}#kpanel footer{padding:6px 12px 8px}#kbuy{min-height:44px}#khead h2{font-size:24px}#khead{gap:10px}.won{padding:5px 10px}.won .coin{width:28px;height:28px}.won b{font-size:18px}}
+
 /* ---------- main menu ---------- */
 body.home:not(.tuning) :is(#top,#left,#air,#right,#say){visibility:hidden!important}
 body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidden}
@@ -331,7 +348,7 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
 body:is(.club,.ashoring) #home{visibility:hidden}
 #club{position:fixed;inset:0;z-index:5;touch-action:none;overflow:hidden;color:#fff}
 #caim{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(16,45,56,.45);pointer-events:none;opacity:0}#club.aim #caim{opacity:1}#club.aim:has(.cpin.on) #caim{background:#ff8a5c;scale:1.6}
-body:has(:is(#levels,#regattas,#site,#parts):not([hidden])) #club{visibility:hidden}
+body:has(:is(#levels,#regattas,#site,#parts,#shop):not([hidden])) #club{visibility:hidden}
 body.tuning #club>*{visibility:hidden}
 #cbar{position:absolute;left:var(--l);top:var(--t);display:flex;gap:7px;align-items:center}#cbar h1{pointer-events:none}#cbar button,#clist button{color:var(--ink)}#cbar button{min-height:40px}
 #clist{position:absolute;left:0;top:calc(100% + 8px);display:grid;grid-template-columns:repeat(2,minmax(128px,1fr));gap:6px;padding:10px;background:var(--cloth);border-radius:6px;box-shadow:0 8px 28px rgba(4,30,38,.45);max-height:calc(100vh - 80px);overflow:auto;touch-action:pan-y}
@@ -367,7 +384,7 @@ body.tuning #club>*{visibility:hidden}
 
 <div id="left">
   <section id="speed" class="pan" aria-label="Boat speed"><b id="kn">0.0</b><span>knots</span><div id="bar"><div id="pct"></div></div><span id="pctv"></span>
-    <dl><dt>Heel</dt><dd id="heel"></dd><dt>Upwind VMG</dt><dd id="vmg"></dd><dt>Wind angle</dt><dd id="twa"></dd></dl></section>
+    <dl><dt>Heel</dt><dd id="heel"></dd><dt>Upwind VMG</dt><dd id="vmg"></dd><dt>Wind angle</dt><dd id="twa"></dd><dt id="hdgt" hidden>Heading</dt><dd id="hdg" hidden></dd></dl></section>
   <section id="trim" aria-label="Sail trim"><div id="lines"></div><button id="guide" aria-label="Set for me"><span class="long">Set for me</span><span class="brief">Set</span></button>
     <div id="pull" hidden role="group" aria-label="Rope in hand"><div id="tag"><span id="pullname"></span> <span id="pullv"></span><small id="pullkeys"></small><small id="pullback"></small></div><div id="well"><canvas id="cord" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100"></canvas></div><button id="stow">Done</button></div></section>
 </div>
@@ -403,6 +420,7 @@ body.tuning #club>*{visibility:hidden}
   <div role="tabpanel" id="p-show" aria-labelledby="t-show" hidden><div id="setmenu"></div><h3>Show while sailing</h3><div id="setshow" class="checks"></div></div></div></section>
 
 <main id="home" hidden>
+  <button id="purse" class="purse"></button>
   <div id="brand"><svg viewBox="0 0 120 84" aria-hidden="true"><circle cx="92" cy="17" r="12"/><path d="M6 36c9-8 18-8 27 0s18 8 27 0 18-8 27 0 18 8 27 0M18 54c8-7 16-7 24 0s16 7 24 0 16-7 24 0M32 71c7-6 14-6 21 0s14 6 21 0"/></svg><strong>Catspaw</strong><p>One boat, one sail, and whatever the wind brings.</p></div>
   <div id="go"><button id="sail">Set sail</button><button id="racing">Race</button><button id="school">Training</button><button id="prof">Profile</button>
     <div id="windpick"><span id="wl">Wind</span><div id="winds" role="radiogroup" aria-labelledby="wl"></div></div>
@@ -414,7 +432,7 @@ body.tuning #club>*{visibility:hidden}
   <p id="chint"><span class="keys">Look with the mouse, walk with W A S D, click what you want to use. Esc opens the menu.</span><span class="thumb">Tap where you want to go. Drag to look around.</span></p>
   <section id="cwinds" class="pan" hidden role="dialog" aria-label="Wind"><h2>Wind</h2><div id="cwindset" role="radiogroup" aria-label="Wind"></div><button id="cwindok">Done</button></section>
   <button id="cuse" hidden></button>
-  <div id="cbar"><h1>Catspaw</h1><button id="cmenu" aria-expanded="false" aria-controls="clist">Menu</button><button id="csnd" aria-pressed="false">Sound off</button><nav id="clist" hidden aria-label="Menu"></nav></div>
+  <div id="cbar"><h1>Catspaw</h1><button id="cmenu" aria-expanded="false" aria-controls="clist">Menu</button><button id="csnd" aria-pressed="false">Sound off</button><button id="cpurse" class="purse"></button><nav id="clist" hidden aria-label="Menu"></nav></div>
   <div id="cfade" aria-hidden="true"></div>
 </main>
 <section id="cwait" hidden aria-label="Loading"><strong>Catspaw</strong><p>Opening the clubhouse…</p><div id="cwaitbar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"></div><button id="csimple">Use the simple menu</button></section>
@@ -442,6 +460,12 @@ body.tuning #club>*{visibility:hidden}
     <footer><button id="bgo">Start race</button></footer></div>
 </main>
 
+<main id="shop" hidden aria-label="Shop"><div id="kview"></div>
+  <header id="khead"><h2>Chandlery</h2><button id="kback">Back</button><b class="purse"></b></header>
+  <section id="kpanel" class="pan"><div id="ktabs" role="tablist" aria-label="Shelves"></div><div id="kbody"><p id="kabout"></p><div id="klist" role="tabpanel"></div>
+    <button id="khow" aria-expanded="false" aria-controls="khows">How to win coins</button><dl id="khows" hidden></dl><p id="kfair">Nothing here makes the boat faster. In this class everyone sails the same boat.</p></div>
+    <footer><button id="kbuy"></button></footer></section></main>
+
 <main id="site" hidden aria-label="Profile"></main>
 
 <main id="replay" hidden aria-label="Replay"><header><h2></h2><p id="rsum" aria-live="polite"></p><label>Compare with<select id="rwith"></select></label><button id="rclose">Back to result</button></header>
@@ -451,13 +475,13 @@ body.tuning #club>*{visibility:hidden}
 
 <div id="tags" aria-hidden="true"></div>
 
-<section id="over" class="pan" hidden role="dialog" aria-label="Race result"><h2></h2><p id="overt"></p><ol id="overl"></ol><button id="toreplay">Replay: where you gained and lost</button><button id="again">Race again</button><div><button id="others">All races</button><button id="sailon">Keep sailing</button></div></section>
+<section id="over" class="pan" hidden role="dialog" aria-label="Race result"><h2></h2><p id="overt"></p><ol id="overl"></ol><p id="overc" class="won" hidden></p><button id="toreplay">Replay: where you gained and lost</button><button id="again">Race again</button><div><button id="others">All races</button><button id="sailon">Keep sailing</button></div></section>
 
 <section id="lesson" class="pan" hidden aria-label="Lesson"><header><h2></h2><button id="lessonx">All levels</button></header>
   <div id="lbody"><p id="why"></p><canvas id="plan" aria-label="The manoeuvre seen from above. Wind blows from the top."></canvas><ol id="steps"></ol></div>
   <footer><button id="watch">Watch it</button><button id="tryit">Try it</button></footer></section>
 
-<section id="result" class="pan" hidden role="dialog" aria-label="Level result"><div id="stars"></div><h2></h2><p></p><button id="next">Next level</button><div><button id="redo">Again</button><button id="tolevels">All levels</button></div></section>
+<section id="result" class="pan" hidden role="dialog" aria-label="Level result"><div id="stars"></div><h2></h2><p id="resultt"></p><p id="levelwon" class="won" hidden></p><button id="next">Next level</button><div><button id="redo">Again</button><button id="tolevels">All levels</button></div></section>
 
 <div id="load"><h1>Catspaw</h1><p id="stage">Rigging the boat…</p></div>
 
@@ -480,6 +504,7 @@ body.tuning #club>*{visibility:hidden}
 <script src="js/online.js"></script>
 <script src="js/club.js"></script>
 <script src="js/rooms.js"></script>
+<script src="js/shop.js"></script>
 <script src="js/marina.js"></script>
 <script src="js/ashore.js"></script>
 <script type="module">

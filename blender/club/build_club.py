@@ -16,7 +16,8 @@ SKY_SUN = 319.7                                                # where the sun s
 
 def model():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    import kit, site_, house, boats, props, trees
+    import kit, site_, house, boats, props, shop, trees
+    alone = "shop" in sys.argv                               # only the shop on its ground, for a quick look
     if not os.path.exists(kit.LEAF_PNG) or "leaves" in sys.argv:
         trees.atlas(kit.LEAF_PNG)
     t = time.time()
@@ -25,12 +26,14 @@ def model():
     from PIL import Image
     Image.fromarray((site_.path_mask(X, Y)[::-1]*255).astype("uint8")).save(kit.MASK_PNG)
     site_.build()
-    with kit.at(house.OX, house.OY, site_.FLOOR):
-        house.shell()
-        props.inside()
-    props.outside()
-    boats.build_boats()
-    trees.planting()
+    shop.build()
+    if not alone:
+        with kit.at(house.OX, house.OY, site_.FLOOR):
+            house.shell()
+            props.inside()
+        props.outside()
+        boats.build_boats()
+        trees.planting()
     kit.finish()
     for z, L in trees.LEAVES.items():
         o, V, F, U, C, N = 0, [], [], [], [], []
@@ -52,7 +55,7 @@ def model():
         bpy.context.scene.collection.objects.link(ob)
         ob["zone"], ob["mat"] = z, "leaf"
     # each boat once as a pattern, then a copy for every place
-    for i, (n, x, y, a, *q) in enumerate(props.BOATS + props.AFAR + props.DINGHIES):
+    for i, (n, x, y, a, *q) in enumerate([] if alone else props.BOATS + props.AFAR + props.DINGHIES):
         for ob in [o for o in bpy.data.objects if o.get("zone") == "b_" + n]:
             c = bpy.data.objects.new(f"copy{i}.{ob.name}", ob.data)
             c["copy"] = i
@@ -71,7 +74,7 @@ def model():
     print("triangles", tot, sum(tot.values()), round(time.time() - t), "s")
     top = sorted(((sum(len(p.vertices) - 2 for p in o.data.polygons), o.name) for o in bpy.data.objects if o.type == "MESH" and "copy" not in o), reverse=True)[:26]
     print(top)
-    bpy.ops.wm.save_as_mainfile(filepath=BLEND, compress=False)
+    bpy.ops.wm.save_as_mainfile(filepath=f"{OUT}/shop.blend" if alone else BLEND, compress=False)
 
 
 def env():
@@ -106,12 +109,16 @@ CAMS = {                                                     # eye, target, fiel
     "spawn": ((17, 5.5, 2.65), (3, 2.5, 2.0), 75), "wide": ((20, -14, 7), (0, 6, 2), 60), "house": ((1.5, .8, 2.65), (-3.5, 9, 3.2), 72), "jetty": ((.3, -20, 2.5), (-1.5, 6, 2.2), 62),
     "in_w": ((1.2, 14.6, 3.08), (-7.5, 11, 2.2), 85), "in_e": ((-6.5, 9.6, 3.08), (2.4, 13.8, 2.2), 85), "in_n": ((-2.2, 9.8, 3.08), (-1.2, 16, 2.6), 88), "desk": ((-.1, 12.3, 3.0), (2.6, 13.1, 2.4), 70),
     "yard": ((8.6, 3.2, 2.65), (22, 13, 1.4), 78), "back": ((9.5, 20, 2.65), (0, 4, 2), 75), "boats": ((-1.0, -8.2, 2.5), (-6, -16, 1.1), 75), "boats2": ((1.0, -8.0, 2.5), (6, -13, 1.1), 78), "top": ((2, -2, 62), (2, 4, 0), 50),
+    "pair": ((-9.5, -1.5, 2.65), (-11.5, 10, 3.2), 82), "pair2": ((-24, 1, 2.65), (-10, 10, 2.9), 75),
+    "shop": ((-12.2, 3.2, 2.65), (-15.0, 10, 3.0), 72), "shop_w": ((-21.5, 5.0, 2.65), (-15.5, 10.5, 2.7), 70), "shop_e": ((-10.4, 7.6, 2.65), (-13.6, 11.5, 2.6), 80), "shop2": ((-14.8, 6.9, 2.75), (-14.8, 10, 2.5), 80),
+    "st_door": ((-14.8, 10.7, 2.78), (-14.7, 16.2, 2.35), 90), "st_nw": ((-13.6, 11.5, 2.78), (-17.6, 15.6, 2.2), 85), "st_ne": ((-16.0, 11.6, 2.78), (-11.6, 14.8, 2.2), 85), "st_s": ((-14.6, 13.7, 2.78), (-15.2, 10, 2.1), 95), "st_se": ((-15.6, 13.4, 2.78), (-11.8, 10.8, 2.1), 85),
+    "st_till": ((-13.6, 13.2, 2.75), (-12.6, 14.8, 2.2), 62), "st_table": ((-15.2, 11.9, 2.75), (-16.5, 12.8, 1.95), 60), "st_cat": ((-13.2, 11.2, 2.6), (-12.3, 10.1, 1.85), 45), "st_cat2": ((-12.7, 9.0, 2.05), (-12.3, 10.14, 1.95), 30), "st_shelf": ((-13.2, 14.5, 2.75), (-13.0, 16.2, 2.6), 78), "st_ship": ((-15.9, 11.6, 2.6), (-16.7, 10.0, 2.0), 50), "st_vest": ((-16.6, 13.9, 2.7), (-16.9, 16.2, 2.5), 80), "st_case": ((-12.8, 13.1, 2.3), (-12.4, 14.4, 1.75), 60),
     "gable": ((-3, 2.0, 2.65), (-3, 8.5, 4.6), 60), "live": ((15.2, 3.4, 2.4), (11, 8, 1.4), 65), "slip": ((8.4, 1.0, 2.65), (13, -2, .3), 80), "west": ((-14, 3.5, 2.65), (-2, 4, 2), 75), "gate": ((11.5, 14, 2.65), (13, 25, 2.4), 70), "sofa": ((-5.0, 13.4, 2.9), (-9, 11.4, 2.0), 75), "shelf": ((-3.4, 13.2, 2.95), (-3.2, 8.6, 2.2), 85),
 }
 
 
 def look(names, spp=40, size=(960, 540), sun=True):
-    bpy.ops.wm.open_mainfile(filepath=BLEND)
+    bpy.ops.wm.open_mainfile(filepath=f"{OUT}/shop.blend" if "alone" in sys.argv else BLEND)
     sc = bpy.context.scene
     if "water" not in bpy.data.objects:
         bpy.ops.mesh.primitive_plane_add(size=600, location=(0, -299.99, 0))
@@ -139,7 +146,7 @@ def look(names, spp=40, size=(960, 540), sun=True):
         c.rotation_euler = (Vector(t) - Vector(p)).to_track_quat("-Z", "Y").to_euler()
         sc.collection.objects.link(c)
         sc.camera = c
-        sc.view_settings.exposure = .9 if n in ("in_w", "in_e", "in_n", "desk", "sofa", "shelf") else -.6
+        sc.view_settings.exposure = .9 if n.startswith("st_") or n in ("in_w", "in_e", "in_n", "desk", "sofa", "shelf") else -.6
         sc.render.image_settings.file_format = "JPEG"
         sc.render.filepath = f"{OUT}/look_{n}.jpg"
         t0 = time.time()
@@ -152,7 +159,7 @@ if __name__ == "__main__":
     if a == "model":
         model()
     elif a == "look":
-        n = [x for x in sys.argv[2:] if not x.isdigit()]
+        n = [x for x in sys.argv[2:] if not x.isdigit() and x != "alone"]
         q = [int(x) for x in sys.argv[2:] if x.isdigit()]
         look(n, q[0] if q else 32, (q[1], q[1]*9//16) if len(q) > 1 else (960, 540))
     elif a == "bake":

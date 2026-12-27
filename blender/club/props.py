@@ -573,7 +573,7 @@ def outside():
         for x, y, c, l in ((17.6, 2.1, 0xf0641c, False), (18.55, 1.75, 0xf0641c, False), (18.1, 2.95, 0xf2c21c, False), (19.6, 2.5, 0xf2c21c, True)):
             with at(0, 0, YARD + .0):
                 buoy(x, y, c, lying=l)
-        for x, y, a in ((-16.4, 8.6, 20), (16.9, 18.0, -30)):
+        for x, y, a in ((-17.0, 5.3, 12), (16.9, 18.0, -30)):
             put("wooden_picnic_table", 4200, x, y, ground(x, y), a)
         bench(-6.6, 2.35, 180); bench(2.2, 2.6, 180) if False else None
         bench(-15.2, 2.3, 180)

@@ -12,6 +12,8 @@
   'use strict';
   /** One, two to four, five and more: Slovak has a form for each. */
   const pl = (n, one, few, many) => +n === 1 ? one : +n >= 2 && +n <= 4 ? few : many;
+  /** One coin, as the thing that is had or paid. */
+  const one = t => t.replace('minca', 'mincu');
   window.SK = {
     /* the keys, chosen in Settings; {} is what is printed on the key */
     'Steering': 'Kormidlo',
@@ -1496,6 +1498,66 @@
     'Look with the mouse, walk with W A S D, click what you want to use. Esc opens the menu.': 'Myšou sa rozhliadaš, klávesmi W A S D chodíš, kliknutím použiješ, na čo mieriš. Esc otvorí menu.',
     'Tap where you want to go. Drag to look around.': 'Ťukni, kam chceš ísť. Ťahaním sa rozhliadaš.',
     'Opening the clubhouse…': 'Otvárame klubovňu…',
-    'Use the simple menu': 'Použiť jednoduché menu'
+    'Use the simple menu': 'Použiť jednoduché menu',
+
+    /* coins and the chandlery */
+    'Shop': 'Obchod',
+    'Chandlery': 'Jachtárske potreby',
+    'Catspaw Chandlery': 'Jachtárske potreby',
+    'Shelves': 'Regály',
+    'Back': 'Späť',
+    'Counter': 'Pult',
+    'Caps and sunglasses': 'Šiltovky a okuliare',
+    'Compasses and wind vanes': 'Kompasy a veterné šípky',
+    '1 coin': '1 minca',
+    '{} coins': n => `${n} ${pl(n, 'minca', 'mince', 'mincí')}`,
+    'You have {}': t => `Máš ${one(t)}`,
+    'Shop. You have {}': t => `Obchod. Máš ${one(t)}`,
+    'You won {}': t => `Tvoja odmena: ${t}`,
+    'You have {} to spend in the shop': t => `V obchode môžeš minúť ${one(t)}`,
+    '{} of them for your first win here': n => `Z toho ${n} za tvoje prvé víťazstvo tu`,
+    'How to win coins': 'Ako získať mince',
+    'Regatta: 1st, 2nd, 3rd, 4th': 'Regata: 1., 2., 3., 4. miesto',
+    'Club race: 1st, 2nd, 3rd, 4th': 'Klubové preteky: 1., 2., 3., 4. miesto',
+    'Your first win in each race': 'Tvoje prvé víťazstvo v každých pretekoch',
+    'Each star in training': 'Každá hviezda v tréningu',
+    'Finishing an online race': 'Dokončenie online pretekov',
+    'Each boat you beat online': 'Každá loď, ktorú porazíš online',
+    'Nothing here makes the boat faster. In this class everyone sails the same boat.': 'Nič z tohto loď nezrýchli. V tejto triede majú všetci rovnakú loď.',
+    'In use': 'Používaš',
+    'Yours': 'Tvoje',
+    'Use it': 'Použiť',
+    'Buy for {}': t => `Kúpiť za ${one(t)}`,
+    'Press again to pay {}': t => `Stlač znova a zaplatíš ${one(t)}`,
+    'You need {} more': t => `Chýba ti ešte ${t}`,
+    'Heading': 'Kurz',
+    'Life jackets': 'Vesty',
+    'A buoyancy aid keeps you afloat after a capsize. It is cut short, so it does not catch on the boom.': 'Plávacia vesta ťa po prevrátení udrží nad hladinou. Je krátka, aby sa nezachytila o rahno.',
+    'Wetsuits': 'Neoprény',
+    'A wetsuit holds a thin layer of water that your body warms. The pads on the thighs make hiking hurt less.': 'Neoprén drží pri tele tenkú vrstvu vody, ktorú telo zohreje. S výstuhami na stehnách bolí vyvažovanie menej.',
+    'Caps': 'Šiltovky',
+    'Keeps the sun out of your eyes when you look up at the sail. Clip it to your collar, or the wind will keep it.': 'Chráni oči pred slnkom, keď sa pozeráš hore na plachtu. Pripni si ju ku golieru, inak ti ju vezme vietor.',
+    'Sunglasses': 'Okuliare',
+    'Polarised lenses cut the glare off the water, so the gusts are easier to see.': 'Polarizačné sklá tlmia odlesky na vode, takže poryvy vidno lepšie.',
+    'Mainsheets': 'Oťaže',
+    'The mainsheet is seven millimetres thick and soft, so it is easy to hold for a whole race.': 'Oťaž má hrúbku sedem milimetrov a je mäkká, takže sa dobre drží celé preteky.',
+    'Boat colours': 'Farby trupu',
+    'New gelcoat for the hull. Older boats came in many colours, today almost all of them are white.': 'Nový gélový náter trupu. Staršie lode bývali rôznofarebné, dnes sú takmer všetky biele.',
+    'Wind vanes': 'Veterné šípky',
+    'Shows where the wind on the boat comes from. Pick a colour you can see against the sail and the sky.': 'Ukazuje, odkiaľ prichádza vietor na loď. Vyber si farbu, ktorú vidíš proti plachte aj oblohe.',
+    'Tiller extensions': 'Piny',
+    'The stick on the end of the tiller. You steer with it from the edge of the boat when you hike.': 'Tyčka na konci páky kormidla. Pri vyvažovaní ňou kormidluješ z okraja lode.',
+    'Compass': 'Kompas',
+    'A digital compass shows your heading in degrees. When the number changes while you sail close to the wind, the wind has shifted. The number is shown next to your speed too.': 'Digitálny kompas ukazuje kurz v stupňoch. Keď sa číslo pri plavbe ostro proti vetru zmení, vietor sa stočil. Číslo vidíš aj pri rýchlosti.',
+    'No compass': 'Bez kompasu',
+    'Digital compass': 'Digitálny kompas',
+    'Red#vest': 'Červená', 'Yellow#vest': 'Žltá', 'Navy#vest': 'Tmavomodrá', 'Green#vest': 'Zelená', 'Light blue#vest': 'Svetlomodrá', 'Black#vest': 'Čierna',
+    'Petrol#suit': 'Petrolejový', 'Blue#suit': 'Modrý', 'Red#suit': 'Červený', 'Turquoise#suit': 'Tyrkysový', 'Grey#suit': 'Sivý',
+    'White#cap': 'Biela', 'Navy#cap': 'Tmavomodrá', 'Red#cap': 'Červená', 'Green#cap': 'Zelená', 'Sand#cap': 'Piesková',
+    'Grey#lens': 'Sivé', 'Blue#lens': 'Modré', 'Amber#lens': 'Jantárové', 'Green#lens': 'Zelené',
+    'Grey blue#rope': 'Sivomodrá', 'Red#rope': 'Červená', 'Green#rope': 'Zelená', 'Yellow#rope': 'Žltá', 'Black#rope': 'Čierna',
+    'White#hull': 'Biely', 'Red#hull': 'Červený', 'Yellow#hull': 'Žltý', 'Light blue#hull': 'Svetlomodrý', 'Navy#hull': 'Tmavomodrý', 'Green#hull': 'Zelený',
+    'Orange#vane': 'Oranžová', 'Green#vane': 'Zelená', 'Pink#vane': 'Ružová', 'Black#vane': 'Čierna',
+    'Carbon black#ext': 'Čierna karbónová', 'Blue#ext': 'Modrá', 'Red#ext': 'Červená', 'Silver#ext': 'Strieborná'
   };
 })();
