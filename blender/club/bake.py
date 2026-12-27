@@ -88,12 +88,21 @@ STORE = ("store.boards", "store.lining")
 OUTSIDE = ("site.ground", "site.pave", "site.slip")
 
 
+def dull():
+    """Metal has no diffuse light to measure, and would come out black. What is wanted is the light that falls on it."""
+    for m in bpy.data.materials:
+        for n in m.node_tree.nodes if m.use_nodes else ():
+            if n.type == "BSDF_PRINCIPLED" and not n.inputs["Metallic"].is_linked:
+                n.inputs["Metallic"].default_value = 0
+
+
 def run(OUT, BLEND, again=False):
-    """again: only the shop, in a scene that was lit before."""
+    """again: only the shop and what is of metal, in a scene that was lit before."""
     q = [int(x) for x in sys.argv[2:] if x.isdigit()]
     spp_v, spp_i = q if len(q) == 2 else (192, 384)
     bpy.ops.wm.open_mainfile(filepath=f"{OUT}/baked.blend" if again else BLEND)
     sc = bpy.context.scene
+    dull()
     sc.render.engine = "CYCLES"
     c = sc.cycles
     c.use_adaptive_sampling = False
@@ -124,7 +133,7 @@ def run(OUT, BLEND, again=False):
     if len(imgs) != 9:
         raise SystemExit("light map objects missing")
     if again:
-        vert, imgs = [o for o in vert if o["zone"] == "store"], [o for o in imgs if o.name in STORE]
+        vert, imgs = [o for o in vert if o["zone"] == "store" or o["mat"] in ("brass", "steel", "iron")], [o for o in imgs if o.name in STORE]
     print("vertices", sum(len(o.data.vertices) for o in vert), "objects", len(vert), "maps", [o.name for o in imgs])
 
     def select(L_):
@@ -343,6 +352,7 @@ def patterns(OUT):
     c.samples = 160
     t0 = time.time()
     bpy.data.objects["sun"].hide_render = True
+    dull()
     kinds = {}
     for o in bpy.data.objects:
         if o.type == "LIGHT":

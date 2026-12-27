@@ -75,7 +75,7 @@ The chandlery stands to the left of the clubhouse. It is also on the purse in th
 
 The main menu is a small sailing club by a lake that you walk around in: the mouse looks around as in a first-person game, W A S D or the arrow keys walk, and a click uses what the dot points at or walks there. The first click takes the cursor; Esc gives it back and opens the menu. On a phone, tap the ground, or put a thumb on the stick in the bottom left corner to walk, and swipe to look around: a swipe to the left looks left, or right if you choose so in Settings, Controls (this counts for the views while sailing too). What you can use carries a label: your own rigged boat on its trolley (Set sail), the hull on trestles (Boat parts), the chalkboard (wind), and in the clubhouse the race calendar, the training board, the notice board (How to sail), the computer (Profile), the radio (Race online), the panel by the door (Settings) and the bell. In the shop the counter and every shelf open the part of the shop they belong to. The boards show your own times, stars and wind. The Menu button lists everything without walking.
 
-Settings, Screen, Main menu switches between the club and the simple menu. The simple menu also comes by itself if the club cannot load, on a connection that asks to save data, and when the page is opened as a file. The club loads about 8 MB the first time, about 4 MB on a phone.
+Settings, Screen, Main menu switches between the club and the simple menu. The simple menu also comes by itself if the club cannot load, on a connection that asks to save data, and when the page is opened as a file. The club loads about 11 MB the first time, about 6 MB on a phone; a quarter of that is the shop, which comes after the club can be seen.
 
 ## Code
 
@@ -164,7 +164,7 @@ node tests/pack.js
 node tests/make_targets.js > js/targets.js
 ```
 
-To rebuild the club (Blender 5 as a Python module, about half an hour, most of it light):
+To rebuild the club (Blender 5 as a Python module, about an hour, most of it light):
 
 ```
 pip install bpy pillow numpy; (cd some/folder && npm install sharp meshoptimizer)
@@ -173,8 +173,8 @@ python3 fetch.py                  # textures, props and sky, about 115 MB
 python3 build_club.py model leaves
 python3 build_club.py model shop; python3 build_club.py look alone st_door 32 960   # the shop alone, to work on it
 python3 build_club.py look house 32 960   # a picture, to check
-python3 build_club.py bake 224 256
+python3 build_club.py bake 224 256         # everything; bake shop 224 256 lights only the shop again, a quarter of an hour
 python3 build_club.py export; node pack.mjs; python3 sky.py
 ```
 
-The textures, some of the props (life jackets, sofa, chairs, picnic tables, plants, lamps and others) and the sky of the club are from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com), all CC0.
+The textures, some of the props (life jackets, sofa, chairs, picnic tables, plants, lamps and others) and the sky of the club are from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com), all CC0. The old yacht photographs and charts on the walls of the shop are from the [Library of Congress](https://www.loc.gov), with no known restrictions on publication.

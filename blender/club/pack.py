@@ -77,6 +77,8 @@ def run(OUT, BLEND):
             k, ro, me_ = "props2" if z in STORE else "props", 1.0, q["metal"]
         else:
             k, ro, me_ = SAME.get(m, "plain" if m in PLAIN else m), d.get("rough", 1), d.get("metal", 0)
+        if m == "brass":                                     # the hues in the model are those of brass in a photograph; what it reflects by itself is a paler gold
+            T = np.clip(T, 0, 1)**.62*1.06
         key = (z, k + ("" if U2 is None or m in ("ground", "pave", "slip") else ".lm"))
         n = len(P)
         groups.setdefault(key, []).append((P, N, U, T, G, I, np.tile([ro, me_], (n, 1)), U2 if U2 is not None else np.zeros((n, 2))))

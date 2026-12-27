@@ -138,7 +138,7 @@
     const room = where(), wide = innerWidth, h = innerHeight; let best = null, score = 0; S.cam.updateMatrixWorld();
     for (const t of THINGS) { const p = v3().set(...t.at), d = Math.hypot(t.at[0] - me.x, t.at[2] - me.z), max = t.id === 'sail' || t.walk ? 40 : room ? 12 : 11; if (t.r) p.y += Math.min(.5, t.r * .55); p.project(S.cam); let show = (t.in || 0) === room && d < max && p.z < 1 && Math.abs(p.x) < .96 && Math.abs(p.y) < .92; if (t.walk && d < 2.4) show = false; if (!room && !t.walk && t.id !== 'sail' && me.z < -8.5 && d > 5) show = false;
       const c = 1 - Math.hypot(p.x * .8, p.y * .6); const w = c * (t.reach ? .35 : 1.4 - d / 6); if (show && !t.walk && d < (t.reach || REACH) && c > .25 && w > score) { score = w; best = t; }
-      if (t.pin.hidden !== !show) t.pin.hidden = !show; if (show) { t.px = (p.x * .5 + .5) * wide; t.py = (.5 - p.y * .5) * h; t.pin.style.transform = `translate(${t.px.toFixed(1)}px,${t.py.toFixed(1)}px)`; t.pin.classList.toggle('far', d > (t.big || t.walk ? 40 : 6.5)); } }
+      if (t.pin.hidden !== !show) t.pin.hidden = !show; if (show) { t.px = (p.x * .5 + .5) * wide; t.py = (.5 - p.y * .5) * h; t.pin.style.transform = `translate(${t.px.toFixed(1)}px,${t.py.toFixed(1)}px)`; t.pin.classList.toggle('far', d > (t.big || t.walk ? 40 : room === 2 ? 3.8 : 6.5)); } }
     if (best !== near) { near?.pin?.classList.remove('near'); near = best; near?.pin?.classList.add('near'); const u = $('cuse'); u.hidden = !near; if (near) u.innerHTML = `${matchMedia('(pointer:coarse)').matches ? '' : '<kbd>E</kbd>'}${near.name}`; }
     if (held) over(aim()); $('chint').classList.toggle('gone', used);
   }

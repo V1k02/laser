@@ -34,7 +34,7 @@ MATS = {
     "satin":   dict(rough=.45),
     "matt":    dict(rough=.88),
     "steel":   dict(rough=.28, metal=1.0),
-    "brass":   dict(rough=.25, metal=1.0),
+    "brass":   dict(rough=.17, metal=1.0),
     "iron":    dict(nor="brushed_concrete", tile=.7, rough=.62, metal=.55, bump=.3),
     "glass":   dict(rough=.04, glass=1),
     "glow":    dict(rough=.6, glow=1),

@@ -1465,7 +1465,7 @@
     '{}° left': '{}° doľava',
     '3D club': '3D klub',
     'Simple#menu': 'Jednoduché',
-    'The 3D club loads about 8 MB the first time. A slow phone runs the simple menu more smoothly.': '3D klub prvýkrát stiahne asi 8 MB. Na pomalom telefóne beží plynulejšie jednoduché menu.',
+    'The 3D club loads about 11 MB the first time, 6 MB on a phone. A slow phone runs the simple menu more smoothly.': '3D klub prvýkrát stiahne asi 11 MB, v telefóne 6 MB. Na pomalom telefóne beží plynulejšie jednoduché menu.',
     'Ship\'s bell': 'Lodný zvon',
     'Clubhouse': 'Klubovňa',
     'Outside': 'Von',

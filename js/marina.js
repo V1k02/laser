@@ -7,7 +7,7 @@ window.Marina = { load(game, tell) { window.Marina = window.Marina.start(); retu
   const AZ = 218 * D, EL = 13 * D, SUN = V(Math.cos(EL) * Math.cos(AZ), Math.sin(EL), -Math.cos(EL) * Math.sin(AZ)), SUNLIGHT = [7 * 1, 7 * .78, 7 * .52], WIND = 62 * D;     // the wind blows toward WIND, anticlockwise from east
   const SKY = 6;                                                        // the brightest value in the picture of the sky
   /* the two buildings one can walk into, and the door of each in its south wall. up: how much the eye opens up in there */
-  const HOUSE = { x0: -9, x1: 3, z0: -16, z1: -8.5, door: [-3.95, -2.05, 3.65], up: 1.15 }, STORE = { x0: -18.4, x1: -11.2, z0: -16.4, z1: -10, door: [-15.34, -14.26, 3.28], up: 1.15 }, ROOMS = [HOUSE, STORE];
+  const HOUSE = { x0: -9, x1: 3, z0: -16, z1: -8.5, door: [-3.95, -2.05, 3.65], up: 1.15 }, STORE = { x0: -18.4, x1: -11.2, z0: -16.4, z1: -10, door: [-15.34, -14.26, 3.28], up: 1.9 }, ROOMS = [HOUSE, STORE];
   /** In which building: 0 outside, 1 the clubhouse, 2 the shop. */
   const roomAt = (x, z) => ROOMS.findIndex(H => x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1) + 1;
 

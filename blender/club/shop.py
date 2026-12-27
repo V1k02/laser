@@ -331,7 +331,7 @@ def lamp(x, y, z, z0, watts=1.0):
     lathe([(0, .13), (.034, .125), (.048, .100), (.102, .064), (.158, .010), (.163, .001)], "satin", 0xfbf0da, 28, (x, y, z))
     with zone("glow"):
         lathe([(0, 0), (.022, .006), (.034, .028), (.032, .052), (.018, .08), (.015, .095), (0, .095)], "glow", 0xffb866, 14, (x, y, z + .018))
-    LIGHTS.append(("spot", world((x, y, z + .02)), 95*watts, (1, .77, .52), .035)); LIGHTS.append(("point", world((x, y, z + .36)), 26*watts, (1, .79, .56), .12))
+    LIGHTS.append(("spot", world((x, y, z + .02)), 95*watts, (1, .77, .52), .035)); LIGHTS.append(("point", world((x, y, z + .36)), 42*watts, (1, .79, .56), .12))
 
 
 # ---------------------------------------------------------------- the building
@@ -678,6 +678,8 @@ def counter():
     put("CashRegister_01", 3600, L - T - .36, 4.52, KH, -62, .74, parts=("body", "drawer"), col=(.42, .27, .15))
     put("vintage_oil_lamp", 1800, CX0 + .24, 4.62, KH, 0, .52, parts=("vintage_oil_lamp",), swap={"p.vintage_oil_lamp_glass": ("glass", None, "storeglass"), "p.vintage_oil_lamp_flame": ("glow", 0xffb040, "glow")})
     LIGHTS.append(("point", world((CX0 + .24, 4.62, KH + .22)), 5, (1, .62, .30), .03))
+    for x in (4.0, 5.6):                                     # a little light on the shelves behind the counter
+        LIGHTS.append(("point", world((x, 5.30, 1.62)), 5, (1, .78, .54), .16))
     put("vintage_binocular", 1900, 4.52, 4.42, KH + .098, 25, 1.0, R("X", 90)) if False else put("vintage_binocular", 1900, 4.50, 4.40, KH + .028, 30, 1.0)
     # the order book, a pencil, a call bell, brown paper on its roll, a parcel
     with at(3.86, 4.47, KH, -7):
