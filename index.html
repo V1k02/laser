@@ -222,9 +222,9 @@ body.lesson :is(#air,#right,#say,#top){visibility:hidden}
 
 /* ---------- races ---------- */
 #regattas{position:fixed;inset:0;z-index:6;overflow:auto;touch-action:pan-y;color:#fff;background:rgba(5,42,53,.93);padding:max(24px,var(--t)) max(5vw,var(--r)) 32px max(5vw,var(--l))}
-#regattas header{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center;max-width:1180px;margin:0 auto 20px}#regattas h2{font-size:clamp(34px,5vw,58px)}#regattas header p{margin:0;font-size:17px;grid-row:2;grid-column:1/-1}#regattas button{color:var(--ink)}#regattas header button{min-height:44px}
+#regattas header{display:grid;grid-template-columns:1fr auto auto;gap:4px 16px;align-items:center;max-width:1180px;margin:0 auto 20px}#regattas h2{font-size:clamp(34px,5vw,58px)}#regattas header p{margin:0;font-size:17px;grid-row:2;grid-column:1/-1}#regattas button{color:var(--ink)}#regattas header button{min-height:44px}
 #racelist{max-width:1180px;margin:0 auto}#racelist h3{font:700 24px/1 var(--head);margin:26px 0 10px}#racelist h3:first-child{margin-top:0}.regs{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
-.reg{display:grid;grid-template-columns:116px 1fr;gap:14px;align-items:center;text-align:left;white-space:normal;padding:10px;border-radius:6px}.reg canvas{width:116px;height:116px;border-radius:4px;background:#8fc0c6}.reg span{display:grid;gap:4px}.reg b{font:700 21px/1.1 var(--head)}.reg small{font-size:14px;font-weight:500;color:var(--dim)}.reg em{font-style:normal;font-size:14px;color:var(--sea)}
+.reg{display:grid;grid-template-columns:116px 1fr;gap:14px;align-items:center;text-align:left;white-space:normal;padding:10px;border-radius:6px}.reg canvas{width:116px;height:116px;border-radius:4px;background:#8fc0c6}.reg span{display:grid;gap:4px}.reg b{font:700 21px/1.1 var(--head)}.reg small{font-size:14px;font-weight:500;color:var(--dim)}.reg em{font-style:normal;font-size:14px;color:var(--sea)}.reg.shut canvas{filter:grayscale(1);opacity:.55}.reg.shut b{color:var(--dim)}.reg .why{color:var(--ink);display:flex;gap:6px;align-items:start}.reg .why svg{width:16px;height:16px;flex:none;fill:currentColor}.newp{background:#e8f1ee;color:var(--sea);font-weight:700;white-space:normal}
 #brief{max-width:1180px;margin:0 auto}#bbody{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px}#bmap{width:100%;height:min(62vh,600px);border-radius:8px;background:#8fc0c6;display:block}
 #babout{margin:0 0 14px;font-size:17px;line-height:1.45;max-width:34em}#bfacts{margin:0 0 18px;gap:5px 18px;font-size:16px;grid-template-columns:auto 1fr}#bfacts dt{color:#b9d2d5}#bfacts dd{text-align:left;white-space:normal}#border{font:700 20px/1.2 var(--head);margin:0 0 8px}
 #blegs{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:1px;font-size:16px}#blegs li{padding:5px 10px;border-radius:4px}#blegs li.on{background:var(--cloth);color:var(--ink)}
@@ -328,10 +328,10 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
 #brand svg{display:block;width:clamp(72px,9vw,118px);margin:0 0 6px -4px;fill:#ff6a3d;stroke:#ff6a3d}#brand path{fill:none;stroke-width:6;stroke-linecap:round;stroke-dasharray:140;animation:ruffle 1.4s ease-out both}#brand circle{stroke:none}
 #brand strong{display:block;font:700 clamp(72px,12vw,156px)/.92 var(--head);letter-spacing:-.025em}
 #brand p{margin:18px 0 0;font-size:clamp(16px,1.6vw,20px);max-width:24em}
-#go{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(360px,100%)}#go>:not(#school,#prof){grid-column:1/-1}
+#go{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(360px,100%)}#go>:not(#racing,#mapb,#school,#prof){grid-column:1/-1}
 #go>button{min-height:58px;font:700 23px/1 var(--head);border-radius:6px;text-align:left;padding:0 20px;box-shadow:0 8px 24px rgba(4,30,38,.3)}
 #sail{background:var(--red);color:#fff;transition:padding .2s ease}#sail:hover{background:#e0451d;padding-left:28px}
-#racing,#school,#prof{color:var(--ink)}
+#racing,#mapb,#school,#prof{color:var(--ink)}
 #windpick{display:grid;gap:6px;font-weight:600;font-size:15px;margin-top:4px}
 #winds{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:rgba(5,42,53,.62);padding:4px;border-radius:6px}
 #winds button{background:none;color:#fff;min-height:48px;padding:4px 2px;display:grid;align-content:center;font-size:15px;line-height:1.15}#winds b{font-weight:600}#winds span{font-size:13px;font-weight:500}
@@ -367,13 +367,13 @@ body.home.tuning :is(#top,#say){visibility:hidden}.tuning #home{visibility:hidde
 #asail{width:100%;min-height:54px;margin-top:10px;background:var(--red);color:#fff;font:700 21px/1 var(--head)}#asail:hover{background:#e0451d}
 /* markers: the button stands at the place itself, its head on a stem above it */
 #apins{position:absolute;inset:0;pointer-events:none;overflow:hidden}.ap{position:absolute;left:0;top:0;width:0;height:0;min-height:0;padding:0;background:none!important;color:#fff;will-change:transform;--x:0px;--y:-46px;--h:46px;--a:0rad}
-.ap .stem{position:absolute;left:-1.25px;bottom:0;width:2.5px;height:var(--h);background:linear-gradient(#fff,rgba(255,255,255,.75));box-shadow:0 0 4px rgba(5,25,35,.6);transform-origin:50% 100%;transform:rotate(var(--a))}.ap .foot{position:absolute;left:-5px;top:-3px;width:10px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(9,42,52,.45),0 0 9px rgba(5,25,35,.6)}
+#ahead,#atools,.ap .cap{touch-action:none}#apanel{touch-action:pan-y}.ap .stem{position:absolute;left:-1.25px;bottom:0;width:2.5px;height:var(--h);background:linear-gradient(#fff,rgba(255,255,255,.75));box-shadow:0 0 4px rgba(5,25,35,.6);transform-origin:50% 100%;transform:rotate(var(--a))}.ap .foot{position:absolute;left:-5px;top:-3px;width:10px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(9,42,52,.45),0 0 9px rgba(5,25,35,.6)}
 .ap .cap{position:absolute;left:0;top:0;display:flex;align-items:center;height:44px;margin:-22px 0 0 -22px;padding-left:3px;pointer-events:auto;cursor:pointer;transform:translate(var(--x),var(--y))}.ap .disc{width:38px;height:38px;transition:scale .2s cubic-bezier(.3,1.6,.5,1)}.ap b{margin-left:-15px;padding:4px 11px 4px 21px;border-radius:0 15px 15px 0;background:rgba(9,49,60,.88);font:700 17px/1.2 var(--head);white-space:nowrap;z-index:-1;transition:opacity .2s}
-.ap.left b{order:-1;margin:0 -15px 0 0;padding:4px 21px 4px 11px;border-radius:15px 0 0 15px}.ap.left .cap{flex-direction:row;margin-left:22px;padding:0 3px 0 0;transform:translate(calc(var(--x) - 100%),var(--y))}.ap.shut .stem{background:#c9cecb;width:2px}.ap.shut b{background:rgba(70,80,84,.84);color:#e6e9e7}.ap.shut .disc{width:32px;height:32px;margin:0 3px}.ap.shut .disc svg{width:19px;height:19px}.ap.shut .foot{background:#c9cecb}.ap.gold b{background:rgba(84,54,8,.9)}
+.ap.left b{order:-1;margin:0 -15px 0 0;padding:4px 21px 4px 11px;border-radius:15px 0 0 15px}.ap.left .cap{flex-direction:row;margin-left:22px;padding:0 3px 0 0;transform:translate(calc(var(--x) - 100%),var(--y))}.ap.over b{position:absolute;left:22px;bottom:39px;margin:0;padding:3px 10px;border-radius:12px;transform:translateX(-50%)}.ap.shut .stem{background:#c9cecb;width:2px}.ap.shut b{background:rgba(70,80,84,.84);color:#e6e9e7}.ap.shut .disc{width:32px;height:32px;margin:0 3px}.ap.shut .disc svg{width:19px;height:19px}.ap.shut .foot{background:#c9cecb}.ap.gold b{background:rgba(84,54,8,.9)}
 .ap.bare b{opacity:0}.ap.bare .cap:hover b,.ap.hot b,.ap:focus-visible b{opacity:1}.ap .cap:hover .disc,.ap.hot .disc{scale:1.13}.ap.on .disc{scale:1.18;box-shadow:inset 0 0 0 2.5px #fff,0 0 0 3px var(--red),0 3px 12px rgba(5,25,35,.6)}.ap.on b{background:var(--red);color:#fff}.ap.many .disc{background:var(--cloth);color:var(--ink);font:700 21px/1 var(--head);font-style:normal;width:44px;height:44px;margin:-3px}
 .ap.new .disc{animation:aopen 1.1s 2 ease-out}@keyframes aopen{0%{box-shadow:0 0 0 0 rgba(255,214,120,.95)}100%{box-shadow:0 0 0 34px rgba(255,214,120,0)}}
 #anews{position:absolute;left:50%;top:calc(var(--t) + 66px);transform:translateX(-50%);margin:0;padding:11px 18px;max-width:min(520px,90vw);text-align:center;font:700 19px/1.25 var(--head);border-radius:6px;background:var(--brass);color:#2f1f04;box-shadow:0 6px 24px rgba(5,25,35,.5);animation:rise .5s both}
-#await{position:absolute;inset:0;margin:0;display:grid;place-content:center;padding:24px;text-align:center;font:700 28px/1.25 var(--head);background:#1a110a}
+#await{pointer-events:none;position:absolute;inset:0;margin:0;display:grid;place-content:center;padding:24px;text-align:center;font:700 28px/1.25 var(--head);background:#1a110a}
 #atlas.bare>:not(#aview,#await){opacity:0;pointer-events:none}#atlas>:not(#aview,#await){transition:opacity .5s}
 @media(max-width:700px) and (orientation:portrait){#ahead{right:var(--r);gap:9px}#ahead h2{font-size:25px;margin-right:auto}#acount{display:none}#apanel{left:0;right:0;top:auto;bottom:0;width:auto;height:50%;border-radius:14px 14px 0 0;transition:height .35s cubic-bezier(.2,.7,.2,1),opacity .4s}#atlas.low #apanel{height:92px}#agrip{display:block;flex:none;height:26px;min-height:0;padding:0;background:none;touch-action:none}#agrip::before{content:"";display:block;width:44px;height:5px;margin:8px auto 0;border-radius:3px;background:#b8c0ba}#aall{margin-top:2px}#abody{padding:8px 16px max(18px,env(safe-area-inset-bottom))}#atools{bottom:calc(50% + 12px);transition:bottom .35s cubic-bezier(.2,.7,.2,1)}#atlas.low #atools{bottom:104px}#atools button{width:44px;height:44px}#acredit{left:calc(var(--l) + 56px);right:var(--r);bottom:calc(50% + 10px);max-width:none;font-size:11px}#atlas.low #acredit{bottom:100px}.ap b{font-size:15px}.ap .disc{width:34px;height:34px;margin:0 2px}}
 @media(max-height:500px){#apanel{width:min(350px,46vw);top:6px;bottom:6px}#ahead h2{font-size:24px}#ahead{gap:9px}#acount{display:none}#atools{grid-auto-flow:column;bottom:var(--b)}#atools button{width:42px;height:42px}#acredit{left:calc(var(--l) + 160px);max-width:calc(54vw - 200px);font-size:11px}#abody{padding:10px 14px}#aall{margin:8px 12px 0;min-height:38px}}
@@ -388,6 +388,7 @@ body.tuning #club>*{visibility:hidden}
 #clist{position:absolute;left:0;top:calc(100% + 8px);display:grid;grid-template-columns:repeat(2,minmax(128px,1fr));gap:6px;padding:10px;background:var(--cloth);border-radius:6px;box-shadow:0 8px 28px rgba(4,30,38,.45);max-height:calc(100vh - 80px);overflow:auto;touch-action:pan-y}
 #clist>button{min-height:44px;text-align:left;font-size:16px;background:#e3e4dd}#clist>button:hover{background:#d5dad5}#clist>button:first-child{grid-column:1/-1;background:var(--red);color:#fff;min-height:50px;font:700 21px/1 var(--head)}
 #clist>div{display:flex;border-radius:4px;overflow:hidden;background:#e3e4dd}#clist>div button{flex:1;min-height:44px;background:none;border-radius:0}#clist>div [aria-checked=true]{background:var(--sea);color:#fff}
+#cpins,#cuse,#chint,#caim,#cstick,#cbar{transition:opacity .35s}.dip :is(#cpins,#cuse,#chint,#caim,#cstick,#cbar){opacity:0;pointer-events:none}.dip #cpins *{pointer-events:none}
 #cpins{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .cpin{position:absolute;left:0;top:0;display:flex;align-items:center;gap:8px;min-height:44px;margin:-22px 0 0 -22px;padding:0;background:none!important;color:#fff;pointer-events:auto;will-change:transform}
 .cpin i{width:12px;height:12px;margin:0 16px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(16,45,56,.42),0 1px 6px rgba(0,0,0,.5);transition:background .15s,scale .15s}
@@ -456,7 +457,7 @@ body.tuning #club>*{visibility:hidden}
 <main id="home" hidden>
   <button id="purse" class="purse"></button>
   <div id="brand"><svg viewBox="0 0 120 84" aria-hidden="true"><circle cx="92" cy="17" r="12"/><path d="M6 36c9-8 18-8 27 0s18 8 27 0 18-8 27 0 18 8 27 0M18 54c8-7 16-7 24 0s16 7 24 0 16-7 24 0M32 71c7-6 14-6 21 0s14 6 21 0"/></svg><strong>Catspaw</strong><p>One boat, one sail, and whatever the wind brings.</p></div>
-  <div id="go"><button id="sail">Set sail</button><button id="racing">Race</button><button id="school">Training</button><button id="prof">Profile</button>
+  <div id="go"><button id="sail">Set sail</button><button id="racing">Race</button><button id="mapb">Map</button><button id="school">Training</button><button id="prof">Profile</button>
     <div id="windpick"><span id="wl">Wind</span><div id="winds" role="radiogroup" aria-labelledby="wl"></div></div>
     <div id="sub"><button id="set2">Settings</button><button id="learn">How to sail</button><span id="lang" role="radiogroup" aria-label="Language"><button role="radio" data-lang="en" aria-label="English">EN</button><button role="radio" data-lang="sk" aria-label="Slovenčina">SK</button></span></div></div>
 </main>
@@ -486,7 +487,7 @@ body.tuning #club>*{visibility:hidden}
 <canvas id="averil" hidden aria-hidden="true"></canvas>
 
 <main id="regattas" hidden aria-label="Races">
-  <div id="racepick"><header><h2>Races</h2><p>Pick a regatta. You see the course before you start.</p><button id="racehome">Main menu</button></header><button id="toroom"><svg viewBox="0 0 120 92" aria-hidden="true"><path class="s" d="M45 8C32 24 19 43 13 62l32-2zM103 24C94 36 85 50 81 64l22-2z"/><path class="m" d="M46 6v64M104 22v48"/><path class="h" d="M4 70h62c-4 6-9 9-17 9H9c-4 0-5-3-5-9zM74 70h43c-3 5-7 7-12 7H78c-3 0-4-3-4-7z"/></svg><span><b>Race online</b><small>Make a room, send your friends the code and race each other.</small></span></button><div id="racelist"></div></div>
+  <div id="racepick"><header><h2>Races</h2><p>Pick a regatta. You see the course before you start.</p><button id="tomap">Map</button><button id="racehome">Main menu</button></header><button id="toroom"><svg viewBox="0 0 120 92" aria-hidden="true"><path class="s" d="M45 8C32 24 19 43 13 62l32-2zM103 24C94 36 85 50 81 64l22-2z"/><path class="m" d="M46 6v64M104 22v48"/><path class="h" d="M4 70h62c-4 6-9 9-17 9H9c-4 0-5-3-5-9zM74 70h43c-3 5-7 7-12 7H78c-3 0-4-3-4-7z"/></svg><span><b>Race online</b><small>Make a room, send your friends the code and race each other.</small></span></button><div id="racelist"></div></div>
   <div id="room" hidden><header><h2>Race online</h2><p id="rsay">Sail against friends, everyone on their own device.</p><button id="rback">All races</button></header>
     <p id="rerr" role="alert" hidden></p>
     <form id="rdoor" autocomplete="off"><label>Your name<input id="rname" maxlength="24"></label>
@@ -517,13 +518,13 @@ body.tuning #club>*{visibility:hidden}
 
 <div id="tags" aria-hidden="true"></div>
 
-<section id="over" class="pan" hidden role="dialog" aria-label="Race result"><h2></h2><p id="overt"></p><ol id="overl"></ol><p id="overc" class="won" hidden></p><button id="toreplay">Replay: where you gained and lost</button><button id="again">Race again</button><div><button id="others">All races</button><button id="sailon">Keep sailing</button></div></section>
+<section id="over" class="pan" hidden role="dialog" aria-label="Race result"><h2></h2><p id="overt"></p><ol id="overl"></ol><p id="overc" class="won" hidden></p><button id="overn" class="newp" hidden></button><button id="toreplay">Replay: where you gained and lost</button><button id="again">Race again</button><div><button id="others">All races</button><button id="sailon">Keep sailing</button></div></section>
 
 <section id="lesson" class="pan" hidden aria-label="Lesson"><header><h2></h2><button id="lessonx">All levels</button></header>
   <div id="lbody"><p id="why"></p><canvas id="plan" aria-label="The manoeuvre seen from above. Wind blows from the top."></canvas><ol id="steps"></ol></div>
   <footer><button id="watch">Watch it</button><button id="tryit">Try it</button></footer></section>
 
-<section id="result" class="pan" hidden role="dialog" aria-label="Level result"><div id="stars"></div><h2></h2><p id="resultt"></p><p id="levelwon" class="won" hidden></p><button id="next">Next level</button><div><button id="redo">Again</button><button id="tolevels">All levels</button></div></section>
+<section id="result" class="pan" hidden role="dialog" aria-label="Level result"><div id="stars"></div><h2></h2><p id="resultt"></p><p id="levelwon" class="won" hidden></p><button id="resultn" class="newp" hidden></button><button id="next">Next level</button><div><button id="redo">Again</button><button id="tolevels">All levels</button></div></section>
 
 <div id="load"><h1>Catspaw</h1><p id="stage">Rigging the boat…</p></div>
 
@@ -551,6 +552,7 @@ body.tuning #club>*{visibility:hidden}
 <script src="js/places.js"></script>
 <script src="js/globe.js"></script>
 <script src="js/shores.js"></script>
+<script src="js/relief.js"></script>
 <script src="js/atlas.js"></script>
 <script src="js/ashore.js"></script>
 <script type="module">
