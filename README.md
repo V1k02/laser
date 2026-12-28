@@ -25,7 +25,7 @@ Every key can be changed in Settings, under Keys. `js/keys.js` holds the list, a
 
 The buttons under the speed bring up each line: drag its handle down for more, up for less. You can also press the ropes and the daggerboard on the boat itself.
 
-Race opens a list of regattas modelled on real events, grouped by water: Slnečné jazerá in Senec, Sĺňava in Piešťany, and abroad. Each has its own wind, water, shore and course. The names and clubs are real; the wind strengths are estimates, and the courses are standard shapes at a much shorter length, not the ones the clubs set. Picking one shows the course map before the start. While racing, a map, an arrow with the next mark and its distance, arrows on the water and a beacon show where to go; the arrows on the water are off at first and can be turned on in Settings, under Screen.
+Race opens a list of regattas modelled on real events, grouped by water: Slnečné jazerá in Senec, Sĺňava in Piešťany, Liptovská Mara, the rest of Europe and overseas. Each has its own wind, water, shore and course. Those at places that are still locked say what opens them and lead to the map. The names and clubs are real; the wind strengths are estimates, and the courses are standard shapes at a much shorter length, not the ones the clubs set. Picking one shows the course map before the start. While racing, a map, an arrow with the next mark and its distance, arrows on the water and a beacon show where to go; the arrows on the water are off at first and can be turned on in Settings, under Screen.
 
 Profile is a page in the manner of a sailing association website from about 2003: a sailor's card with a photo of your boat, every finished race, a ranking against the rivals, best times and training stars. The boat class is chosen there: all three share the hull, and only the sail (4.70, 5.76 or 7.06 m²) and the lower mast change. The ILCA 6 is the default. Its sail has blue corners and the ILCA 4 orange ones, as on the real sails; the ILCA 7 is all white. Rivals sail the same class as you, and best times are kept per class. Country letters and sail number entered there appear on the sail. It is stored in the browser, and in the player's account if they have one.
 
@@ -38,6 +38,33 @@ On a phone or tablet the mainsheet stays out for one thumb while the other steer
 To tack, hold the turn until the bow passes through the wind; to gybe, until the boom comes across. Then let go, and the boat settles on the new side by itself.
 
 Let go just past dead downwind, with the boom still on the old side, and you sail by the lee: with the boom right out and the vang loose the boat is 4 to 12 % faster than on a dead run, best at some 15° past. When the leech shakes you have gone too far, and a few degrees later the boom swings across.
+
+## The map
+
+On the chart table in the clubhouse lies a map of the world in relief, with a red pin in every place that is open and a white one in those that are not. Using it takes the camera down to the table and into the map, which is then a small world of its own: real heights, coasts, islands and sea depths, moving water, clouds with shadows and tiny sails. It is also under Map in both main menus and in the list of races.
+
+Drag to move, use the wheel or two fingers to zoom, and twist two fingers or drag with the right button to turn. The arrow keys, + and - work too, and Esc goes back. Choosing one of the fifteen places flies there, down to a detailed model of the water that is sailed on, and opens its card: country, description, difficulty, usual wind, water, regattas, and what opens it. From there you go to a regatta, or sail freely in light, usual or strong wind.
+
+| Place | Opens by | or for |
+|---|---|---|
+| Senec, Piešťany | open from the start | |
+| Liptovská Mara | 3 finished races | 120 coins |
+| Toruń canal | 12 training stars | 150 |
+| Lake Balaton | 5 nautical miles sailed | 180 |
+| Attersee | first or second at 3 regattas | 250 |
+| Portorož | a win at a regatta | 250 |
+| Nida | 10 finished races | 300 |
+| Lake Garda | wins at 3 regattas | 400 |
+| Kiel | 40 training stars | 400 |
+| Palma de Mallorca | 11 knots of boat speed | 450 |
+| Hyères | first or second at Lake Garda | 500 |
+| Miami | wins at 6 regattas | 700 |
+| Enoshima | first or second at 10 regattas | 800 |
+| Sydney Harbour | wins at 9 regattas | 900 |
+
+Anyone who has raced at a place before keeps it open. Rooms for online races can pick any regatta.
+
+At a place you sail between its real shores: the land around the boat is made from the same heights and pictures, everything stands where it does in reality, and the course is laid so that the usual wind of the place comes from the top. The two smallest waters, Senec and the Toruń canal, are drawn about one and a half times larger so that a course fits in. Trees, houses and the towers of Miami and Sydney are placed by the picture, not by survey. The shore can be reached, and the boat then touches ground gently. Without a connection the usual coast is there instead.
 
 ## Penalties, wind and the replay
 
@@ -102,6 +129,12 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - `js/i18n.js`: the two languages. Any text shown to the player is written as ``tr`Gust in ${n}` `` and looked up in `js/sk.js`; a word that needs two translations carries a note, as in ``tr`Tack#corner` ``. EN / SK on the main menu switches, and the choice is remembered in the browser.
 - `js/sk.js`: all of it in Slovak, with the sailing glossary it follows at the top. Correct a translation here.
 - `js/races.js`: the regattas, their courses, mark rounding, the route shown to the player, and the course map.
+- `js/places.js`: the destinations: where they are, their wind, what opens them. What a place asks for is counted from the race log, the stars and the distance sailed each time, so two devices agree; only what was paid for is stored.
+- `js/atlas.js`: the page of the map: markers, card, flights, hands and keys.
+- `js/globe.js`: draws the map. Sheets of finer and finer data lie in each other (world, Europe or a region, the wider area, the water itself) and fade in on the way down; hills are drawn higher from far away than from close up.
+- `js/shores.js`: the land around the boat at a destination, from the two finest sheets. Mountains up to 50 km away are drawn near and small, in exactly the same place in the picture. `chart` tells the game how far the shore is.
+- `js/relief.js`: the map on the chart table; `js/ashore.js` (`dive`, `rise`) moves the camera to it and back.
+- `atlas/`: what `tools/atlas` makes: for every sheet a picture with the light in it (`.webp`, and `-s` for phones) and its heights, depths and distances to the shore (`.bin`), listed in `atlas.json`. 25 MB in all; the world and Europe take 2.7 MB, a place about 1.5 MB more when it is chosen, and less on a phone.
 - `js/tactics.js`: the wind plan of each race, the forecast, and how the coach and the rivals read it.
 - `js/rules.js`: the umpire, penalty turns, and how rivals keep clear.
 - `js/replay.js`: the recording of a race, the analysis of gains and losses, and the replay page.
@@ -152,6 +185,7 @@ node tests/names.js              # no method is overwritten by a value of the sa
 node tests/lang.js               # every text has a Slovak translation, and none is left over
 node tests/rooms.js              # online races: a room and a whole race over slow links, with clocks that disagree
 node tests/club.js 8123 en       # the club in a browser: every place can be walked to and opens (needs Playwright, and a web server on that port)
+node tests/map.js 8123 en        # the map in a browser: markers, flights, hands, unlocking and paying, a race and free sailing at a place, and no connection
 node tests/clubesc.js 8123       # the same with a captured mouse: every page gives the cursor back, and Esc leads straight back to the view
 node tests/register.js           # accounts: merging two devices, points, clubs
 node tests/coins.js              # coins: what sailing pays, what is left after buying, two devices, other players' gear
@@ -182,3 +216,19 @@ python3 build_club.py export; node pack.mjs; python3 sky.py
 ```
 
 The textures, some of the props (life jackets, sofa, chairs, picnic tables, lamps, rocks and others), most plants of the garden and the sky of the club are from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com), all CC0. The old yacht photographs and charts on the walls of the shop are from the [Library of Congress](https://www.loc.gov), with no known restrictions on publication.
+
+To rebuild the map (downloads about 2 GB of open data the first time, and keeps it in the folder given):
+
+```
+pip install numpy scipy pillow rasterio shapely
+ATLAS_CACHE=some/folder python3 -I tools/atlas/build.py all       # or the names of single sheets, such as garda garda-w
+node tools/atlas/table.js table.png; python3 tools/atlas/table.py table.png      # the map on the chart table
+```
+
+## Map data
+
+- Colours: [Sentinel-2 cloudless 2016](https://cloudless.eox.at) by EOX IT Services GmbH, CC BY 4.0, contains modified Copernicus Sentinel data 2016; changed in colour and combined with land cover.
+- Land cover and shores: [ESA WorldCover 2021](https://esa-worldcover.org), © ESA WorldCover project, contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium, CC BY 4.0.
+- Sea depth in Europe: [EMODnet Bathymetry](https://emodnet.ec.europa.eu/en/bathymetry) Consortium. The depth of lakes is worked out from the distance to the shore and the greatest known depth. None of it is for navigation.
+- Heights, and sea depth elsewhere: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), with [these sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+- Coasts of the world view: [Natural Earth](https://www.naturalearthdata.com), public domain.
