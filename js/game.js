@@ -150,7 +150,7 @@
       const H = this.home; if (!H) return; window.Atlas?.close(true); this.arrivals(true); if (!race || race === 'level') this.setPlace(race ? null : place, kn); this.settings(false); $('card').hidden = true; this.home = null; window.Ashore?.leave(); this.me.assist = 0; this.course = undefined; if (!this.me.ctl.autoSheet) this.me.ctl.sheet = H.sheet;
       document.body.classList.remove('home'); $('home').hidden = true; document.activeElement?.blur?.();
       const c = this.cams; c.mode = 0; c.az = c.el = 0; c.zoom = 1; $('cam').textContent = tr`Chase view`;
-      if (race === 'level') return; const [ox, oz] = [this.me.x, this.me.z]; $('regattas').hidden = true; if (race) this.startRace(race.C, race.net); else { this.launchBoat(); if (!this.me.ctl.autoSheet) this.me.ctl.sheet = this.me.idealSheet(); if (place) this.say(tr`${place.name}. The wind is ${window.Atlas.from(place.from)}, ${kn} knots`, 6); else this.say(TOUCH ? tr`Drag the pad to steer, the rope to trim` : tr`${Keys.of('left')} and ${Keys.of('right')} to steer, ${Keys.of('in')} and ${Keys.of('out')} for the mainsheet`, 6); }
+      if (race === 'level') return; const [ox, oz] = [this.me.x, this.me.z]; $('regattas').hidden = true; if (race) this.startRace(race.C, race.net); else { this.launchBoat(); if (!this.me.ctl.autoSheet) this.me.ctl.sheet = this.me.idealSheet(); if (place) this.say(tr`${place.name}. The wind is ${window.Atlas.from(place.from)}, ${kn} knots`, 6); else this.say(TOUCH ? tr`Drag the red grip to steer, the rope to trim` : tr`${Keys.of('left')} and ${Keys.of('right')} to steer, ${Keys.of('in')} and ${Keys.of('out')} for the mainsheet`, 6); }
       if (this.homeCam) for (const v of this.homeCam.slice(0, 2)) { v.x += this.me.x - ox; v.z += this.me.z - oz; }   // the swing in starts beside the boat, wherever it was put
       c.jump = 1; c.blend = RM ? 0 : 1; c.first = null;
     }
@@ -163,7 +163,7 @@
     buildSettings() {
       const row = (k, name, min, max) => `<label class="slide"><span>${name}</span><output id="o-${k}"></output><input type="range" id="u-${k}" min="${min}" max="${max}" step="5"></label>`;
       const seg = (k, name, opts) => `<div class="seg" role="radiogroup" aria-label="${name}"><span>${name}</span><div>${opts.map(([v, n]) => `<button role="radio" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`;
-      $('setui').innerHTML = seg('style', tr`Trim buttons`, [['full', tr`Full#buttons`], ['compact', tr`Compact#buttons`]]) + row('size', tr`Button size`, 60, 130) + row('rope', tr`Rope size`, 60, 130) + row('pad', tr`Steering pad size`, 70, 140) + row('solid', tr`Panel solidity`, 35, 100) + seg('flip', tr`Buttons on the`, [['0', tr`Left#side`], ['1', tr`Right#side`]]) + `<div class="thumb">${seg('look', tr`Swipe left to look`, [['turn', tr`Left#look`], ['drag', tr`Right#look`]])}<p>${tr`In the club and while sailing. Up and down follow along.`}</p></div>`;
+      $('setui').innerHTML = seg('style', tr`Trim buttons`, [['full', tr`Full#buttons`], ['compact', tr`Compact#buttons`]]) + row('size', tr`Button size`, 60, 130) + row('rope', tr`Rope size`, 60, 130) + row('pad', tr`Steering size`, 70, 140) + row('solid', tr`Panel solidity`, 35, 100) + seg('flip', tr`Buttons on the`, [['0', tr`Left#side`], ['1', tr`Right#side`]]) + `<div class="thumb">${seg('look', tr`Swipe left to look`, [['turn', tr`Left#look`], ['drag', tr`Right#look`]])}<p>${tr`In the club and while sailing. Up and down follow along.`}</p></div>`;
       $('setgfx').innerHTML = seg('gfx', tr`Quality`, [['auto', tr`Auto#quality`], ['low', tr`Low#quality`], ['medium', tr`Mid#quality`], ['high', tr`High#quality`]]) + row('sharp', tr`Sharpness`, 40, 100) + seg('shadow', tr`Shadows`, [['0', tr`Off#shown`], ['1', tr`On#shown`]]) + seg('mirror', tr`Reflections`, [['0', tr`Off#shown`], ['1', tr`On#shown`]]) + '<p id="gfxnow"></p>';
       $('u-sharp').addEventListener('input', e => this.setGfx('sharp', +e.target.value));
       $('setgfx').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) this.setGfx(b.dataset.k, b.dataset.k === 'gfx' ? b.dataset.v : b.dataset.v === '1'); });
@@ -417,9 +417,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       addEventListener('keyup', e => { this.keys[e.code] = 0; if (Keys.has('roll', e.code) && !this.home && !this.showing()) this.body(false); }); addEventListener('blur', () => { this.keys = {}; if (!this.showing()) this.body(false); });
       document.addEventListener('visibilitychange', () => { this.last = performance.now(); this.keys = {}; if (document.hidden) this.save(); });
       /* tiller pad */
-      const pad = $('tiller'), mv = e => { const r = pad.getBoundingClientRect(); this.pad = clamp(((e.clientX - r.left) / r.width - .5) * 2.3, -1, 1); };
-      pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); mv(e); e.preventDefault(); }); pad.addEventListener('pointermove', e => { if (this.pad !== undefined) mv(e); });
-      for (const k of ['pointerup', 'pointercancel']) pad.addEventListener(k, () => { this.pad = undefined; });
+      const pad = $('tiller'); if (TOUCH) window.Helm.attach(this, pad); else this.dragPad(pad);
       /* look around */
       const s = $('sea'), pts = new Map(); let pinch = 0, tap = null;
       s.addEventListener('pointerdown', e => { tap = pts.size ? null : [e.clientX, e.clientY]; pts.set(e.pointerId, [e.clientX, e.clientY]); s.setPointerCapture(e.pointerId); });
@@ -434,6 +432,12 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       s.addEventListener('pointerleave', () => this.hover(true));
       s.addEventListener('dblclick', () => { this.cams.az = this.cams.el = 0; this.cams.zoom = 1; });
       s.addEventListener('wheel', e => { e.preventDefault(); this.cams.zoom = clamp(this.cams.zoom * Math.exp(e.deltaY * .001), .35, 4); }, { passive: false });
+    }
+    /** The steering pad of a computer. On a phone or tablet it is a dial, js/helm.js. */
+    dragPad(pad) {
+      const mv = e => { const r = pad.getBoundingClientRect(); this.pad = clamp(((e.clientX - r.left) / r.width - .5) * 2.3, -1, 1); };
+      pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); mv(e); e.preventDefault(); }); pad.addEventListener('pointermove', e => { if (this.pad !== undefined) mv(e); });
+      for (const k of ['pointerup', 'pointercancel']) pad.addEventListener(k, () => { this.pad = undefined; });
     }
     /* ---------- the rope in your hands: press a control line and pull its tail down to tighten, let it up to loosen ---------- */
     openRope(id, pin) {
@@ -832,7 +836,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       this.renderer.shadowMap.needsUpdate = true;
       const buf = this.renderer.getDrawingBufferSize(this._sz || (this._sz = new THREE.Vector2())); this.world.renderReflection(this.cam, buf.x, buf.y, [this.view.wake.mesh, this.view.small, this.guide.g, ...(this.water ? [this.water.g] : []), ...this.rivals.flatMap(r => [r.view.wake.mesh, r.view.small])]);
       this.renderer.render(this.scene, this.cam); if (this.race && this.race.net || this.level && this.rivals.length) this.tags(); this.sound.update(m, this.time);
-      this.drawRope(dt); if ((this.uiN = (this.uiN || 0) + 1) % 3 === 0) this.hud(dt * 3);
+      this.drawRope(dt); if (TOUCH) window.Helm.draw(this, dt); if ((this.uiN = (this.uiN || 0) + 1) % 3 === 0) this.hud(dt * 3);
     }
     /** The other boats of a level (js/school.js). */
     traffic(boats, L) {
@@ -946,12 +950,12 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     sections() {                                                    // the sail cut at three heights, seen from above
       const q = this.ctx('cuts'); if (!q) return; const [g, w, h] = q, b = this.me, sh = b.shape, rows = [[5, tr`Head#section`], [3, tr`Middle#section`], [1, tr`Foot#section`]], rh = h / 3, dir = b.windward > 0 ? 1 : -1; g.font = '500 13px Barlow, sans-serif'; g.textBaseline = 'middle';
       rows.forEach(([i, name], n) => {
-        const s = b.rig.strips[i], o = b.st[i], x0 = 58, L = (w - x0 - 12) * lerp(.62, 1, s.c / 2.5), y = rh * (n + .5) + 9, f = P.camberAt(sh, s.h), p = sh.draft, tw = P.twistAt(sh, s.h) * .9;
+        const s = b.rig.strips[i], o = b.st[i], x0 = 58, L = (w - x0 - 12) * lerp(.62, 1, s.c / 2.5), y = rh * (n + .5) + 9, up = y + Math.min(0, rh / 2 - 24), tall = 1.25 * Math.min(1, h / 130), f = P.camberAt(sh, s.h), p = sh.draft, tw = P.twistAt(sh, s.h) * .9;
         const bad = o.fill < .55 ? tr`luffing` : o.sep > .5 && Math.abs(b.awa) < 115 * D ? tr`stalled` : '';
-        g.fillStyle = '#102d38'; g.fillText(name, 0, y - 6); g.fillStyle = bad ? '#b8301c' : 'rgba(16,45,56,.72)'; g.fillText(bad || `${(f * 100).toFixed(0)}%`, 0, y + 9);
+        g.fillStyle = '#102d38'; g.fillText(name, 0, up - 6); g.fillStyle = bad ? '#b8301c' : 'rgba(16,45,56,.72)'; g.fillText(bad || `${(f * 100).toFixed(0)}%`, 0, up + 9);
         g.save(); g.translate(x0, y); g.rotate(-tw * .55); g.strokeStyle = 'rgba(16,45,56,.3)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, 0); g.lineTo(L, 0); g.stroke();
-        g.strokeStyle = bad ? '#b8301c' : '#1c6f80'; g.lineWidth = 3; g.beginPath(); for (let u = 0; u <= 1.001; u += .04) { const z = u < p ? (2 * p * u - u * u) / (p * p) : (1 - 2 * p + 2 * p * u - u * u) / ((1 - p) * (1 - p)), fl = (1 - o.fill) * Math.sin(u * 9 - this.time * 16 + i) * .05 * u; const Y = -(f * z * Math.max(o.fill, .15) + fl) * L * 1.25; u ? g.lineTo(u * L, Y) : g.moveTo(0, Y); } g.stroke();
-        g.fillStyle = '#c93a16'; g.beginPath(); g.arc(p * L, -f * L * 1.25 * Math.max(o.fill, .15), 4, 0, 7); g.fill(); g.restore();
+        g.strokeStyle = bad ? '#b8301c' : '#1c6f80'; g.lineWidth = 3; g.beginPath(); for (let u = 0; u <= 1.001; u += .04) { const z = u < p ? (2 * p * u - u * u) / (p * p) : (1 - 2 * p + 2 * p * u - u * u) / ((1 - p) * (1 - p)), fl = (1 - o.fill) * Math.sin(u * 9 - this.time * 16 + i) * .05 * u; const Y = -(f * z * Math.max(o.fill, .15) + fl) * L * tall; u ? g.lineTo(u * L, Y) : g.moveTo(0, Y); } g.stroke();
+        g.fillStyle = '#c93a16'; g.beginPath(); g.arc(p * L, -f * L * tall * Math.max(o.fill, .15), 4, 0, 7); g.fill(); g.restore();
       });
     }
     chart() {
