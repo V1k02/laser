@@ -22,7 +22,7 @@
     $('apins').innerHTML = P.map((p, i) => `<button class="ap" data-i="${i}" tabindex="-1"><i class="stem"></i><i class="foot"></i><span class="cap"><i class="disc"></i><b>${p.name}</b></span></button>`).join('') + '<button class="ap many" id="amany" tabindex="-1" hidden><i class="stem"></i><i class="foot"></i><span class="cap"><i class="disc"></i><b></b></span></button>';
     P.forEach((p, i) => { p.el = $('apins').children[i]; p.hx = 0; p.hy = -46; }); marks();
   }
-  function marks() { for (const p of P) { const k = look(p); p.el.className = 'ap ' + k + (p === pick ? ' on' : ''); p.el.querySelector('.disc').innerHTML = glyph(p); p.el.setAttribute('aria-label', `${p.name}, ${p.land}. ${k === 'shut' ? tr`Locked` : tr`Open#place`}`); } }
+  function marks() { W?.S.wonder.news(); for (const p of P) { const k = look(p); p.el.className = 'ap ' + k + (p === pick ? ' on' : ''); p.el.querySelector('.disc').innerHTML = glyph(p); p.el.setAttribute('aria-label', `${p.name}, ${p.land}. ${k === 'shut' ? tr`Locked` : tr`Open#place`}`); } }
   const LIFT = 46, HEAD = 40;
   /** Puts every marker over its place. Heads that would cover each other move apart on their stems; where many stand on one spot, far out, one marker counts them. */
   function place(dt) {
@@ -109,7 +109,7 @@
     if (V.s < least) V.s += (least - V.s) * (1 - Math.exp(-dt * 6));
     if (hold && !hold.turn) { const p = W.under(hold.p[0], hold.p[1], sz), dx = hold.at[0] - p[0], dy = hold.at[1] - p[1]; V.x += dx; V.y += dy; if (dt) { const k = 1 - Math.exp(-dt * 14); user.vx += (dx / dt - user.vx) * k; user.vy += (dy / dt - user.vy) * k; } } else if (!hold && (user.vx || user.vy)) { V.x += user.vx * dt; V.y += user.vy * dt; const k = Math.exp(-dt * 4.2); user.vx *= k; user.vy *= k; if (Math.hypot(user.vx, user.vy) < V.s * .002) user.vx = user.vy = 0; }
     const rx = Math.max(0, (b[2] - b[0] - V.s * .55) / 2), ry = Math.max(0, (b[3] - b[1] - V.s * .45) / 2), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, soft = 1 - Math.exp(-dt * 8); V.x += (clamp(V.x, cx - rx, cx + rx) - V.x) * soft; V.y += (clamp(V.y, cy - ry, cy + ry) - V.y) * soft;
-    const lean = user.at ?? W.lean(V.s); V.tilt += (clamp(lean + user.tilt, .04, 1.16) - V.tilt) * (1 - Math.exp(-dt * 7));
+    const lean = user.at ?? W.lean(V.s); V.tilt += (clamp(lean + user.tilt, .04, V.s < .006 ? 1.30 : 1.16) - V.tilt) * (1 - Math.exp(-dt * 7));
     if (!hold) { user.calm += dt; if (user.calm < 0) user.base = V.yaw; else if (!RM && V.s < .01) V.yaw = user.base + Math.sin(user.calm * .055) * .22 * Math.min(1, user.calm / 4); else if (V.s > .02 && user.calm > 0) V.yaw += (Math.round(V.yaw / 6.2832) * 6.2832 - V.yaw) * (1 - Math.exp(-dt * 2)), user.base = V.yaw; }
   }
   /** Zooming out of a place by hand closes its card. */
@@ -125,7 +125,7 @@
 
   /* ---------- coming and going ---------- */
   async function load(g) {
-    G = g; return loading ||= (async () => { const X = window.Globe.start ? window.Globe.start() : window.Globe; await X.load(g); W = window.Globe = X; P = window.Places.ALL.map(p => ({ ...p, x: X.mx(p.at[0]), y: X.my(p.at[1]), sx: X.mx(p.at[0]), sy: X.my(p.at[1]) })); ready = true; return X; })().catch(e => { loading = null; throw e; });
+    G = g; return loading ||= (async () => { const X = window.Globe.start ? window.Globe.start() : window.Globe; await X.load(g); W = window.Globe = X; P = window.Places.ALL.map(p => ({ ...p, x: X.mx(p.at[0]), y: X.my(p.at[1]), sx: X.mx(p.at[0]), sy: X.my(p.at[1]) })); X.S.look = id => look(P.find(p => p.id === id)); ready = true; return X; })().catch(e => { loading = null; throw e; });
   }
   /** A still of what the canvas shows now, laid over the page and faded away. Must be called right after a picture was drawn. */
   function veil(ms = 700) { const s = $('sea'), c = $('averil'); if (RM) return; const k = Math.min(1, 1400 / s.width); c.width = s.width * k; c.height = s.height * k; try { c.getContext('2d').drawImage(s, 0, 0, c.width, c.height); } catch (e) { return; } c.hidden = false; c.style.transition = 'none'; c.style.opacity = 1; void c.offsetWidth; c.style.transition = `opacity ${ms}ms ease-in-out`; c.style.opacity = 0; clearTimeout(c.tm); c.tm = setTimeout(() => { c.hidden = true; }, ms + 60); }

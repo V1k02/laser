@@ -1,7 +1,7 @@
 """Makes the pictures and heights of the destinations map (js/atlas.js) from open data:
-      ATLAS_CACHE=/somewhere python3 -I build.py [world europe garda ... | all]
+      ATLAS_CACHE=/somewhere python3 -I build.py [world europe garda ... | all | cover]
 Every layer becomes atlas/<name>.webp and <name>-s.webp (colour with the light in it, for phones the small one) and <name>.bin (heights,
-depths, distance to the shore), described in atlas/atlas.json. Needs numpy, scipy, rasterio, shapely, Pillow."""
+depths, distance to the shore), described in atlas/atlas.json; places also get <name>-l.webp (woods and towns; cover makes only these). Needs numpy, scipy, rasterio, shapely, Pillow."""
 import gzip, json, math, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
@@ -189,8 +189,18 @@ def jobs():
         yield n, square(p["lon"], p["lat"], p["near"]), "near", p["near"], p["lat"], p.get("deep", 12), int(np.clip(round(p["near"] * 1000 / 10 / 256) * 256, 1024, 2048))
 
 
+def cover_of(name, box, size):
+    """Where woods and towns are in the picture of a place, for the small trees, houses and lights of js/wonder.js: one grey picture, the woods over the towns."""
+    c = src.cover(box, (size, size)); part = lambda *k: np.asarray(Image.fromarray(np.isin(c, k).astype(np.float32)).resize((512, 512), Image.BOX)); f = os.path.join(OUT, name + "-l.webp")
+    Image.fromarray((np.concatenate([part(10, 95), part(50)]) * 255).round().astype(np.uint8)).convert("RGB").save(f, quality=55, method=6); say(name + "-l", os.path.getsize(f) // 1024, "kB")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["cover"]:
+        for name, box, kind, km, lat, deep, size in jobs():
+            if kind == "near": cover_of(name, box, size)
+        sys.exit()
     want = sys.argv[1:] or ["all"]; f = os.path.join(OUT, "atlas.json"); man = json.load(open(f)) if os.path.exists(f) else {}
     for name, *j in jobs():
         if "all" in want or name in want or name.split("-")[0] in want:
-            e = layer(name, *j); man = json.load(open(f)) if os.path.exists(f) else {}; man[name] = e; order = [q[0] for q in jobs()]; json.dump({k: man[k] for k in order if k in man}, open(f + name, "w"), separators=(",", ":")); os.replace(f + name, f)
+            e = layer(name, *j); j[1] == "near" and cover_of(name, j[0], j[-1]); man = json.load(open(f)) if os.path.exists(f) else {}; man[name] = e; order = [q[0] for q in jobs()]; json.dump({k: man[k] for k in order if k in man}, open(f + name, "w"), separators=(",", ":")); os.replace(f + name, f)

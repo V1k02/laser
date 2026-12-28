@@ -43,6 +43,8 @@ Let go just past dead downwind, with the boom still on the old side, and you sai
 
 On the chart table in the clubhouse lies a map of the world in relief, with a red pin in every place that is open and a white one in those that are not. Using it takes the camera down to the table and into the map, which is then a small world of its own: real heights, coasts, islands and sea depths, moving water, clouds with shadows and tiny sails. It is also under Map in both main menus and in the list of races.
 
+Close by, a place comes to life. Woods and towns grow up from the land where they really stand, with the trees of that country, and a day passes in two minutes: golden evening, sunset, a night with lit windows, paper lanterns and the beam of the lighthouse, then mist on the water at dawn. Balloons drift over the lakes, dolphins jump at sea, gulls circle, and the sun or the moon lays its path on the water. A locked place sleeps in its morning mist. When it opens, the mist lifts, a whole day rushes past, and rockets go up over the lamps; places where you have won have them every night. With reduced motion switched on in the system it stays one calm evening.
+
 Drag to move, use the wheel or two fingers to zoom, and twist two fingers or drag with the right button to turn. The arrow keys, + and - work too, and Esc goes back. Choosing one of the fifteen places flies there, down to a detailed model of the water that is sailed on, and opens its card: country, description, difficulty, usual wind, water, regattas, and what opens it. From there you go to a regatta, or sail freely in light, usual or strong wind.
 
 | Place | Opens by | or for |
@@ -132,9 +134,10 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - `js/places.js`: the destinations: where they are, their wind, what opens them. What a place asks for is counted from the race log, the stars and the distance sailed each time, so two devices agree; only what was paid for is stored.
 - `js/atlas.js`: the page of the map: markers, card, flights, hands and keys.
 - `js/globe.js`: draws the map. Sheets of finer and finer data lie in each other (world, Europe or a region, the wider area, the water itself) and fade in on the way down; hills are drawn higher from far away than from close up.
+- `js/wonder.js`: the magic close by: the light of the hour and the long shadows of the hills, mist and clouds, trees, houses and lamps set out in small steps while the map is in flight, everything that moves, rockets, and the soft picture with its glow (left out when the graphics quality is low). From far away none of it is drawn.
 - `js/shores.js`: the land around the boat at a destination, from the two finest sheets. Mountains up to 50 km away are drawn near and small, in exactly the same place in the picture. `chart` tells the game how far the shore is.
 - `js/relief.js`: the map on the chart table; `js/ashore.js` (`dive`, `rise`) moves the camera to it and back.
-- `atlas/`: what `tools/atlas` makes: for every sheet a picture with the light in it (`.webp`, and `-s` for phones) and its heights, depths and distances to the shore (`.bin`), listed in `atlas.json`. 25 MB in all; the world and Europe take 2.7 MB, a place about 1.5 MB more when it is chosen, and less on a phone.
+- `atlas/`: what `tools/atlas` makes: for every sheet a picture with the light in it (`.webp`, and `-s` for phones) and its heights, depths and distances to the shore (`.bin`), listed in `atlas.json`; `-l` says where woods and towns are around a place. 26 MB in all; the world and Europe take 2.7 MB, a place about 1.5 MB more when it is chosen, and less on a phone.
 - `js/tactics.js`: the wind plan of each race, the forecast, and how the coach and the rivals read it.
 - `js/rules.js`: the umpire, penalty turns, and how rivals keep clear.
 - `js/replay.js`: the recording of a race, the analysis of gains and losses, and the replay page.
@@ -221,7 +224,7 @@ To rebuild the map (downloads about 2 GB of open data the first time, and keeps 
 
 ```
 pip install numpy scipy pillow rasterio shapely
-ATLAS_CACHE=some/folder python3 -I tools/atlas/build.py all       # or the names of single sheets, such as garda garda-w
+ATLAS_CACHE=some/folder python3 -I tools/atlas/build.py all       # or the names of single sheets, such as garda garda-w; cover: only the woods and towns
 node tools/atlas/table.js table.png; python3 tools/atlas/table.py table.png      # the map on the chart table
 ```
 

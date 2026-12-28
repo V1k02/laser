@@ -34,9 +34,12 @@ window.Globe = { start() {
     void main(){ vUv = position.xy; float h = texture2D(uH, vUv).r;
       if (uRim > 0.) { vec2 e = min(vUv, 1. - vUv); h = mix(texture2D(uPH, uUp.xy + vUv * uUp.zw).r, h, smoothstep(.004, uRim, min(e.x, e.y))); }
       vP = vec3(uAt.x + vUv.x * uAt.z, (h - uBase) * uEx, uAt.y + vUv.y * uAt.w); vM = uMe.xy + vUv * uMe.zw; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`;
-  const LAND_F = `uniform sampler2D uC, uH, uSd; uniform vec4 uAt, uHole, uRa, uRb; uniform vec2 uWh; uniform float uEx, uRim, uShow, uD, uRf, uBed, uBlur, uSoft, uFog, uGo, uLive, uFrame, uFoam, uTint; uniform vec3 uSunD, uAir, uHue; varying vec2 vUv; varying vec3 vP; varying vec2 vM; ${NOISE}
+  const LAND_F = `#define LAYERS ${Math.min(screen.width, screen.height) < 700 ? 6 : 10}
+    uniform sampler2D uC, uH, uSd, uHz, uL; uniform vec4 uMd, uMi; uniform vec2 uGh; uniform vec3 uGl, uGlC; uniform vec4 uAt, uHole, uRa, uRb; uniform vec2 uWh; uniform float uEx, uRim, uShow, uD, uRf, uBed, uBlur, uSoft, uFog, uGo, uLive, uFrame, uFoam, uTint; uniform vec3 uSunD, uHue; varying vec2 vUv; varying vec3 vP; varying vec2 vM; ${NOISE} ${window.Wonder.GL.LIGHT}
     float depth(vec2 q){ return texture2D(uH, q).g; }
     vec3 rip(vec4 r, vec2 q){ vec2 p = r.xy + q * r.zw; vec4 a = texture2D(uN, p + uT * vec2(.011, .017)), b = texture2D(uN, p * 1.31 + vec2(.4, .1) - uT * vec2(.013, -.006)); return vec3(a.ba + b.ba - 1., a.g * b.r); }
+    /* single glints that light up and go out, a few in every step of the ripples */
+    float glint(vec2 p){ vec2 i = floor(p), f = fract(p) - .5; float a = fract(sin(dot(mod(i, 512.), vec2(12.98, 78.23))) * 4375.85), b = fract(a * 57.31); float d = length(f - (vec2(a, b) - .5) * .55); return smoothstep(.24, .02, d) * pow(.5 + .5 * sin(uT * (1.2 + a * 2.6) + b * 40.), 22.); }
     void main(){
       vec2 h0 = (vUv - uHole.xy) / uHole.zw; if (uHole.z > 0. && min(min(h0.x, 1. - h0.x), min(h0.y, 1. - h0.y)) > .125) discard;
       float al = uShow; if (uRim > 0.) { vec2 e = min(vUv, 1. - vUv); al *= smoothstep(.0, uRim, min(e.x, e.y)); if (al < .004) discard; }
@@ -44,6 +47,12 @@ window.Globe = { start() {
       float sd = (texture2D(uSd, vUv).r * 255. - 128.) / 4., wet = smoothstep(-.6, .6, sd / px);
       vec3 c = texture2D(uC, vUv, bias).rgb; float fine = smoothstep(1.6, .45, px);
       if (fine > 0.) { float g = texture2D(uN, vM * uRa.z * 2.3 / uAt.z * 10.).g; c *= 1. + (g - .5) * .20 * fine * (1. - wet); }      /* a little grain where the picture is stretched */
+      float sun = 1., town = 0.; vec3 light = vec3(1.);
+      if (uA > 0.) {
+        vec2 e = 1.3 / uGh; vec3 T = normalize(vec3((texture2D(uH, vUv - vec2(e.x, 0.)).r - texture2D(uH, vUv + vec2(e.x, 0.)).r) * uEx / (2. * e.x * uAt.z), 1., (texture2D(uH, vUv - vec2(0., e.y)).r - texture2D(uH, vUv + vec2(0., e.y)).r) * uEx / (2. * e.y * uAt.w)));
+        sun = sunny(texture2D(uHz, vUv)) * drift(vP.xz); light = mix(vec3(1.), uAmb * (.62 + .38 * T.y) + uSunC * sun * min(1.9, max(0., dot(T, uSunS)) * uLam), uA); town = texture2D(uL, vUv, 1.5).g * .6 + texture2D(uL, vUv, 4.).g * .8;
+      }
+      float raw = dot(c, vec3(.4, .4, .2)); raw *= raw * 2.4; c *= 1. - .24 * uA * min(town, 1.); c *= mix(light, vec3(1.), wet);
       if (wet > .002) {
         float d = depth(vUv), top = d; vec2 q = vUv;
         if (uBed > 0.) { vec2 st = v.xz / max(.25, -v.y) / uAt.zw; float z = 0., dz = d * uBed / 7., was = 0., wd = d * uBed; for (int i = 0; i < 9; i++) { z += dz; q = vUv + st * z; float b = depth(q) * uBed; if (b <= z) { float k = (wd - was) / max(1e-5, wd - was + z - b); q = vUv + st * mix(was, z, k); break; } was = z; wd = b; } d = max(depth(q), .0); }
@@ -52,15 +61,29 @@ window.Globe = { start() {
         vec3 N = normalize(vec3(n.x * rough, 1.9, n.y * rough));
         vec3 through = exp(-k * vec3(4.4, 1.05, .74)), deep = mix(vec3(.010, .155, .215), vec3(.004, .036, .092), 1. - exp(-k * .62)) * uHue;
         vec3 w = bed * through * vec3(.86, 1.02, 1.0) + deep * (1. - through) * (1. + n.x * .16 * uLive);
-        float fr = .025 + .55 * pow(1. - max(0., dot(-v, N)), 4.); vec3 r = reflect(v, N); w = mix(w, mix(vec3(.50, .66, .78), vec3(.86, .90, .90), smoothstep(.2, 1., r.x * -.45 + r.z * -.5 + .3)), fr * .62 * mix(.45, 1., uLive));
+        w *= mix(vec3(1.), uAmb * 1.32 + uSunC * (.06 + .16 * sun), uA);
+        float fr = .025 + .55 * pow(1. - max(0., dot(-v, N)), 4.); vec3 r = reflect(v, N), air = mix(vec3(.50, .66, .78), vec3(.86, .90, .90), smoothstep(.2, 1., r.x * -.45 + r.z * -.5 + .3)); if (uA > 0.) air = mix(air, mix(uSkyLo, uSkyHi, smoothstep(.0, .50, r.y)) + uGlC * .32 * pow(max(0., dot(r, uGl)), 18.), uA); w = mix(w, air, fr * mix(.62, 1.15, uA) * mix(.45, 1., uLive));
         w *= 1. - .20 * gust; float sp = pow(max(0., dot(N, normalize(uSunD - v))), 420.) * (.35 + 1.4 * gust), wide = pow(max(0., dot(N, normalize(uSunD - v))), 26.);
-        w += vec3(1., .93, .78) * (sp * 1.5 * uLive + wide * .07 * uLive);
+        w += vec3(1., .93, .78) * (sp * 1.5 * uLive + wide * .07 * uLive) * (1. - uA);
+        if (uA > 0.) {      // the path of the sun, or of the moon: a glow, and glints in it
+          vec3 h = normalize(uGl - v); vec2 s = h.xz / h.y; vec2 f = normalize(v.xz); float al = dot(s, f), ac = s.x * f.y - s.y * f.x, wide1 = 1. + 1.2 * smoothstep(-.3, .3, al), path = exp(-ac * ac / (.0030 * wide1) - al * al / .055), all = exp(-abs(ac) / (.075 * wide1) - al * al / .14), g = glint(uRa.xy * 34. + vUv * uRa.zw * 34.) * (1. - uRf) + glint(uRb.xy * 34. + vUv * uRb.zw * 34.) * uRf; float near = smoothstep(-.2, .7, n.x * h.x + n.y * h.z + n.z * .7);
+          w = mix(w, pow(uGlC, vec3(1.25)) * .62, uA * min(.86, path * (.10 + .78 * near) + all * .05) * (.4 + .6 * sun)); w += uGlC * uA * g * (path * 4.0 + all * 1.0 + .014) * (.35 + .65 * sun); w += uLamp * uNight * uA * town * (.30 + .9 * n.z);
+        }
         float m = sd / px, beat = .5 + .5 * sin(uT * .9 * uGo + n.z * 11.), foam = smoothstep(1.6 + beat * 1.5, .1, m) * (.24 + .30 * beat) * smoothstep(.16, .40, n.z) * uFoam + smoothstep(1.4, .1, abs(m - 4.5 - beat * 2.2)) * .07 * uLive * uLive;
-        w = mix(w, vec3(.88, .94, .93), clamp(foam, 0., .7)); c = mix(c, w, wet);
+        w = mix(w, mix(vec3(.88, .94, .93), vec3(.88, .94, .93) * (uAmb + uSunC * .5) * .95 + vec3(.0, .34, .40) * uNight, uA), clamp(foam, 0., .7)); c = mix(c, w, wet);      /* at night the edge of the water glows a little */
       }
       float sha = 0.; vec2 to = vec2(.0, .0); if (uCl.x > 0.) sha = cloud(vM + uCl.zw, uCl.y) * uCl.x; c *= 1. - .46 * sha;
       if (uFrame > 0.) { vec2 e = min(vUv * vec2(1.87, 1.), (1. - vUv) * vec2(1.87, 1.)); c *= mix(.42, 1., smoothstep(0., .055, min(vUv.x * 1.87, vUv.y))) * mix(.72, 1., smoothstep(0., .016, min(e.x, e.y))); }
-      c = mix(c, uAir, uFog * smoothstep(5., 24., length(vP - vec3(0., 0., 0.)))); gl_FragColor = vec4(c, al);
+      if (uA > 0.) {
+        c += uLamp * (.010 + raw * .42) * smoothstep(.34, .72, texture2D(uN, vUv * 19.).r * .5 + texture2D(uN, vUv * 47.).g * .5) * uNight * uA * min(town, .8) * (1. - wet);
+        float top = uMl * 1.45, L = top - max(vP.y, -.25);
+        if (L > 0. && v.y < -.02 && (uMist > .01 || length(uMd.xy + vUv * uMd.zw) > uRing - .45)) {      // mist and clouds: down along the view until the top of them is met
+          vec2 q = uMd.xy + vUv * uMd.zw, p = uMi.xy + vUv * uMi.zw, up = v.xz / v.y / uAt.zw, o; float st = L / float(LAYERS), y = top, was = top, H = 0., over = top; bool met = false;
+          for (int i = 1; i <= LAYERS; i++) { y = top - st * float(i); o = up * (y - vP.y); H = shell(q + o * uMd.zw, p + o * uMi.zw); if (H > y) { float k = over / max(1e-4, over + H - y); y = mix(was, y, k); met = true; break; } was = y; over = y - H; }
+          if (met) { o = up * (y - vP.y); vec2 t = uSunS.xz / max(.2, length(uSunS.xz)) * .34 / uAt.zw; float rise = shell(q + (o + t) * uMd.zw, p + (o + t) * uMi.zw) - y, a = 1. - exp(-max(0., y - vP.y) * 4.6 / max(.35, -v.y)), l = clamp(.46 + y / max(.2, uMl) * .55 - rise * 2.6, 0., 1.); c = mix(c, mix(uMs, uMc, l), a * uA); }
+        }
+      }
+      c = mix(c, uAir, max(uFog, uHaze) * smoothstep(5., 24., length(vP))); gl_FragColor = vec4(c, al);
       #include <colorspace_fragment>
     }`;
   const CLOUD_V = `uniform vec4 uAt, uMe; uniform float uY; varying vec2 vM; varying vec3 vP; void main(){ vP = vec3(uAt.x + position.x * uAt.z, uY, uAt.y + position.y * uAt.w); vM = uMe.xy + position.xy * uMe.zw; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`;
@@ -100,12 +123,12 @@ window.Globe = { start() {
       const tex = (t, mip) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.generateMipmaps = mip; t.flipY = false; t.needsUpdate = true; return t; };
       const c = tex(new THREE.Texture(pic), true); c.colorSpace = THREE.SRGBColorSpace; c.anisotropy = S.small ? 4 : 8; const hd = tex(new THREE.DataTexture(half, gw, gh, THREE.RGFormat, THREE.HalfFloatType), false), sd = tex(new THREE.DataTexture(q.sd, m.s[0], m.s[1], THREE.RedFormat), true); sd.unpackAlignment = 1;
       L.tex = [c, hd, sd]; for (const t of L.tex) { S.R.initTexture(t); await new Promise(r => setTimeout(r)); if (L.gone) return drop(L); } pic.close?.();
-      const u = { ...S.u, uC: { value: c }, uH: { value: hd }, uSd: { value: sd }, uPH: { value: hd }, uAt: { value: new THREE.Vector4() }, uMe: { value: new THREE.Vector4(m.box[0], m.box[1], m.box[2] - m.box[0], m.box[3] - m.box[1]) }, uUp: { value: new THREE.Vector4(0, 0, 1, 1) }, uHole: { value: new THREE.Vector4(0, 0, 0, 0) }, uRa: { value: new THREE.Vector4() }, uRb: { value: new THREE.Vector4() }, uWh: { value: new THREE.Vector2(m.w, m.h) }, uRim: { value: L.level ? .12 : 0 }, uShow: { value: 0 }, uFrame: { value: L.level ? 0 : 1 } };
+      const u = { ...S.u, uC: { value: c }, uH: { value: hd }, uSd: { value: sd }, uPH: { value: hd }, uAt: { value: new THREE.Vector4() }, uMe: { value: new THREE.Vector4(m.box[0], m.box[1], m.box[2] - m.box[0], m.box[3] - m.box[1]) }, uUp: { value: new THREE.Vector4(0, 0, 1, 1) }, uHole: { value: new THREE.Vector4(0, 0, 0, 0) }, uHz: { value: S.wonder.black }, uL: { value: S.wonder.black }, uMd: { value: new THREE.Vector4() }, uMi: { value: new THREE.Vector4() }, uGh: { value: new THREE.Vector2(...m.g) }, uRa: { value: new THREE.Vector4() }, uRb: { value: new THREE.Vector4() }, uWh: { value: new THREE.Vector2(m.w, m.h) }, uRim: { value: L.level ? .12 : 0 }, uShow: { value: 0 }, uFrame: { value: L.level ? 0 : 1 } };
       const M = new THREE.ShaderMaterial({ uniforms: u, vertexShader: LAND_V, fragmentShader: LAND_F, transparent: L.level > 0, polygonOffset: L.level > 0, polygonOffsetFactor: -L.level * 1.5, polygonOffsetUnits: -L.level * 60 }), w = { world: 480, region: 400, wide: 320, near: 384 }[k] * (S.small ? .55 : 1) | 0;
-      L.o = new THREE.Mesh(grid(w, Math.round(w * m.h / m.w)), M); L.o.frustumCulled = false; L.o.renderOrder = L.level; L.o.visible = false; S.scene.add(L.o); L.ready = true; if (k === 'near' || k === 'region') L.fleet = fleet(L);
+      L.o = new THREE.Mesh(grid(w, Math.round(w * m.h / m.w)), M); L.o.frustumCulled = false; L.o.renderOrder = L.level; L.o.visible = false; S.scene.add(L.o); L.ready = true; if (k === 'near' || k === 'region') L.fleet = fleet(L); if (L.level > 1) S.wonder.sheet(L);
     })(); L.wait.catch(e => { console.warn('map:', name, e.message); sheets.delete(name); }); return L;
   }
-  function drop(L) { L.gone = true; sheets.delete(L.name); if (L.o) { S.scene.remove(L.o); L.o.material.dispose(); } if (L.fleet) { S.scene.remove(L.fleet.o); L.fleet.o.dispose(); } for (const t of L.tex || []) { t.dispose(); t.image?.close?.(); } }
+  function drop(L) { L.gone = true; S.wonder.drop(L); sheets.delete(L.name); if (L.o) { S.scene.remove(L.o); L.o.material.dispose(); } if (L.fleet) { S.scene.remove(L.fleet.o); L.fleet.o.dispose(); } for (const t of L.tex || []) { t.dispose(); t.image?.close?.(); } }
   /** Forgets the sheets that were not looked at for the longest time. */
   function tidy(most) { const A = [...sheets.values()].filter(L => L.ready && L.level && !L.o.visible && S.t - L.used > 4).sort((a, b) => a.used - b.used); while (A.length && sheets.size > most) drop(A.shift()); }
   const inside = (L, x, y, k = 0) => { const [a, b, c, d] = L.m.box, w = (c - a) * k, h = (d - b) * k; return x > a + w && x < c - w && y > b + h && y < d - h; };
@@ -134,7 +157,7 @@ window.Globe = { start() {
     const F = L.fleet, k = 10 / V.s, w = L.m.box[2] - L.m.box[0], full = L.k === 'near' ? 1 : .8, size = w * k, z = clamp((size - 4) / 5, 0, 1) * clamp((L.k === 'near' ? 90 : 60) / size, 0, 1) * L.show; F.o.visible = z > .02 && L.o.visible; if (!F.o.visible) return; if (!mat.m) { mat.m = new THREE.Matrix4(); mat.q = new THREE.Quaternion(); mat.e = new THREE.Euler(0, 0, 0, 'YXZ'); mat.p = new THREE.Vector3(); mat.s = new THREE.Vector3(); }
     F.B.forEach((b, i) => {
       const v = w * .0032 * b.v, sx = Math.sin(b.h), sy = -Math.cos(b.h); if (dt) { const at = q => shore(L, b.x + Math.sin(b.h + q) * w * .035, b.y - Math.cos(b.h + q) * w * .035), f = at(0), room = 12; let t = Math.sin(S.t * .11 + b.k) * .10; if (f < room || !inside(L, b.x + sx * w * .05, b.y + sy * w * .05, .13)) t = at(.8) > at(-.8) ? 1.1 : -1.1; b.h += t * dt; const nx = b.x + sx * v * dt, ny = b.y + sy * v * dt; if (shore(L, nx, ny) > 3) { b.x = nx; b.y = ny; } else b.h += dt * 2; }
-      const heel = .20 * Math.sign(Math.sin(b.h - .7)) * Math.abs(Math.sin(b.h - .7)); mat.p.set((b.x - V.x) * k, (read(L.h, L, L.m.g, b.x, b.y) - S.u.uBase.value) * S.u.uEx.value + .004, (b.y - V.y) * k); mat.e.set(0, -b.h, heel + Math.sin(S.t * 1.7 + b.k) * .04); mat.q.setFromEuler(mat.e); mat.s.setScalar(.125 * full * z); mat.s.x *= Math.sin(b.h - .7) > 0 ? 1 : -1; F.o.setMatrixAt(i, mat.m.compose(mat.p, mat.q, mat.s));
+      const heel = .20 * Math.sign(Math.sin(b.h - .7)) * Math.abs(Math.sin(b.h - .7)); mat.p.set((b.x - V.x) * k, (read(L.h, L, L.m.g, b.x, b.y) - S.u.uBase.value) * S.u.uEx.value + .004, (b.y - V.y) * k); mat.e.set(0, -b.h, heel + Math.sin(S.t * 1.7 + b.k) * .04); mat.q.setFromEuler(mat.e); mat.s.setScalar(.125 * full * z); mat.s.x *= Math.sin(b.h - .7) > 0 ? 1 : -1; F.o.setMatrixAt(i, mat.m.compose(mat.p, mat.q, mat.s)); if (L === S.sheets.get(S.at?.id)) { mat.e.set(0, -b.h, 0); mat.q.setFromEuler(mat.e); mat.s.setScalar(.125 * z); mat.p.y += .002; S.wonder.boat(i, F.B.length, mat.m.compose(mat.p, mat.q, mat.s), mat.p); }
     }); F.o.instanceMatrix.needsUpdate = true;
   }
 
@@ -155,15 +178,15 @@ window.Globe = { start() {
   async function load(game) {
     const R = game.renderer, small = Math.min(screen.width, screen.height) < 700 || (navigator.deviceMemory || 8) < 4 || R.capabilities.maxTextureSize < 4096, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(FOV, 1, .1, 400), n = noise(); scene.background = new THREE.Color(0x140d08);
     S = { game, R, small, scene, cam, t: 0, chain: [], want: null, u: { uN: { value: n }, uT: { value: 0 }, uCl: { value: new THREE.Vector4() }, uEx: { value: 1 }, uBase: { value: 0 }, uD: { value: 100 }, uRf: { value: 0 }, uBed: { value: 0 }, uBlur: { value: 1.2 }, uFog: { value: 0 }, uGo: { value: RM ? 0 : 1 }, uLive: { value: 1 }, uFoam: { value: 1 }, uTint: { value: 0 }, uSunD: { value: new THREE.Vector3(-.50, .72, -.46).normalize() }, uAir: { value: new THREE.Color(.62, .74, .82) }, uHue: { value: new THREE.Vector3(1, 1, 1) } } };
-    S.sail = sailboat(); S.sailM = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); const sun = new THREE.DirectionalLight(0xfff0d8, 2.6); sun.position.set(-5, 7, -4.6); scene.add(sun, sun.target, new THREE.HemisphereLight(0xcfe2f2, 0x6a5138, 1.5));
+    S.sheets = sheets; S.sail = sailboat(); S.sailM = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); const sun = new THREE.DirectionalLight(0xfff0d8, 2.6); sun.position.set(-5, 7, -4.6); scene.add(sun, sun.target, new THREE.HemisphereLight(0xcfe2f2, 0x6a5138, 1.5));
     S.clouds = [[4.6, 1.0], [21, .8]].map(([f], i) => { const o = new THREE.Mesh(grid(1, 1), new THREE.ShaderMaterial({ uniforms: { uN: S.u.uN, uT: S.u.uT, uCl: S.u.uCl, uAt: { value: new THREE.Vector4() }, uMe: { value: new THREE.Vector4() }, uY: { value: 1 }, uA: { value: 0 }, uF: { value: f } }, vertexShader: CLOUD_V, fragmentShader: CLOUD_F, transparent: true, depthWrite: false })); o.frustumCulled = false; o.renderOrder = 20 + i; scene.add(o); return o; });
-    man = await window.Sheets.list(); S.man = man; await Promise.all([sheet('world').wait, sheet('europe').wait, frame3()]); return S;
+    S.wonder = window.Wonder.make(S, V, { shore, read, mx, my }); man = await window.Sheets.list(); S.man = man; await Promise.all([sheet('world').wait, sheet('europe').wait, frame3()]); return S;
   }
 
   /* ---------- how things change with the scale ---------- */
   /** A value between stops, each given for a scale; in between it goes by the logarithm. */
   const stops = (T, s) => { const l = Math.log(s); if (l >= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (l >= T[i][0]) { const k = (l - T[i][0]) / (T[i - 1][0] - T[i][0]); return Math.exp(lerp(Math.log(T[i][1]), Math.log(T[i - 1][1]), k)); } return T[T.length - 1][1]; }, table = T => T.map(([s, v]) => [Math.log(s), v]);
-  const EX = table([[.85, 58], [.11, 15], [.0045, 3.0], [.0008, 1.55]]), DEEP = table([[.85, 2100], [.11, 620], [.0045, 90], [.0008, 34]]), TILT = table([[.9, .20], [.25, .34], [.07, .52], [.0045, .82], [.001, .98]]);
+  const EX = table([[.85, 58], [.11, 15], [.0045, 3.0], [.0008, 1.55]]), DEEP = table([[.85, 2100], [.11, 620], [.0045, 90], [.0008, 34]]), TILT = table([[.9, .20], [.25, .34], [.07, .52], [.0045, .82], [.001, 1.03]]);
   const lean = s => stops(TILT, s);
 
   /** Which sheets belong to what is looked at. */
@@ -181,15 +204,15 @@ window.Globe = { start() {
     const k = 10 / V.s, m = V.s / 10 * C * cosAt(V.y), ex = stops(EX, V.s) * (S.at?.ex || 1); u.uEx.value = ex / m; const L = best(V.x, V.y), h = L ? read(L.h, L, L.m.g, V.x, V.y) : 0; V.up += (h - V.up) * (S.jump ? 1 : 1 - Math.exp(-dt * 4)); S.jump = 0; u.uBase.value = V.up;
     const p = S.at || S.want, deep = p?.clear && V.s < .016 ? p.clear : stops(DEEP, V.s); S.deep = Math.exp(lerp(Math.log(S.deep || deep), Math.log(deep), 1 - Math.exp(-dt * 3))); u.uD.value = S.deep; { const q = u.uHue.value, t = p?.hue && V.s < .016 ? p.hue : [1, 1, 1], j = 1 - Math.exp(-dt * 3); q.set(lerp(q.x, t[0], j), lerp(q.y, t[1], j), lerp(q.z, t[2], j)); } u.uBed.value = V.s < .03 ? Math.min(ex * 1.15, 2.6) / m * clamp((.03 - V.s) / .02, 0, 1) : 0; u.uLive.value = clamp((.05 - V.s) / .045, .12, 1); u.uFoam.value = clamp((.05 - V.s) / .045, .30, 1); u.uTint.value = clamp((V.s - .004) / .04, 0, 1) * .34;
     // ripples keep their size on the screen: two octaves, one fading into the next
-    const l = Math.log2(1 / V.s) + .4, o = Math.floor(l), T = [2 ** -o * .24, 2 ** -(o + 1) * .24]; u.uRf.value = l - o; for (const q of S.chain) { const [a, b, c, d] = q.m.box, U = q.o.material.uniforms; T.forEach((t, i) => U[i ? 'uRb' : 'uRa'].value.set((a / t) % 1, (b / t) % 1, (c - a) / t, (d - b) / t)); U.uAt.value.set((a - V.x) * k, (b - V.y) * k, (c - a) * k, (d - b) * k); U.uShow.value = q.show * q.show * (3 - 2 * q.show); U.uHole.value.set(0, 0, 0, 0); }
+    const l = Math.log2(1 / V.s) + .4, o = Math.floor(l), T = [2 ** -o * .24, 2 ** -(o + 1) * .24]; u.uRf.value = l - o; for (const q of S.chain) { const [a, b, c, d] = q.m.box, U = q.o.material.uniforms; T.forEach((t, i) => U[i ? 'uRb' : 'uRa'].value.set((a / t) % 1, (b / t) % 1, (c - a) / t, (d - b) / t)); U.uAt.value.set((a - V.x) * k, (b - V.y) * k, (c - a) * k, (d - b) * k); U.uShow.value = q.show * q.show * (3 - 2 * q.show); U.uHole.value.set(0, 0, 0, 0); if (S.at) { const [e, f, g, i] = man[S.at.id].box, w = g - e, j = w * .62; U.uMd.value.set((a - (e + g) / 2) / w * 2, (b - (f + i) / 2) / w * 2, (c - a) / w * 2, (d - b) / w * 2); U.uMi.value.set((a - e) / j, (b - f) / j, (c - a) / j, (d - b) / j); } }
     S.chain.forEach((q, i) => { const up = S.chain[i - 1]; if (!up) return; const A = up.m.box, B = q.m.box, w = A[2] - A[0], g = A[3] - A[1], x = (B[0] - A[0]) / w, y = (B[1] - A[1]) / g, sw = (B[2] - B[0]) / w, sh = (B[3] - B[1]) / g, U = q.o.material.uniforms; U.uUp.value.set(x, y, sw, sh); U.uPH.value = up.tex[1]; if (q.show >= 1) up.o.material.uniforms.uHole.value.set(x, y, sw, sh); });
     // clouds, high over everything: whoever flies down goes through them
     const wide = man.world.box; S.clouds.forEach((c, i) => { const U = c.material.uniforms, s = i ? clamp((.21 - V.s) / .06, 0, 1) * clamp((V.s - .012) / .02, 0, 1) : clamp((V.s - .13) / .12, 0, 1), B = i ? [V.x - V.s * 1.8, V.y - V.s * 1.8, V.x + V.s * 1.8, V.y + V.s * 1.8] : wide; c.visible = s > 0; U.uA.value = s * .94; U.uY.value = i ? Math.min(3, .055 / V.s) : .34 * .85 / V.s; U.uMe.value.set(B[0], B[1], B[2] - B[0], B[3] - B[1]); U.uAt.value.set((B[0] - V.x) * k, (B[1] - V.y) * k, (B[2] - B[0]) * k, (B[3] - B[1]) * k); if (s > 0) { const y = U.uY.value; u.uCl.value.set(s, U.uF.value, -.62 * y / k, -.52 * y / k); } }); if (!S.clouds.some(c => c.visible)) u.uCl.value.x = 0;
     u.uFog.value = clamp((.05 - V.s) / .04, 0, 1) * .72; S.scene.background.setRGB(...(V.s > .3 ? [.020, .012, .007] : [.62, .74, .82].map((q, i) => lerp([.020, .012, .007][i], q * .9, clamp((.3 - V.s) / .2, 0, 1)))), THREE.LinearSRGBColorSpace);
     if (S.frame) { S.frame.visible = V.s > .12; S.frame.position.set((wide[0] - V.x) * k, 0, (wide[1] - V.y) * k); S.frame.scale.setScalar(k); } for (const q of sheets.values()) if (q.fleet) sail(q, RM ? 0 : dt);
     // the camera: ten units of the ground fill the free part of the screen, as a square of the same area would
-    const a = fw / fh, hv = 10 / Math.sqrt(a) * H / fh, dist = hv / 2 / Math.tan(FOV * D / 2), e = V.tilt; cam.aspect = W / H; cam.position.set(Math.sin(V.yaw) * Math.sin(e) * dist, Math.cos(e) * dist, Math.cos(V.yaw) * Math.sin(e) * dist); cam.up.set(-Math.sin(V.yaw) * Math.cos(e), Math.sin(e), -Math.cos(V.yaw) * Math.cos(e)); cam.lookAt(0, 0, 0); cam.near = dist * .02; cam.far = dist * 14; cam.setViewOffset(W, H, W / 2 - (fx + fw / 2), H / 2 - (fy + fh / 2), W, H); cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
-    const sh = R.shadowMap.enabled; R.shadowMap.enabled = false; R.toneMapping = THREE.NoToneMapping; R.setRenderTarget(null); R.render(S.scene, cam); R.toneMapping = tm; R.shadowMap.enabled = sh; S.calls = R.info.render.calls; S.tris = R.info.render.triangles;
+    const a = fw / fh, hv = 10 / Math.sqrt(a) * H / fh, dist = hv / 2 / Math.tan(FOV * D / 2), e = V.tilt; cam.aspect = W / H; cam.position.set(Math.sin(V.yaw) * Math.sin(e) * dist, Math.cos(e) * dist, Math.cos(V.yaw) * Math.sin(e) * dist); cam.up.set(-Math.sin(V.yaw) * Math.cos(e), Math.sin(e), -Math.cos(V.yaw) * Math.cos(e)); cam.lookAt(0, 0, 0); cam.near = dist * .02; cam.far = dist * 14; cam.setViewOffset(W, H, W / 2 - (fx + fw / 2), H / 2 - (fy + fh / 2), W, H); cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); S.wonder.tick(dt, k, ex); { const A = u.uA.value, q = u.uAir.value; if (A > 0) S.scene.background.setRGB(lerp(S.scene.background.r, q.r, A), lerp(S.scene.background.g, q.g, A), lerp(S.scene.background.b, q.b, A), THREE.LinearSRGBColorSpace); }
+    const sh = R.shadowMap.enabled; R.shadowMap.enabled = false; R.toneMapping = THREE.NoToneMapping; [S.calls, S.tris] = S.wonder.render(cam, [fx / W, 1 - (fy + fh) / H, fw / W, fh / H]); R.toneMapping = tm; R.shadowMap.enabled = sh;
   }
   /** Where a point of the map is on the screen, in pixels, and how far it is. */
   function spot(x, y, size, lift = 0) { const v = vec.a ??= new THREE.Vector3(), k = 10 / V.s; v.set((x - V.x) * k, (height(x, y) - S.u.uBase.value) * S.u.uEx.value + lift, (y - V.y) * k); const d = v.distanceTo(S.cam.position); v.project(S.cam); return [(v.x + 1) / 2 * size[0], (1 - v.y) / 2 * size[1], v.z < 1 && d > 0]; }
@@ -203,6 +226,6 @@ window.Globe = { start() {
     return { n: Math.abs(n), at: k => { const s = k * n, u = w0 / (q * q) * (Math.cosh(r0) * Math.tanh(q * s + r0) - Math.sinh(r0)), f = u / u1; return [A.x + dx * f, A.y + dy * f, w0 * Math.cosh(r0) / Math.cosh(q * s + r0)]; } };
   }
   /** Gives the memory of the graphics card back; the world itself stays for the next time. */
-  function sleep() { S.want = null; for (const L of [...sheets.values()]) if (L.level > 1) drop(L); }
+  function sleep() { S.want = null; S.wonder.sleep(); for (const L of [...sheets.values()]) if (L.level > 1) drop(L); }
   return { get S() { return S; }, V, load, draw, spot, under, way, lean, sheet, sheets, height, shore, read, inside, mx, my, cosAt, sleep, C, get man() { return man; } };
 } };
