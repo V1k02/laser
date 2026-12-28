@@ -106,7 +106,7 @@ The main menu is a small sailing club by a lake that you walk around in: the mou
 
 The grounds are there to stroll in. The dock can be walked to its far end and out on all its arms. West of the shop a signpost shows the way along the shore, past an old boat and a willow, to a fire place with a view of the lake; a rose arch leads to a hammock and to the garden walk behind the houses. Labels lead to the dock, the garden and the fire place; clicking one walks there.
 
-Settings, Screen, Main menu switches between the club and the simple menu. The simple menu also comes by itself if the club cannot load, on a connection that asks to save data, and when the page is opened as a file. The club loads about 14 MB the first time, about 9 MB on a phone; a fifth of that is the shop, which comes after the club can be seen.
+Settings, Screen, Main menu switches between the club and the simple menu. The simple menu also comes by itself if the club cannot load, on a connection that asks to save data, and when the page is opened as a file. The club can be seen after about 8 MB the first time (6 MB on a phone); the shop and the full-size pictures of what stands further away follow. On later visits it comes from the browser's own store.
 
 ## Code
 
@@ -147,9 +147,13 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - `js/rooms.js`: online races: the room, the messages between browsers, the shared clock and the other players' boats.
 - `js/online.js`: accounts, saving to the account, players and clubs. `js/firebase-config.js` names the Firebase project; `firestore.rules` decides who may read and write what.
 - `js/shop.js`: coins and the shop. The balance is not stored but counted from the race log and the stars (`earned`) less what was paid (`have`), so two devices can be merged without losing or doubling anything; only the coins of online races, which are not in the log, are kept as one total per device (`gain`). `SHELF` lists what is for sale, and `wear` in `js/rig.js` puts it on a boat.
-- `js/marina.js`: draws the club. It unpacks `club/`, adds the baked light to Three.js materials, and draws the sun with one still shadow map (it moves along when the player leaves the yard for the meadow), the water with its mirror image, haze, light shafts, flags, gulls, butterflies, and the glow around bright things. It is only started when the club is shown.
+- `js/files.js`: fetches the big files (the boats, `club/`, `atlas/`) and keeps them. The first ones are on their way before the rest of the game is there, and the club is unpacked, its pictures are put on the graphics card and its shaders are made while the last of them arrive. Every file has a mark made from its contents, so after an update only what has changed is fetched again. The list of marks is written by `node tests/files.js`; run it whenever one of these files changes.
+- `js/unpack.js`: opens the squeezed geometry, in a worker. `blender/squeeze.mjs` is the other direction. Every point is stored as the difference from what its neighbours suggest, which makes the club a third smaller without losing anything; the boats are rounded to 0.03 mm.
+- `js/models.bin`: the boats and the sailor. `js/models.js` is the same for a page opened straight from disk.
+- `fonts/`: Barlow and Barlow Semi Condensed ([SIL Open Font License](fonts/OFL.txt)), here so that the first picture does not wait for another server.
+- `js/marina.js`: draws the club. It takes `club/`, adds the baked light to Three.js materials, and draws the sun with one still shadow map (it moves along when the player leaves the yard for the meadow), the water with its mirror image, haze, light shafts, flags, gulls, butterflies, and the glow around bright things. It is only started when the club is shown.
 - `js/ashore.js`: the player in the club: walking (a grid of floor heights, and the shortest way on it), the things to use, what is written on the boards, the menu and the loading screen.
-- `club/`: what `blender/club` makes: `club.bin.gz` (geometry), `club.json` (what is where), light maps, and textures in two sizes, `hi` for computers and `lo` for phones. What stands in the shop is a parcel of its own (`shop.bin.gz`, `shop.json`), fetched once the club is on the screen; the door stays shut until then.
+- `club/`: what `blender/club` makes: `club.bin` (geometry), `club.json` (what is where), light maps, and textures in two sizes, `hi` for computers and `lo` for phones. What stands in the shop is a parcel of its own (`shop.bin`, `shop.json`), fetched once the club is on the screen; the door stays shut until then.
 - `blender/build_models.py`: builds every model and exports `models.glb`. The fittings, foils and spars follow the measurement diagrams of the ILCA class rules. It prints where the fixed fittings ended up (`DECKBLOCK`, `CLEAT`, `SHEETEYE`, `TRAVEYE`, `BOARD`, `TAILS`); if they move, copy the numbers to `AT` and `TAIL` in `js/rig.js`. The cockpit and the slope in front of it are cut in one piece (`build_cockpit_cut`), and `build_edge` rolls the deck over the sides. The wind vane is two objects, the clamp and the arrow; its place (`VANE_X`, `VANE_Z`) is repeated as `VANE` in `js/rig.js`.
 - `blender/sailor.py`: the sailor, called by `build_models.py`. It poses the body in `sailor_base.npz`, cuts and sews the kit around it (wetsuit, lifejacket, gloves, boots, cap, glasses, watch), then paints one 2048 pixel picture for all of it: colour, normals, roughness, and two masks that tell the game where the lifejacket and wetsuit take the colours of the boat. The pictures are left in `blender/textures` to look at. The outlines at the top of the kit section are in metres on the standing figure; change one and rebuild.
 - `blender/make_sailor_base.py`: makes `sailor_base.npz` and `sailor_skin.jpg`: an athletic man of 1.80 m from the MakeHuman base mesh and skin, both public domain (CC0). Only needed to change his build or face; the file says where to get the sources.
@@ -190,6 +194,8 @@ node tests/rooms.js              # online races: a room and a whole race over sl
 node tests/club.js 8123 en       # the club in a browser: every place can be walked to and opens (needs Playwright, and a web server on that port)
 node tests/map.js 8123 en        # the map in a browser: markers, flights, hands, unlocking and paying, a race and free sailing at a place, and no connection
 node tests/clubesc.js 8123       # the same with a captured mouse: every page gives the cursor back, and Esc leads straight back to the view
+node tests/load.js 8123          # loading: first and later visits, after an update, without a store, without workers, and when a file does not come
+node tests/files.js check        # the marks of the big files are up to date
 node tests/register.js           # accounts: merging two devices, points, clubs
 node tests/coins.js              # coins: what sailing pays, what is left after buying, two devices, other players' gear
 npx firebase-tools emulators:exec --project demo-catspaw "node tests/register.js"   # the same, and attacks on firestore.rules (needs Java)
@@ -200,7 +206,8 @@ To rebuild the models:
 
 ```
 blender --background --factory-startup --python blender/build_models.py -- blender   # or, after `pip install bpy pillow`: python3 blender/build_models.py -- blender
-node tests/pack.js
+node blender/squeeze.mjs
+node tests/files.js
 node tests/make_targets.js > js/targets.js
 ```
 
@@ -215,7 +222,7 @@ python3 build_club.py model shop; python3 build_club.py look alone st_door 32 96
 python3 build_club.py look house 32 960   # a picture, to check
 python3 build_club.py bake 224 256         # everything; bake shop 224 256 lights only the shop again, a quarter of an hour
                                            # bake new 144 176: only what was added or moved since lit_base.blend (a copy of an earlier lit.blend), and the ground
-python3 build_club.py export; node pack.mjs; python3 sky.py
+python3 build_club.py export; node pack.mjs; python3 sky.py; node ../../tests/files.js
 ```
 
 The textures, some of the props (life jackets, sofa, chairs, picnic tables, lamps, rocks and others), most plants of the garden and the sky of the club are from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com), all CC0. The old yacht photographs and charts on the walls of the shop are from the [Library of Congress](https://www.loc.gov), with no known restrictions on publication.
@@ -226,6 +233,7 @@ To rebuild the map (downloads about 2 GB of open data the first time, and keeps 
 pip install numpy scipy pillow rasterio shapely
 ATLAS_CACHE=some/folder python3 -I tools/atlas/build.py all       # or the names of single sheets, such as garda garda-w; cover: only the woods and towns
 node tools/atlas/table.js table.png; python3 tools/atlas/table.py table.png      # the map on the chart table
+node tests/files.js
 ```
 
 ## Map data

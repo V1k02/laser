@@ -118,7 +118,7 @@
     constructor(models) {
       this.models = models;
       const r = this.renderer = new THREE.WebGLRenderer({ canvas: $('sea'), antialias: true, powerPreference: 'high-performance' });
-      r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .92; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.autoClear = true;
+      r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .92; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.autoClear = true; r.debug.checkShaderErrors = /^(localhost|127\.)/.test(location.hostname);      // asking after every shader makes the start slower
       this.scale = Math.min(devicePixelRatio || 1, 2);
       this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(46, 1, .12, 6000);
       this.world = new World(r, this.scene); this.world.cam = this.cam; this.world.addCoast(models);
@@ -778,10 +778,10 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       requestAnimationFrame(t => this.frame(t));
       const dt = Math.min(.1, (now - this.last) / 1000), V = this.level; this.last = now; if (dt <= 0) return; window.Ashore?.sync(); if (window.Parts?.on || window.Shop.on) { (window.Shop.on ? window.Shop : window.Parts).frame(dt); return; }
       if (window.Atlas?.on) { window.Atlas.frame(dt); if (!$('brief').hidden && !$('regattas').hidden) this.brief(dt); this.pace(dt); return; }
-      if (window.Ashore?.on) { if (!$('brief').hidden && !$('regattas').hidden) this.brief(dt); window.Ashore.frame(dt); this.pace(dt); return; }
+      if (window.Ashore?.on) { if (!$('brief').hidden && !$('regattas').hidden) this.brief(dt); if (this.prime) { this.prime = false; this.draw(0, dt); } window.Ashore.frame(dt); this.pace(dt); return; }
       if (V && V.mode === 'watch' && !this.paused) { const all = dt * V.run.pace(dt), n = Math.ceil(all * 40); for (let k = 0; k < n; k++) this.advance(all / n); this.ran = all; }      // in small steps, so that the helm keeps up when it runs fast
       else this.advance(this.race && this.race.net ? this.race.net.due(this.race.t, this.acc) : this.paused || window.Replay.on && this.race && this.race.rec.over ? 0 : dt);
-      if (window.Replay.on) { this.race ? window.Replay.frame(dt) : window.Replay.close(); return; } if ($('site').hidden) this.draw(this.ran, dt);
+      if (window.Replay.on) { this.race ? window.Replay.frame(dt) : window.Replay.close(); return; } if ($('site').hidden && !window.Ashore?.waiting) this.draw(this.ran, dt);      // nothing to be seen behind the loading screen of the club
       if (this.cams.mode === 1 && this.mouse && !this.away && !this.home && (this.fc || 0) % 4 === 0) this.hover();      // the ropes move under a mouse that stands still
       this.pace(dt);
     }
@@ -817,7 +817,12 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
         while (k-- > 0) { const s = Math.random() < .5 ? 1 : -1, f = 1.0 + Math.random() * .8, w = .30 + (1.8 - f) * .35, v = .7 + Math.random() * 1.6 * (.5 + b.spray); this.world.emit(b.x + sh * f + ch * s * w, b.y + .10, b.z - ch * f + sh * s * w, sh * b.u * .7 + ch * s * v, .7 + Math.random() * 2.0 * (.4 + b.spray), -ch * b.u * .7 + sh * s * v); }
       }
     }
+    /** While the player is at the club: makes the shaders of the water and the boats, a little at a time, and draws them once under the next picture, so that setting sail does not stutter. */
+    async warm() {
+      if (this.warmed) return; this.warmed = true; const R = this.renderer, all = [...this.scene.children]; for (const o of all) { R.compile(o, this.cam, this.scene); await new Promise(r => setTimeout(r, 30)); } try { await R.compileAsync(this.scene, this.cam); } catch (e) { /* then when they are first drawn */ } this.prime = !!window.Ashore?.on;
+    }
     draw(run, dt) {
+      if (!this.warmed) { this.warmed = true; this.renderer.compile(this.scene, this.cam); }      // all shaders side by side, not each when its turn comes
       const m = this.me, boats = [m, ...this.others()];
       this.view.update(m, run || 1e-4, true); this.rivals.forEach((r, i) => r.gone || r.view.update(r.b, run || 1e-4, Math.hypot(r.b.x - m.x, r.b.z - m.z) < 70 || (this.fc + i) % 3 === 0));
       for (const f of this.floats) { f.o.position.set(f.x, this.sea.height(f.x, f.z) - .05, f.z); f.o.rotation.set((this.sea.height(f.x, f.z + .6) - this.sea.height(f.x, f.z - .6)) * -.5, 0, .05 * Math.sin(this.time * 1.1 + f.x)); }

@@ -1,15 +1,15 @@
-// Squeezes what pack.py wrote: geometry into one meshopt stream, pictures into WebP in two sizes. NODE_PATH-free: CLUB_NPM is a folder with sharp and meshoptimizer installed.
+// Squeezes what pack.py wrote: geometry with ../squeeze.mjs, pictures into WebP in two sizes. Run `node tests/files.js` afterwards. NODE_PATH-free: CLUB_NPM is a folder with sharp and meshoptimizer installed.
 import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path'; import { gzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
-const req = createRequire(path.join(process.env.CLUB_NPM, 'x.js')), sharp = req('sharp'), { MeshoptEncoder } = await import(pathToFileURL(req.resolve('meshoptimizer')).href);
+import { club } from '../squeeze.mjs';
+const req = createRequire(path.join(process.env.CLUB_NPM, 'x.js')), sharp = req('sharp'), { MeshoptEncoder, MeshoptDecoder } = await import(pathToFileURL(req.resolve('meshoptimizer')).href);
 const RAW = path.join(process.env.CLUB_OUT, 'raw'), L = JSON.parse(fs.readFileSync(path.join(RAW, 'list.json'))), D = L.dest, only = process.argv[2];
 fs.mkdirSync(path.join(D, 'hi'), { recursive: true }); fs.mkdirSync(path.join(D, 'lo'), { recursive: true });
 
 if (!only || only === 'mesh') {
-  await MeshoptEncoder.ready; for (const [man, name] of [[L.man, 'club'], [L.store, 'shop']]) { const out = []; let at = 0; const SZ = { p: 8, n: 4, u: 4, c: 4, l: 4, v: 4 }, sum = {}, tot = [0, 0];
-  const put = (b, k) => { const o = at; out.push(b); at += b.length; sum[k] = (sum[k] || 0) + b.length; return [o, b.length]; };
+  await MeshoptEncoder.ready; await MeshoptDecoder.ready; for (const [man, name] of [[L.man, 'club'], [L.store, 'shop']]) { const list = [], SZ = { p: 8, n: 4, u: 4, c: 4, l: 4, v: 4 }, tot = [0, 0];
   for (const m of man.meshes) {
     const b = fs.readFileSync(path.join(RAW, m.name + '.bin')); let o = 0; const A = {}; for (const k of ['p', 'n', 'u', 'c', 'l', ...(m.lm ? ['v'] : [])]) { A[k] = new Uint8Array(b.subarray(o, o + m.nv * SZ[k])); o += m.nv * SZ[k]; }
-    let I = new Uint32Array(b.buffer.slice(b.byteOffset + o, b.byteOffset + o + m.nt * 12)); m.at = {};
+    let I = new Uint32Array(b.buffer.slice(b.byteOffset + o, b.byteOffset + o + m.nt * 12));
     const coarse = (a, w, n, size, step) => { const q = new Uint16Array(a.buffer, 0, a.length / 2); for (let k = 0; k < n; k++) if (size[k] / 65535 < step) { for (let i = k; i < q.length; i += w) q[i] = Math.round(q[i] / 65535 * size[k] / step); size[k] = 65535 * step; } };
     coarse(A.p, 4, 3, m.size, .0006); if (m.us) coarse(A.u, 2, 2, m.us, m.mat.startsWith('props') ? 1 / 12000 : 1 / 1800);      // finer than this cannot be seen, and small numbers pack better
     if (m.lm) delete A.l; if (m.mat === 'ground') delete A.u;
@@ -17,10 +17,10 @@ if (!only || only === 'mesh') {
     const same = new Map(), all = Object.values(A).map(a => [a, a.length / m.nv]); I = I.map(i => { const key = all.map(([a, w]) => String.fromCharCode(...a.subarray(i * w, i * w + w))).join(''); let j = same.get(key); if (j === undefined) same.set(key, j = i); return j; });      // points that became equal are one point
     { const T = []; for (let i = 0; i < I.length; i += 3) if (I[i] !== I[i + 1] && I[i + 1] !== I[i + 2] && I[i] !== I[i + 2]) T.push(I[i], I[i + 1], I[i + 2]); I = Uint32Array.from(T); m.nt = I.length / 3; }
     const [map, n] = MeshoptEncoder.reorderMesh(I, true, true); m.nv = n; tot[0] += n; tot[1] += m.nt;
-    for (const k in A) { const s = SZ[k], q = new Uint8Array(n * s); for (let i = 0; i < map.length; i++) if (map[i] < n) q.set(A[k].subarray(i * s, i * s + s), map[i] * s); m.at[k] = put(MeshoptEncoder.encodeGltfBuffer(q, n, s, 'ATTRIBUTES'), k); }
-    const w = n > 65535 ? 4 : 2, ix = w === 2 ? new Uint8Array(Uint16Array.from(I).buffer) : new Uint8Array(I.buffer); m.w = w; m.at.i = put(MeshoptEncoder.encodeGltfBuffer(ix, m.nt * 3, w, 'TRIANGLES'), 'i');
+    for (const k in A) { const s = SZ[k], q = new Uint8Array(n * s); for (let i = 0; i < map.length; i++) if (map[i] < n) q.set(A[k].subarray(i * s, i * s + s), map[i] * s); A[k] = q; }
+    const w = n > 65535 ? 4 : 2, T = w === 4 ? I : Uint16Array.from(I), turned = new Uint8Array(T.byteLength); MeshoptDecoder.decodeIndexBuffer(turned, T.length, w, MeshoptEncoder.encodeGltfBuffer(new Uint8Array(T.buffer), T.length, w, 'TRIANGLES')); list.push({ m, A, I: w === 4 ? new Uint32Array(turned.buffer) : new Uint16Array(turned.buffer) });      // this turns the corners of every triangle so that they pack better
   }
-  fs.writeFileSync(path.join(D, name + '.bin.gz'), gzipSync(Buffer.concat(out), { level: 9 })); fs.writeFileSync(path.join(D, name + '.json'), JSON.stringify(man)); console.log(name + '.bin', at, tot, sum, name + '.json', JSON.stringify(man).length); }
+  const { at, bin } = club(list), z = gzipSync(bin, { level: 9 }); man.at = at; fs.writeFileSync(path.join(D, name + '.bin'), z); fs.writeFileSync(path.join(D, name + '.json'), JSON.stringify(man)); console.log(name + '.bin', z.length, tot); }
 }
 if (!only || only === 'tex') {
   const BIG = new Set(['Grass004', 'gravel_floor_02', 'concrete_floor_02', 'rough_wood', 'clay_roof_tiles_03', 'large_sandstone_blocks_01', 'wood_floor', 'wood_planks', 'weathered_brown_planks', 'shop_cabinet']), webp = (q, x = {}) => ({ quality: q, effort: 6, smartSubsample: true, ...x });
@@ -45,9 +45,4 @@ if (!only || only === 'tex') {
   for (const k of ['in', 'out', 'store']) { const f = path.join(RAW, `lm_${k}.png`), b = await sharp(f).webp({ quality: 92, effort: 6, smartSubsample: true }).toBuffer(); fs.writeFileSync(path.join(D, `light_${k}.webp`), b); }
   fs.writeFileSync(path.join(D, 'paths.webp'), await sharp(L.mask).webp({ quality: 88, smartSubsample: true }).toBuffer());
   for (const d of ['hi', 'lo']) { let s = 0; for (const f of fs.readdirSync(path.join(D, d))) s += fs.statSync(path.join(D, d, f)).size; console.log(d, s); }
-}
-{                                                                     // how much there is to load, for the progress bar
-  const f = path.join(D, 'club.json'), man = JSON.parse(fs.readFileSync(f)), size = q => fs.statSync(path.join(D, q)).size, late = new Set(['props2_c', 'props2_n', ...Object.values(L.store.mats).flatMap(m => [m.map && m.map + '_c', m.nor && m.nor + '_n'])]);
-  const all = d => fs.readdirSync(path.join(D, d)).filter(q => !late.has(q.slice(0, -5))).reduce((s, q) => s + size(d + '/' + q), 0); console.log('the shop adds', size('shop.bin.gz') + size('light_store.webp') + [...late].filter(Boolean).reduce((s, q) => s + size('hi/' + q + '.webp'), 0));
-  man.sizes = { mesh: ['club.bin.gz', 'light_in.webp', 'light_out.webp', 'paths.webp'].reduce((s, q) => s + size(q), 0), hi: all('hi'), lo: all('lo') }; fs.writeFileSync(f, JSON.stringify(man)); console.log(man.sizes);
 }

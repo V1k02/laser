@@ -260,7 +260,7 @@
   /** The game is at its main menu. Shows the club if it is wanted, loading it the first time. */
   async function arrive(g) {
     G = g; if (!booted) { booted = true; menu(); hands(); } if (!wanted(g) || gone) return choice(); if (on) { dirty = Object.keys(S.boards); return; } if (ready) return enter(); document.body.classList.add('ashoring'); wait(!covered(), 0); $('csimple').focus({ preventScroll: true });
-    try { await Marina.load(g, p => { if (!$('cwait').hidden) wait(true, p); }); if (!ready) { ready = true; floor(S.man.walk); things(); setTimeout(() => Marina.stock().then(unlock, e => console.warn('shop:', e)), 400); window.Relief.make(S, S.man.boards.Table_map).then(T => { relief = T; T.pins(G); paint('Table_map'); }, e => console.warn('map:', e)); } enter(); }
+    try { await Marina.load(g, p => { if (!$('cwait').hidden) wait(true, p); }); if (!ready) { ready = true; floor(S.man.walk); things(); setTimeout(() => Marina.stock().then(unlock, e => console.warn('shop:', e)), 100); window.Relief.make(S, S.man.boards.Table_map).then(T => { relief = T; T.pins(G); paint('Table_map'); }, e => console.warn('map:', e)); setTimeout(() => G.warm(), 2500); } enter(); }
     catch (e) { console.warn('club:', e); gone = true; choice(); }
   }
   function leave() { if (on) Marina.sleep(); on = false; surface(); edge = 0; stop(); sync(); list(false); winds(false); wait(false); over(null); document.body.classList.remove('club', 'ashoring'); $('club').hidden = true; }
@@ -274,5 +274,5 @@
   }
   function frame(dt) { sync(); if (covered()) { dirty = Object.keys(S.boards); return; } if (dirty.length) paint(dirty.pop()); const still = !$('settings').hidden || !$('card').hidden; if (still) stop(); move(dt); furnish(); ambient(dt); if ((tick += dt) > 20) { tick = 0; paint('Clock'); } Marina.draw(dt); if (!dip) return pins(); if (dip.way > 0 && dip.k >= 1 && (window.Atlas.ready || dip.t > 5)) { window.Atlas.veil(750); window.Atlas.open(G); } }
 
-  window.Ashore = { back: rise, get dip() { return dip; }, wanted, get on() { return on; }, me, arrive, leave, choice, dress, frame, sync, key, paint, get things() { return THINGS; }, use: id => choose(THINGS.find(t => t.id === id)), route };
+  window.Ashore = { back: rise, get dip() { return dip; }, wanted, get on() { return on; }, get waiting() { return !$('cwait').hidden; }, me, arrive, leave, choice, dress, frame, sync, key, paint, get things() { return THINGS; }, use: id => choose(THINGS.find(t => t.id === id)), route };
 })();

@@ -1,0 +1,6 @@
+// node tests/files.js           writes the marks and sizes of the big files into js/files.js; run it after any of them has changed
+// node tests/files.js check     says whether they are right
+const fs = require('fs'), path = require('path'), crypto = require('crypto'), root = path.join(__dirname, '..'), F = path.join(root, 'js/files.js'), list = [];
+const walk = d => { for (const e of fs.readdirSync(path.join(root, d), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) e.isDirectory() ? walk(d + '/' + e.name) : list.push(d + '/' + e.name); }; list.push('js/models.bin'); walk('club'); walk('atlas');
+const sums = Object.fromEntries(list.map(f => { const b = fs.readFileSync(path.join(root, f)); return [f, crypto.createHash('sha256').update(b).digest('hex').slice(0, 8) + b.length]; })), src = fs.readFileSync(F, 'utf8'), re = /const SUMS = \{[^]*?\};\n/, line = 'const SUMS = {\n' + Object.entries(sums).map(([f, s]) => `    '${f}': '${s}'`).join(',\n') + '\n  };\n';
+if (process.argv[2] === 'check') { const ok = src.match(re)[0] === line; console.log(ok ? `files: ${list.length} marks ok` : 'files: run node tests/files.js'); process.exit(ok ? 0 : 1); } fs.writeFileSync(F, src.replace(re, () => line)); console.log(list.length, 'files');

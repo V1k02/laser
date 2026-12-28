@@ -13,8 +13,17 @@
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@500;600&display=swap">
+<link rel="preload" href="fonts/barlow-semi-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/barlow-600.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url(fonts/barlow-500-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url(fonts/barlow-500.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url(fonts/barlow-600-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url(fonts/barlow-600.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:600;font-display:swap;src:url(fonts/barlow-semi-600-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:600;font-display:swap;src:url(fonts/barlow-semi-600.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:700;font-display:swap;src:url(fonts/barlow-semi-700-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:700;font-display:swap;src:url(fonts/barlow-semi-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{color-scheme:light;--cloth:#f3f1ea;--ink:#102d38;--dim:#49616a;--sea:#0f5a68;--red:#c93a16;--head:"Barlow Semi Condensed","Arial Narrow",sans-serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -402,7 +411,7 @@ body.tuning #club>*{visibility:hidden}
 #cwinds{position:absolute;left:50%;bottom:calc(var(--b) + 18px);transform:translateX(-50%);width:min(440px,calc(100vw - 28px));padding:14px;color:var(--ink);display:grid;gap:10px}#cwinds h2{margin:0;font:700 24px/1 var(--head)}
 #cwindset{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}#cwindset button{display:grid;align-content:center;min-height:54px;padding:4px 2px;background:#e3e4dd;font-size:15px;line-height:1.15}#cwindset span{font-size:13px;font-weight:500}#cwindset [aria-checked=true]{background:var(--sea);color:#fff}#cwindok{background:var(--sea);color:#fff;min-height:44px}#cwindok:hover{background:#0b4854}#cwinds:not([hidden])~#cuse{display:none}
 #cfade{position:absolute;inset:0;background:#0d2f38;opacity:0;pointer-events:none;transition:opacity .36s}#cfade.on{opacity:1}
-#cwait{position:fixed;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;color:#fff;background:linear-gradient(rgba(9,44,55,.80),rgba(9,44,55,.92))}#cwait strong{font:700 clamp(54px,11vw,96px)/.95 var(--head);letter-spacing:-.02em}#cwait p{margin:0;font-size:18px}
+#cwait{position:fixed;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;color:#fff;background:linear-gradient(#0d4754,#092f3b)}#cwait strong{font:700 clamp(54px,11vw,96px)/.95 var(--head);letter-spacing:-.02em}#cwait p{margin:0;font-size:18px}
 #cwaitbar{width:min(300px,70vw);height:6px;border-radius:3px;background:rgba(255,255,255,.22);overflow:hidden}#cwaitbar::after{content:"";display:block;height:100%;width:var(--v,0%);background:#ff8a5c;transition:width .2s}
 #csimple{margin-top:10px;min-height:44px;background:none!important;color:#fff;text-decoration:underline;text-underline-offset:5px;font-size:16px}
 #setui p{margin:6px 0 0;color:var(--dim);font-size:15px}#setmenu{margin-bottom:16px}#setmenu p{margin:8px 0 0;color:var(--dim)}
@@ -410,7 +419,11 @@ body.tuning #club>*{visibility:hidden}
 @media(max-height:500px){#clist{grid-template-columns:repeat(3,minmax(120px,1fr))}#cuse,#cwinds{bottom:calc(var(--b) + 4px)}#cwinds{padding:10px}#cuse{min-height:46px}}
 @media(prefers-reduced-motion:reduce){#club *,#cwait *{transition:none!important}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/SkeletonUtils.js">
 </head>
 <body class="home">
 <canvas id="sea" aria-label="3D view of your dinghy at sea. Drag to look around, scroll to zoom."></canvas>
@@ -529,12 +542,13 @@ body.tuning #club>*{visibility:hidden}
 
 <div id="load"><h1>Catspaw</h1><p id="stage">Rigging the boat…</p></div>
 
+<script src="js/unpack.js"></script>
+<script src="js/files.js"></script>
 <script src="js/sk.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/physics.js"></script>
 <script src="js/keys.js"></script>
 <script src="js/targets.js"></script>
-<script src="js/models.js"></script>
 <script src="js/world.js"></script>
 <script src="js/rig.js"></script>
 <script src="js/races.js"></script>
@@ -560,15 +574,14 @@ body.tuning #club>*{visibility:hidden}
 <script type="module">
 const stage = document.getElementById('stage');
 try {
-  const [THREE, { GLTFLoader }, { clone }] = await Promise.all([import('three'), import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js')]);
+  const [THREE, { GLTFLoader }, { clone }, boats] = await Promise.all([import('three'), import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js'), Files.first.boats]);
   window.THREE = THREE;
   stage.textContent = tr`Launching…`;
-  const bytes = Uint8Array.from(atob(window.MODELS_GLB), c => c.charCodeAt(0)); window.MODELS_GLB = null;
-  const gltf = await new GLTFLoader().parseAsync(bytes.buffer, ''), models = { cloneSkinned: clone };
+  const gltf = await new GLTFLoader().parseAsync(boats.buffer, ''), models = { cloneSkinned: clone };
   for (const o of [...gltf.scene.children]) models[o.name] = o;
-  try { await Promise.race([document.fonts.load('700 40px "Barlow Semi Condensed"'), new Promise(r => setTimeout(r, 1500))]); } catch (e) { /* fallback font is fine */ }
+  try { await Promise.race([Promise.all(['700 40px "Barlow Semi Condensed"', '600 40px "Barlow Semi Condensed"', '600 40px Barlow', '500 40px Barlow'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1500))]); } catch (e) { /* fallback font is fine */ }
   window.game = new Game(models); Online.boot(window.game); if (!window.claude?.hot?.data?.pos) game.goHome(); else document.body.classList.remove('home'); Rooms.boot(window.game);
-  document.getElementById('load').remove();
+  document.getElementById('load').remove(); setTimeout(Files.tidy, 30000);
 } catch (e) {
   console.error(e);
   stage.textContent = tr`The 3D view could not start. It needs WebGL 2 and a connection to load Three.js.` + ' ' + e.message;

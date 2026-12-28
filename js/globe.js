@@ -5,9 +5,9 @@
 /** Reads the files of atlas/: a picture and, packed, the heights, the depths and the distance to the shore. js/shores.js uses them too. */
 window.Sheets = (() => {
   'use strict';
-  const url = f => new URL('atlas/' + f, document.baseURI).href; let man = null;
+  let man = null;
   const ungzip = async b => b[0] === 31 && b[1] === 139 ? new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : b;
-  const file = async f => { const r = await fetch(url(f)); if (!r.ok) throw new Error(f + ' ' + r.status); return r.blob(); };
+  const file = async f => new Blob([await window.Files.get('atlas/' + f)]);
   /** The numbers of a sheet: heights in metres, depths in metres, and the distance to the shore in pixels of the picture times four, plus 128. */
   function numbers(m, b) {
     const [gw, gh] = m.g, [sw, sh] = m.s, n = gw * gh, h = new Float32Array(n), d = new Float32Array(n), sd = new Uint8Array(sw * sh);
@@ -163,7 +163,7 @@ window.Globe = { start() {
 
   /* ---------- the frame it lies in ---------- */
   async function frame3() {
-    const g = S.frame = new THREE.Group(), [a, b, c, d] = man.world.box, w = c - a, h = d - b, T = .021, U = .016; S.scene.add(g); const tex = async (f, sr, rx, ry) => { const i = await createImageBitmap(await (await fetch(new URL(`club/${S.small ? 'lo' : 'hi'}/${f}.webp`, document.baseURI))).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(i); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; if (sr) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
+    const g = S.frame = new THREE.Group(), [a, b, c, d] = man.world.box, w = c - a, h = d - b, T = .021, U = .016; S.scene.add(g); const tex = async (f, sr, rx, ry) => { const i = await createImageBitmap(new Blob([await window.Files.get(`club/${S.small ? 'lo' : 'hi'}/${f}.webp`)]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(i); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; if (sr) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
     const oak = new THREE.MeshStandardMaterial({ color: 0x9a6238, roughness: .42 }), table = new THREE.MeshStandardMaterial({ color: 0x5b3d28, roughness: .6 }), brass = new THREE.MeshStandardMaterial({ color: 0xc79a4a, roughness: .30, metalness: .85, envMap: S.game.world.env, envMapIntensity: .9 });
     Promise.all([tex('oak_wood_planks_c', true, 1, 1), tex('dark_wood_c', true, 3, 2)]).then(([o, t]) => { oak.map = o; oak.color.set(0xc08a5a); oak.needsUpdate = true; table.map = t; table.color.set(0xa89080); table.needsUpdate = true; }).catch(() => {});
     const beam = (x, z, l, turn) => { const s = new THREE.Shape(); s.moveTo(0, -.03); s.lineTo(0, U * .62); s.lineTo(T * .16, U); s.lineTo(T * .84, U); s.lineTo(T, U * .62); s.lineTo(T, -.03); const e = new THREE.ExtrudeGeometry(s, { depth: l, bevelEnabled: false }); const p = e.attributes.position, uv = e.attributes.uv; for (let i = 0; i < p.count; i++) { const k = p.getZ(i) / l, m = k < .5 ? T - p.getX(i) : -(T - p.getX(i)); void m; const cut = p.getX(i); p.setZ(i, k < .5 ? T - cut : l - T + cut); uv.setXY(i, (p.getX(i) + p.getY(i)) * 9, p.getZ(i) * 2.2); } e.computeVertexNormals(); const o = new THREE.Mesh(e, oak); o.position.set(x, 0, z); o.rotation.y = turn; g.add(o); return o; };
