@@ -39,7 +39,7 @@ window.Globe = { start() {
     float depth(vec2 q){ return texture2D(uH, q).g; }
     vec3 rip(vec4 r, vec2 q){ vec2 p = r.xy + q * r.zw; vec4 a = texture2D(uN, p + uT * vec2(.011, .017)), b = texture2D(uN, p * 1.31 + vec2(.4, .1) - uT * vec2(.013, -.006)); return vec3(a.ba + b.ba - 1., a.g * b.r); }
     /* single glints that light up and go out, a few in every step of the ripples */
-    float glint(vec2 p){ vec2 i = floor(p), f = fract(p) - .5; float a = fract(sin(dot(mod(i, 512.), vec2(12.98, 78.23))) * 4375.85), b = fract(a * 57.31); float d = length(f - (vec2(a, b) - .5) * .55); return smoothstep(.24, .02, d) * pow(.5 + .5 * sin(uT * (1.2 + a * 2.6) + b * 40.), 22.); }
+    float glint(vec2 p){ vec2 i = floor(p), f = fract(p) - .5; float a = fract(sin(dot(mod(i, 512.), vec2(12.98, 78.23))) * 4375.85), b = fract(a * 57.31); float d = length(f - (vec2(a, b) - .5) * .55); return smoothstep(.24, .02, d) * pow(max(0., .5 + .5 * sin(uT * (1.2 + a * 2.6) + b * 40.)), 22.); }
     void main(){
       vec2 h0 = (vUv - uHole.xy) / uHole.zw; if (uHole.z > 0. && min(min(h0.x, 1. - h0.x), min(h0.y, 1. - h0.y)) > .125) discard;
       float al = uShow; if (uRim > 0.) { vec2 e = min(vUv, 1. - vUv); al *= smoothstep(.0, uRim, min(e.x, e.y)); if (al < .004) discard; }
@@ -62,7 +62,7 @@ window.Globe = { start() {
         vec3 through = exp(-k * vec3(4.4, 1.05, .74)), deep = mix(vec3(.010, .155, .215), vec3(.004, .036, .092), 1. - exp(-k * .62)) * uHue;
         vec3 w = bed * through * vec3(.86, 1.02, 1.0) + deep * (1. - through) * (1. + n.x * .16 * uLive);
         w *= mix(vec3(1.), uAmb * 1.32 + uSunC * (.06 + .16 * sun), uA);
-        float fr = .025 + .55 * pow(1. - max(0., dot(-v, N)), 4.); vec3 r = reflect(v, N), air = mix(vec3(.50, .66, .78), vec3(.86, .90, .90), smoothstep(.2, 1., r.x * -.45 + r.z * -.5 + .3)); if (uA > 0.) air = mix(air, mix(uSkyLo, uSkyHi, smoothstep(.0, .50, r.y)) + uGlC * .32 * pow(max(0., dot(r, uGl)), 18.), uA); w = mix(w, air, fr * mix(.62, 1.15, uA) * mix(.45, 1., uLive));
+        float fr = .025 + .55 * pow(1. - clamp(dot(-v, N), 0., 1.), 4.); vec3 r = reflect(v, N), air = mix(vec3(.50, .66, .78), vec3(.86, .90, .90), smoothstep(.2, 1., r.x * -.45 + r.z * -.5 + .3)); if (uA > 0.) air = mix(air, mix(uSkyLo, uSkyHi, smoothstep(.0, .50, r.y)) + uGlC * .32 * pow(max(0., dot(r, uGl)), 18.), uA); w = mix(w, air, fr * mix(.62, 1.15, uA) * mix(.45, 1., uLive));
         w *= 1. - .20 * gust; float sp = pow(max(0., dot(N, normalize(uSunD - v))), 420.) * (.35 + 1.4 * gust), wide = pow(max(0., dot(N, normalize(uSunD - v))), 26.);
         w += vec3(1., .93, .78) * (sp * 1.5 * uLive + wide * .07 * uLive) * (1. - uA);
         if (uA > 0.) {      // the path of the sun, or of the moon: a glow, and glints in it
