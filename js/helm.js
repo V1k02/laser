@@ -13,7 +13,7 @@
     x: 0, grab: 0, held: false, used: false, glow: 0, key: '', quiet: matchMedia('(prefers-reduced-motion: reduce)').matches,
     /** The thumb. Taken near the grip it does not jump; anywhere else on the dial the grip comes to the thumb. */
     attach(game, pad) {
-      const at = e => { const r = pad.getBoundingClientRect(); return (e.clientX - r.left - r.width / 2) / (REACH * Helm.size()); };
+      const at = e => { const r = pad.getBoundingClientRect(); return (e.clientX - r.left - r.width / 2) / (REACH * Helm.size() * r.width / (pad.offsetWidth || r.width)); };
       const put = v => { Helm.to = clamp(v, -1, 1); game.pad = Math.abs(Helm.to) < REST ? undefined : curve(Helm.to); };
       let id = null;
       pad.addEventListener('pointerdown', e => {

@@ -106,7 +106,7 @@
   /* lines that can look after themselves; touching one by hand takes it back */
   const AUTO = { sheet: 'autoSheet', vang: 'autoVang', cunningham: 'autoCunningham', outhaul: 'autoOuthaul', hike: 'autoHike' };
   /* what the player can change about the screen; null means pick by screen size */
-  const UI = { gfx: 'auto', sharp: 100, shadow: true, mirror: true, style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, look: 'turn', club: null, hide: ['route'], keys: {}, signs: {}, v: 2 };      // v: settings from before the arrows were off by default have none
+  const UI = { gfx: 'auto', sharp: 100, shadow: true, mirror: true, style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, look: 'turn', club: null, hide: ['route'], lay: null, keys: {}, signs: {}, v: 2 };      // v: settings from before the arrows were off by default have none
   const GFX = { low: { sharp: 50, shadow: false, mirror: false }, medium: { sharp: 70, shadow: true, mirror: true }, high: { sharp: 100, shadow: true, mirror: true } };
   const WINDS = [[6, tr`Light#wind`], [11, tr`Steady#wind`], [16, tr`Fresh#wind`], [21, tr`Strong#wind`]];
   const PARTS = [...CONTROLS.map(c => [c.id, c.name]), ['guide', tr`Set for me`], ['air', tr`Wind dial`], ['cuts', tr`Sail from above`], ['details', tr`Speed details`], ['route', tr`Yellow arrows in races`]];
@@ -171,7 +171,7 @@
       $('setmenu').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; this.ui.club = b.dataset.v === '1'; this.applyUI(); this.save(); window.Ashore?.choice(); });
       $('setshow').innerHTML = PARTS.map(([k, n]) => `<label class="p-${k}"><input type="checkbox" data-part="${k}">${n}</label>`).join('');
       for (const k of ['size', 'rope', 'pad', 'solid']) $('u-' + k).addEventListener('input', e => { this.ui[k] = +e.target.value; this.applyUI(); });
-      $('setui').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; this.ui[b.dataset.k] = b.dataset.k === 'flip' ? b.dataset.v === '1' : b.dataset.v; this.applyUI(); });
+      $('setui').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k, v = k === 'flip' ? b.dataset.v === '1' : b.dataset.v; if (k === 'flip' && v !== this.ui.flip) window.Arrange.mirror(this); this.ui[k] = v; this.applyUI(); }); $('setlay').onclick = () => window.Arrange.open(this);
       $('setshow').addEventListener('change', e => { const k = e.target.dataset.part, h = new Set(this.ui.hide); e.target.checked ? h.delete(k) : h.add(k); this.ui.hide = [...h]; if (this.line && h.has(this.line.id)) this.stowRope(); this.applyUI(); });
       $('reset').onclick = () => this.resetTab();
       const tabs = [...$('settabs').children]; $('settabs').onclick = e => { const b = e.target.closest('[role=tab]'); if (b) this.showTab(b.id.slice(2)); };
@@ -194,7 +194,7 @@
     }
     /** Reset touches only the section on show. */
     resetTab() {
-      const keys = { gfx: ['gfx', 'sharp', 'shadow', 'mirror'], ctl: ['style', 'size', 'rope', 'pad', 'solid', 'flip', 'look'], show: ['hide', 'club'] }[this.tab];
+      const keys = { gfx: ['gfx', 'sharp', 'shadow', 'mirror'], ctl: ['style', 'size', 'rope', 'pad', 'solid', 'flip', 'look'], show: ['hide', 'lay', 'club'] }[this.tab]; if (this.tab === 'ctl' && this.ui.flip) window.Arrange.mirror(this);
       if (this.tab === 'keys') { Keys.ask(null); Keys.load({}); Keys.changed(); return; }
       if (keys) { for (const k of keys) this.ui[k] = k === 'hide' ? [...UI.hide] : UI[k]; this.applyUI(); if (this.tab === 'show') window.Ashore?.choice(); return; }
       for (const e of $('p-sail').querySelectorAll('[type=checkbox]')) { e.checked = e.id === 'a-hike' || e.id === 'a-coach' || e.id === 'a-rules'; e.dispatchEvent(new Event('change')); }
@@ -234,14 +234,14 @@
     }
     applyUI() {
       this.applyGfx(); this.showGfx();
-      const u = this.ui, small = this.small.matches, v = { style: u.style ?? (small ? 'compact' : 'full'), size: u.size ?? (small ? 90 : 100), rope: u.rope ?? (small ? 80 : 100), pad: u.pad, solid: u.solid, flip: u.flip, look: u.look }, S = document.body.style, C = document.body.classList;
+      const u = this.ui, small = this.small.matches, off = k => !window.Arrange.on && u.hide.includes(k), v = { style: u.style ?? (small ? 'compact' : 'full'), size: u.size ?? (small ? 90 : 100), rope: u.rope ?? (small ? 80 : 100), pad: u.pad, solid: u.solid, flip: u.flip, look: u.look }, S = document.body.style, C = document.body.classList;
       for (const [k, n] of [['size', '--k'], ['rope', '--p'], ['pad', '--g'], ['solid', '--o']]) { S.setProperty(n, v[k] / 100); $('u-' + k).value = v[k]; $('o-' + k).textContent = v[k] + '%'; }
       C.toggle('compact', v.style === 'compact'); C.toggle('flip', v.flip);
       for (const b of document.querySelectorAll('#setui [data-k]')) b.setAttribute('aria-checked', b.dataset.v === (b.dataset.k === 'flip' ? (v.flip ? '1' : '0') : v[b.dataset.k]));
       const club = window.Ashore?.wanted(this); for (const b of document.querySelectorAll('#setmenu [data-k]')) b.setAttribute('aria-checked', b.dataset.v === (club ? '1' : '0'));
       for (const e of document.querySelectorAll('[data-part]')) e.checked = !u.hide.includes(e.dataset.part);
-      for (const c of CONTROLS) $('c-' + c.id).hidden = u.hide.includes(c.id); $('guide').hidden = u.hide.includes('guide'); for (const k of ['air', 'cuts', 'details']) C.toggle('no-' + k, u.hide.includes(k));
-      (small || u.hide.includes('air') ? $('windhome') : $('chart')).before($('windset'));
+      for (const c of CONTROLS) $('c-' + c.id).hidden = off(c.id); $('guide').hidden = off('guide'); C.toggle('no-details', u.hide.includes('details')); for (const k of ['air', 'cuts', 'speed', 'pull', 'chart', 'tiller', 'clock', 'nav', 'words']) C.toggle('no-' + k, off(k));
+      if (small || off('air')) $('windhome').before($('windset')); else $('windbox').append($('windset')); window.Arrange.apply(this);
     }
     /* ---------- training: explain, show, try ---------- */
     /** The map of the destinations, over the menu. id: a place to fly to. */
@@ -383,8 +383,8 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       $('menu').onclick = () => this.menu(!$('more').classList.contains('open'));
       /* on a phone the wind setting moves into Settings, out of the way of the ropes */
       this.small = matchMedia('(max-width:600px),(max-height:500px)'); this.small.addEventListener('change', () => this.applyUI());
-      const cord = $('cord'), haul = e => { const y = e.clientY - cord.getBoundingClientRect().top; this.setCtl(this.line.id, (y - this.line.grab - this.run()[0]) / this.run()[1]); };
-      cord.addEventListener('pointerdown', e => { const L = this.line; if (!L) return; e.preventDefault(); cord.setPointerCapture(e.pointerId); L.pin = true; const y = e.clientY - cord.getBoundingClientRect().top - this.gripY(); L.grab = Math.abs(y) < 44 ? y : 0; L.held = true; haul(e); });
+      const cord = $('cord'), down = e => { const r = cord.getBoundingClientRect(); return (e.clientY - r.top) * cord.clientHeight / (r.height || 1); }, haul = e => { const y = down(e); this.setCtl(this.line.id, (y - this.line.grab - this.run()[0]) / this.run()[1]); };
+      cord.addEventListener('pointerdown', e => { const L = this.line; if (!L) return; e.preventDefault(); cord.setPointerCapture(e.pointerId); L.pin = true; const y = down(e) - this.gripY(); L.grab = Math.abs(y) < 44 ? y : 0; L.held = true; haul(e); });
       cord.addEventListener('pointermove', e => { if (this.line && this.line.held) haul(e); });
       for (const k of ['pointerup', 'pointercancel']) cord.addEventListener(k, () => { if (this.line) this.line.held = false; });
       cord.addEventListener('wheel', e => { e.preventDefault(); if (this.line) this.setCtl(this.line.id, this.me.ctl[this.line.id] + e.deltaY * .0006); }, { passive: false });
@@ -396,6 +396,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       $('pause').onclick = () => this.setPause(!this.paused); $('righting').onclick = () => this.me.rightUp();
       $('guide').onclick = () => { const g = P.rigGuide(this.me.tws * KN, this.me.twa, this.me.rig); for (const k in g) this.me.ctl[k] = g[k]; this.me.ctl.sheet = this.me.idealSheet(); };
       addEventListener('keydown', e => {
+        if (window.Arrange.on) { window.Arrange.key(e); return; }
         if (e.ctrlKey || e.metaKey || e.altKey) return; if (!e.target.closest?.('input,select,textarea')) Keys.learn(e);
         if (e.code === 'Space' && e.target.closest?.('button,input')) return; if (e.code === 'Escape' && e.repeat) return;      // one press, one step back
         if (window.Parts?.on) { window.Parts.key(e); return; }
@@ -559,7 +560,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const h = window.claude && window.claude.hot; if (h && h.data && h.data.ctl) s = h.data;
       if (s.ctl) for (const k in this.me.ctl) if (typeof s.ctl[k] === typeof this.me.ctl[k]) this.me.ctl[k] = s.ctl[k];
       if (s.pos) { [this.me.x, this.me.z, this.me.heading, this.me.u] = s.pos; const sh = this.me.ctl.sheet; this.me.settle(this.wind.from); this.me.ctl.sheet = sh; }
-      if (s.ui) for (const k in UI) if (k in s.ui) this.ui[k] = s.ui[k]; if (!Array.isArray(this.ui.hide)) this.ui.hide = [...UI.hide]; if (s.ui && !s.ui.v && !this.ui.hide.includes('route')) this.ui.hide.push('route'); this.ui.v = UI.v; Keys.load(this.ui.keys, this.ui.signs); Keys.changed(); Keys.note();
+      if (s.ui) for (const k in UI) if (k in s.ui) this.ui[k] = s.ui[k]; if (!Array.isArray(this.ui.hide)) this.ui.hide = [...UI.hide]; this.ui.lay = window.Arrange.clean(this.ui.lay); if (s.ui && !s.ui.v && !this.ui.hide.includes('route')) this.ui.hide.push('route'); this.ui.v = UI.v; Keys.load(this.ui.keys, this.ui.signs); Keys.changed(); Keys.note();
       this.assist.coach = s.coach ?? true; this.assist.push = s.push ?? false; this.assist.rules = s.rules ?? true; this.bests = s.bests && typeof s.bests === 'object' ? s.bests : s.best ? { club: s.best } : {}; this.stars = s.stars && typeof s.stars === 'object' ? s.stars : {};
       for (const id in AUTO) $('a-' + id).checked = !!this.me.ctl[AUTO[id]]; $('a-coach').checked = this.assist.coach; $('a-push').checked = this.assist.push; $('a-rules').checked = this.assist.rules;
       this.profile = s.profile && typeof s.profile === 'object' ? s.profile : {}; this.setRig(P.RIGS[this.profile.rig] ? this.profile.rig : '6'); this.log = Array.isArray(s.log) ? s.log : []; for (const k of ['gain', 'have']) this[k] = s[k] && typeof s[k] === 'object' && !Array.isArray(s[k]) ? s[k] : {}; if (typeof s.wallet === 'string') this.wallet = s.wallet; this.dressed(); this.visits = +s.visits || 0; if (s.trip) this.trip = { m: +s.trip.m || 0, v: +s.trip.v || 0 }; this.view.setNumber(this.profile.num || '218604', this.profile.nat || '');
@@ -904,6 +905,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     }
 
     hud(dt) {
+      if (window.Arrange.on) return; if (this.ui.lay) window.Arrange.watch();
       const b = this.me, c = b.ctl, kn = b.sog * KN, tg = targetSpeed(b.tws * KN, b.twa, b.rig), pct = clamp(kn / Math.max(tg, .5) * 100, 0, 130), lee = -b.windward * b.heel / D;
       $('kn').textContent = num(kn, 1); $('pct').style.width = Math.min(100, pct) + '%'; $('pctv').textContent = Math.abs(b.twa) < 28 * D ? tr`No-go zone` : tr`${Math.round(pct)}% of target`;
       $('heel').textContent = Math.abs(Math.round(b.heel / D)) + '°' + (Math.abs(b.heel) < 1.5 * D ? '' : ' ' + (lee > 0 ? tr`leeward` : tr`windward`)); $('vmg').textContent = num(b.vmg.toFixed(1) === '-0.0' ? 0 : b.vmg * KN, 1); $('twa').textContent = Math.abs(Math.round(b.twa / D)) + '°'; const word = b.past > 6 ? tr`By the lee` : tr`Wind angle`, label = $('twa').previousElementSibling; if (label.textContent !== word) label.textContent = word; const C = this.view.compass, cp = !!C && C.g.visible; if ($('hdg').hidden === cp) $('hdg').hidden = $('hdgt').hidden = !cp; if (cp) $('hdg').textContent = String(C.n).padStart(3, '0') + '°'; $('tws').textContent = (b.tws * KN).toFixed(0);
@@ -925,7 +927,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     /** In the capsize level the ropes come first. */
     readyToRight() { const V = this.level; return !(V && V.L.over && V.mode === 'try') || V.run.i > 2; }
     prog(b, o) { if (o.done) return 1e6 - o.done; const C = this.race.C; return (o.ok ? 1000 : 0) + o.leg * 1000 + (o.thru ? 300 : 0) - Course.away(o.ok ? C.legs[o.leg] : C.start, b.x, b.z); }
-    ctx(id) { const c = $(id), r = this.dpr(), w = c.clientWidth, h = c.clientHeight; if (!w) return null; if (c.width !== (w * r | 0) || c.height !== (h * r | 0)) { c.width = w * r | 0; c.height = h * r | 0; } const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); return [g, w, h]; }
+    ctx(id) { const c = $(id), r = this.dpr() * (c.k || 1), w = c.clientWidth, h = c.clientHeight; if (!w) return null; if (c.width !== (w * r | 0) || c.height !== (h * r | 0)) { c.width = w * r | 0; c.height = h * r | 0; } const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); return [g, w, h]; }
     dial() {                                                        // bow up: true wind, apparent wind, boom
       const q = this.ctx('dial'); if (!q) return; const [g, w, h] = q, b = this.me, r = Math.min(w, h) / 2 - 13; g.translate(w / 2, h / 2);
       const at = (a, d) => [Math.sin(a) * d, -Math.cos(a) * d];

@@ -33,6 +33,8 @@ With an account (email and password, on Firebase) progress follows the player to
 
 Settings can hand the sheet, vang, cunningham, outhaul and hiking to the boat; moving one yourself takes it back. It has five sections: Sailing (automatic trim, coach tips, steering), Graphics (quality, sharpness, shadows, reflections), Controls (size, style, side and solidity), Keys (on a computer) and Screen (what is shown). Reset applies to the open section only.
 
+Customise the layout (Settings, Screen) opens an editor over the sailing screen. Every piece can be dragged, made bigger or smaller (a slider, its corner, or two fingers) and hidden; the trim buttons move together or one by one. Edges catch when they come level with the margins or with another piece. Undo and Reset take changes back. A screen held upright and one held sideways have a layout each. The menu and the button that rights the boat can be moved, not hidden.
+
 On a phone or tablet the mainsheet stays out for one thumb while the other steers, on a dial drawn straight on the water. The red grip follows the thumb, gently in the middle and fully at the ends, and springs back when let go; then the sailor holds the course. The little boat below shows what the rudder does. The ring outside turns with the bow and shows the no-go zone, the wind and, in a race, the next mark (orange). With "Steer with the tiller" in Settings the grip is the end of the tiller itself, and the boat turns the other way.
 
 To tack, hold the turn until the bow passes through the wind; to gybe, until the boom comes across. Then let go, and the boat settles on the new side by itself.
@@ -129,6 +131,7 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - `js/world.js`: sky, sea, coast, wakes and spray.
 - `js/game.js`: input, instruments, trim coach, race flow and rivals.
 - `js/helm.js`: the steering dial of phones and tablets.
+- `js/arrange.js`: the player's own layout and its editor. Until something is moved the style sheet places everything (`body` without the class `laid`); after that each piece is fixed at its distance from the nearest edges. A new piece of the sailing screen needs a line in the list at the top and a place in the `.laid` rules of `index.html`.
 - `js/i18n.js`: the two languages. Any text shown to the player is written as ``tr`Gust in ${n}` `` and looked up in `js/sk.js`; a word that needs two translations carries a note, as in ``tr`Tack#corner` ``. EN / SK on the main menu switches, and the choice is remembered in the browser.
 - `js/sk.js`: all of it in Slovak, with the sailing glossary it follows at the top. Correct a translation here.
 - `js/races.js`: the regattas, their courses, mark rounding, the route shown to the player, and the course map.
@@ -190,6 +193,7 @@ node tests/race.js garda         # one regatta: three rivals, and a boat that on
 RIG=7 node tests/helm.js         # the same with another sail: 4, 6 (default) or 7; works for every test above
 node tests/replay.js             # a recorded race: the gains and losses add up to the gap at the finish
 node tests/steer.js 8123 en      # steering with a thumb: real touches on a phone and a tablet, and that nothing covers the dial (needs Playwright, and a web server on that port)
+node tests/layout.js 8123 en     # the player's own layout: real fingers and a mouse move, resize and hide pieces, and untouched ones stay put on nine screens (needs Playwright, and a web server on that port)
 node tests/names.js              # no method is overwritten by a value of the same name
 node tests/lang.js               # every text has a Slovak translation, and none is left over
 node tests/rooms.js              # online races: a room and a whole race over slow links, with clocks that disagree
