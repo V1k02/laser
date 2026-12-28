@@ -83,7 +83,7 @@
         uSun: { value: this.sun }, uDetail: { value: detail }, uGust: { value: gust }, uCloud: { value: new THREE.Vector2(.1, .3) }, uOvercast: { value: 0 },
         uWave: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWave2: { value: Array.from({ length: 8 }, () => new THREE.Vector2()) },
         uT: { value: 0 }, uCenter: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() }, uWindDir: { value: new THREE.Vector2(0, 1) },
-        uWind: { value: 6 }, uHs: { value: .2 }, uRefl: { value: null }, uMirror: { value: 1 }, uReflM: { value: new THREE.Matrix4() }, uGustAmt: { value: 1 }, uSide: { value: 0 }, uEdge: { value: 65 }, uTell: { value: 0 }, uGustAt: { value: new THREE.Vector4() },
+        uWind: { value: 6 }, uHs: { value: .2 }, uRefl: { value: null }, uMirror: { value: 1 }, uReflM: { value: new THREE.Matrix4() }, uGustAmt: { value: 1 }, uSide: { value: 0 }, uEdge: { value: 65 }, uBody: { value: new THREE.Vector3(1, 1, 1) }, uTell: { value: 0 }, uGustAt: { value: new THREE.Vector4() },
         uBoat: { value: Array.from({ length: 5 }, () => new THREE.Vector4(1e5, 1e5, 0, 1)) }, uBoatS: { value: [0, 0, 0, 0, 0] }
       };
       this.horizon = new THREE.Color(.56, .72, .85);
@@ -153,7 +153,7 @@
           uniform vec4 uWave[8]; uniform vec2 uWave2[8]; uniform float uMirror; uniform sampler2D uGust, uRefl; uniform mat4 uReflM;
           uniform vec2 uDrift, uWindDir; uniform float uT, uWind, uHs, uGustAmt; uniform vec4 uBoat[5]; uniform float uBoatS[5];
           varying vec2 vP; varying vec3 vW; varying float vH;
-          uniform float uSide, uEdge, uTell; uniform vec4 uGustAt;
+          uniform float uSide, uEdge, uTell; uniform vec3 uBody; uniform vec4 uGustAt;
           float puffAt(vec2 p) { float side = uSide * tanh(p.x / uEdge); p -= uDrift; return side + clamp((.68 * texture2D(uGust, p / 420.0).r + .32 * texture2D(uGust, p / 150.0 + vec2(.37, .11)).r - .5) * 2.6, -1.0, 1.0) * uGustAmt; }
           void main() {
             vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 V = toCam / dist;
@@ -202,7 +202,7 @@
             /* light scattered back out of the water: greener and brighter through the crests */
             float crest = clamp(vH / max(uHs, .05) * .9 + .45, 0.0, 1.6), back = pow(max(dot(V, -uSun) * .5 + .5, 0.0), 3.0);
             vec3 body = mix(vec3(.004, .040, .060), vec3(.010, .125, .135), crest * .42 + .12) + vec3(.012, .16, .13) * crest * crest * back * .32;
-            body *= 1.0 - .40 * paw + .10 * calm;
+            body *= uBody * (1.0 - .40 * paw + .10 * calm);
             vec3 col = mix(body, refl, F); col = mix(col, vec3(.012, .050, .082), .60 * paw) * (1.0 + .28 * calm); col *= 1.0 - .55 * uTell * sign(uSide) * tanh(vP.x / uEdge);
             float gl = max(dot(R, uSun), 0.0), sharp = mix(900.0, 90.0, smoothstep(0.0, 160.0, dist));
             col += vec3(1.0, .86, .62) * (pow(gl, mix(sharp, 70.0, paw * .7)) * mix(7.0, .35, far) * (1.0 - .55 * paw) + pow(gl, 40.0) * .10) * (1.0 - uOvercast) * (1.0 - pr.a);
@@ -320,8 +320,10 @@
       put('House', 130, (a, r, h) => h > 3.5 && h < 42 && town(a, r) > .54 ? 1.15 : 0);
       put('Tree', 3600, (a, r, h) => h > 4 && h < 120 && P.noise(a * 3.1, r / 260) > .47 ? 1.5 + rnd() * 1.4 : 0);
       const la = -.62; let lr = 950; while (this.coastHeight(la, lr) < 4 && lr < 1500) lr += 6;
-      const L = models.Lighthouse; L.position.set(Math.sin(la) * lr, this.coastHeight(la, lr) - .5, -Math.cos(la) * lr); L.scale.setScalar(1.5); shore.add(L);
+      const L = models.Lighthouse; L.position.set(Math.sin(la) * lr, this.coastHeight(la, lr) - .5, -Math.cos(la) * lr); L.scale.setScalar(1.5); shore.add(L); shore.visible = !this.land;
     }
+    /** The real land of a destination (js/shores.js) in place of the usual coast, or null for that one again. */
+    setLand(L) { if (this.land) { this.scene.remove(this.land.group); this.land.dispose(); } this.land = L || null; this.u.uBody.value.set(...(L?.p.tint || [1, 1, 1])); if (L) this.scene.add(L.group); this.coast.visible = !L; }
   }
 
   /* ---------- wake: a foam ribbon laid along the boat's track and carried by the waves ---------- */

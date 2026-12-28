@@ -231,7 +231,7 @@
 
   /* ---------- coming and going ---------- */
   const wanted = g => g.ui.club ?? !(navigator.connection?.saveData || location.protocol === 'file:');
-  const covered = () => ['levels', 'regattas', 'site', 'parts', 'shop', 'replay'].some(i => !$(i).hidden);
+  const covered = () => ['levels', 'regattas', 'site', 'parts', 'shop', 'atlas', 'replay'].some(i => !$(i).hidden);
   function wait(open, p = 0) { $('cwait').hidden = !open; if (open) { $('cwaitbar').style.setProperty('--v', Math.round(p * 100) + '%'); $('cwaitbar').setAttribute('aria-valuenow', Math.round(p * 100)); } }
   /** At the end of the quay, the clubhouse and the boat to the left: nothing within reach, and nothing in the middle where a hasty click would land. */
   function spawn() { const [x, z] = mid(nearest(-13, -2)); Object.assign(me, { x, z, y: level(x, z), yaw: (innerWidth < innerHeight ? -87 : innerHeight > 500 ? -94 : -103) * D, pitch: innerWidth > innerHeight ? .02 : .1 }); came = performance.now(); }
