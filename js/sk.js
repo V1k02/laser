@@ -1695,7 +1695,7 @@
     'Zoom in': 'Priblížiť',
     'Zoom out': 'Oddialiť',
     'Whole world': 'Celý svet',
-    'Show or hide the panel': 'Zobraziť alebo skryť panel',
+    'Hide the panel': 'Skryť panel',
     'Destinations': 'Miesta',
     'Unrolling the map…': 'Rozbaľujem mapu…',
     'Map data:': 'Mapové údaje:',

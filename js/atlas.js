@@ -26,21 +26,27 @@
   const LIFT = 46, HEAD = 40;
   /** Puts every marker over its place. Heads that would cover each other move apart on their stems; where many stand on one spot, far out, one marker counts them. */
   function place(dt) {
-    const sz = size(), F = P.map(p => { const [x, y, ok] = W.spot(p.x, p.y, sz); return { p, x, y, ok: ok && x > -60 && x < sz[0] + 60 && y > -20 && y < sz[1] + 90 }; }), far = W.V.s > .24, many = $('amany'); let crowd = [];
+    const sz = size(), free = zone(), edge = [free[0] + free[2], free[1] + free[3]], bar = $('ahead').getBoundingClientRect(), hid = (x, y) => x > edge[0] - 22 || y > edge[1] - 18 || (y < bar.bottom + 14 && x < bar.right + 14),      // behind the panel or the buttons at the top
+      F = P.map(p => { const [x, y, ok] = W.spot(p.x, p.y, sz); return { p, x, y, ok: ok && x > -60 && x < sz[0] + 60 && y > -20 && y < sz[1] + 90 && !hid(x, y - LIFT) }; }), far = W.V.s > .24, many = $('amany'); let crowd = [];
     if (far) { for (const a of F) { const g = F.filter(b => b.ok && Math.hypot(a.x - b.x, a.y - b.y) < 74); if (g.length > crowd.length) crowd = g; } if (crowd.length < 4) crowd = []; }
     if (many.hidden !== !crowd.length) many.hidden = !crowd.length; if (crowd.length) { const x = crowd.reduce((s, a) => s + a.x, 0) / crowd.length, y = crowd.reduce((s, a) => s + a.y, 0) / crowd.length; many.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; const n = crowd.filter(a => look(a.p) !== 'shut').length, s = crowd.length + '/' + n; if (many.dataset.s !== s) { many.dataset.s = s; many.querySelector('.disc').textContent = crowd.length; many.querySelector('b').textContent = tr`Europe`; many.setAttribute('aria-label', tr`Europe: ${crowd.length} destinations, ${n} of them open`); many.style.setProperty('--h', LIFT + 'px'); } }
     const L = F.filter(f => { const y = f.ok && !crowd.includes(f); if (f.p.el.hidden === y) f.p.el.hidden = !y; return y; }), H = L.map(f => [f.x, f.y - LIFT * (f.p === pick ? 1.25 : 1)]);
-    for (let n = 0; n < 14; n++) for (let i = 0; i < L.length; i++) { H[i][0] += (L[i].x - H[i][0]) * .06; H[i][1] += (L[i].y - LIFT - H[i][1]) * .06; for (let j = 0; j < i; j++) { let dx = H[i][0] - H[j][0], dy = H[i][1] - H[j][1], d = Math.hypot(dx, dy); if (d < .5) { dx = i % 2 ? 1 : -1; dy = .4; d = 1; } if (d < HEAD + 4) { const k = (HEAD + 4 - d) / d / 2; H[i][0] += dx * k; H[i][1] += dy * k; H[j][0] -= dx * k; H[j][1] -= dy * k; } } }
+    for (let n = 0; n < 14; n++) for (let i = 0; i < L.length; i++) { H[i][0] = Math.min(H[i][0] + (L[i].x - H[i][0]) * .06, edge[0] - 24); H[i][1] += (L[i].y - LIFT - H[i][1]) * .06; for (let j = 0; j < i; j++) { let dx = H[i][0] - H[j][0], dy = H[i][1] - H[j][1], d = Math.hypot(dx, dy); if (d < .5) { dx = i % 2 ? 1 : -1; dy = .4; d = 1; } if (d < HEAD + 4) { const k = (HEAD + 4 - d) / d / 2; H[i][0] += dx * k; H[i][1] += dy * k; H[j][0] -= dx * k; H[j][1] -= dy * k; } } }
     const box = []; L.forEach((f, i) => { const p = f.p, k = p.fresh === t - 1 ? 1 - Math.exp(-dt * 12) : 1; p.fresh = t; p.hx += (H[i][0] - f.x - p.hx) * k; p.hy += (H[i][1] - f.y - p.hy) * k; const s = p.el.style; s.transform = `translate(${f.x.toFixed(1)}px,${f.y.toFixed(1)}px)`; s.setProperty('--x', p.hx.toFixed(1) + 'px'); s.setProperty('--y', p.hy.toFixed(1) + 'px'); s.setProperty('--h', Math.hypot(p.hx, p.hy).toFixed(1) + 'px'); s.setProperty('--a', Math.atan2(p.hx, -p.hy).toFixed(3) + 'rad'); s.zIndex = p === pick ? 2000 : Math.round(clamp(f.y, 0, 1500)); box.push([p, f.x + p.hx, f.y + p.hy]); });
     // names only where there is room for them
-    const free = zone(), taken = box.map(([p, x, y]) => { const r = look(p) === 'shut' ? 16 : 19; return [x - r, y - r, x + r, y + r]; }); for (const [p, x, y] of [...box].sort((a, b) => (b[0] === pick) - (a[0] === pick) || (look(a[0]) === 'shut') - (look(b[0]) === 'shut'))) { const w = p.wide ??= p.el.querySelector('b').offsetWidth + 6, me = taken.find(q => Math.abs((q[0] + q[2]) / 2 - x) < 1 && Math.abs((q[1] + q[3]) / 2 - y) < 1), room = r => r[0] > 4 && r[2] < free[0] + free[2] + 4 && !taken.some(q => q !== me && q[0] < r[2] && q[2] > r[0] && q[1] < r[3] && q[3] > r[1]), R = [x + 14, y - 12, x + w, y + 12], L = [x - w, y - 12, x - 14, y + 12], T = [x - w / 2 + 8, y - 43, x + w / 2 - 8, y - 20], right = p === pick || room(R), left = !right && room(L), over = !right && !left && room(T), ok = right || left || over; if (ok) taken.push(left ? L : over ? T : R); p.el.classList.toggle('bare', !ok); p.el.classList.toggle('left', left); p.el.classList.toggle('over', over); }
+    const taken = box.map(([p, x, y]) => { const r = look(p) === 'shut' ? 16 : 19; return [x - r, y - r, x + r, y + r]; }); for (const [p, x, y] of [...box].sort((a, b) => (b[0] === pick) - (a[0] === pick) || (look(a[0]) === 'shut') - (look(b[0]) === 'shut'))) { const w = p.wide ??= p.el.querySelector('b').offsetWidth + 6, me = taken.find(q => Math.abs((q[0] + q[2]) / 2 - x) < 1 && Math.abs((q[1] + q[3]) / 2 - y) < 1), room = r => r[0] > 4 && r[2] < free[0] + free[2] + 4 && !taken.some(q => q !== me && q[0] < r[2] && q[2] > r[0] && q[1] < r[3] && q[3] > r[1]), R = [x + 14, y - 12, x + w, y + 12], L = [x - w, y - 12, x - 14, y + 12], T = [x - w / 2 + 8, y - 43, x + w / 2 - 8, y - 20], right = p === pick ? R[2] < edge[0] - 4 : room(R), left = !right && (p === pick || room(L)), over = !right && !left && room(T), ok = right || left || over; if (ok) taken.push(left ? L : over ? T : R); p.el.classList.toggle('bare', !ok); p.el.classList.toggle('left', left); p.el.classList.toggle('over', over); }
     t++;
   }
 
   /* ---------- the panel ---------- */
   /** The part of the screen that the panel leaves free: left, top, width, height. */
-  function zone() { const [w, h] = size(), b = $('apanel').getBoundingClientRect(), top = $('ahead').getBoundingClientRect().bottom + 6; if (!on || $('atlas').classList.contains('bare') || !b.width) return [0, 0, w, h]; return b.width < w * .7 ? [0, top * .5, b.left, h - top * .5] : [0, top, w, Math.max(120, b.top - top)]; }
-  let free = null;
+  function zone() { const [w, h] = size(), b = $('apanel').getBoundingClientRect(), top = $('ahead').getBoundingClientRect().bottom + 6; if (!on || $('atlas').classList.contains('bare') || !b.width) return [0, 0, w, h]; if (folded) return [0, top * .5, w, h - top * .5]; return b.width < w * .7 ? [0, top * .5, b.left, h - top * .5] : [0, top, w, Math.max(120, b.top - top)]; }
+  let free = null, folded = false, deep = false, since = 0;
+  /** Puts the panel away altogether, or brings it back. What it would show stands on the button that is left. */
+  function fold(y, quiet) { folded = y; $('atlas').classList.toggle('fold', y); $('ashow').hidden = !y; if (!quiet) $(y ? 'ashow' : 'ashut').focus({ preventScroll: true }); }
+  /** Close to a place the button at the top left leads back to all of them, further out it leaves the map. */
+  function level(now) { if (now === deep) return; deep = now; since = performance.now(); $('atlas').classList.toggle('deep', deep); $('aback').textContent = deep ? tr`All destinations` : tr`Back`; }
+  function back() { if (performance.now() - since < 350) return; if (!deep) return close(); pick ? choose(null) : go(VIEW.europe()); level(false); }
   const count = () => P.filter(p => window.Places.open(G, p)).length;
   function list() {
     const el = $('apanel'); el.className = 'pan all'; el.setAttribute('aria-label', tr`All destinations`);
@@ -57,7 +63,7 @@
     for (const r of R) { const c = G.ctx('ac-' + r.id); if (c) window.Course.drawCourse(...c, window.COURSES[r.id]); }
   }
   const from = a => [tr`from the north`, tr`from the north-east`, tr`from the east`, tr`from the south-east`, tr`from the south`, tr`from the south-west`, tr`from the west`, tr`from the north-west`][Math.round(a / 45) % 8];
-  const refresh = () => { pick ? info() : list(); marks(); window.Shop.show(G); $('acount').textContent = tr`${count()} of ${P.length} open`; $('aall').hidden = !pick; $('atlas').classList.toggle('one', !!pick); };
+  const refresh = () => { pick ? info() : list(); marks(); window.Shop.show(G); $('acount').textContent = tr`${count()} of ${P.length} open`; $('ashow').textContent = pick ? pick.name : tr`All destinations`; };
 
   /* ---------- flights ---------- */
   const shape = () => { const z = free || zone(); return Math.sqrt(z[2] / z[3]); };
@@ -77,7 +83,7 @@
     const V = W.V, f = fly, late = f.p && (f.t = (f.t || 0) + dt) < 12 && [f.p.id + '-w', f.p.id].some(n => !W.sheet(n).ready);      // it lingers high up until the closer picture is there
     f.k = Math.min(1, f.k + dt / f.d * (late ? clamp((.80 - f.k) / .25, 0, 1) : 1)); const e = ease(f.k), [x, y, s] = f.w.at(e), own = clamp(f.k * 3, 0, 1); V.x = x; V.y = y; V.s = s; const lean = W.lean(s); V.tilt = lerp(f.t0, f.t1 === null ? lean : lerp(lean, f.t1, ease(f.k)), ease(own)); V.yaw = lerp(f.y0, wrap(f.to.yaw || 0), e); if (f.k >= 1) { fly = null; if (f.p && window.Places.open(G, f.p)) window.Shores.read(f.p).catch(() => {}); user.tilt = 0; user.yaw = 0; user.base = V.yaw; user.calm = 0; user.at = f.t1; }
   }
-  function choose(p) { if (p === pick && !fly) return; pick = p; sure = false; kn = p ? p.kn : 0; W.S.want = p; refresh(); free = zone(); go(p ? VIEW.place(p) : VIEW.europe()); if (fly) fly.p = p; if (p) $('abody').querySelector('h3').focus({ preventScroll: true }); $('abody').scrollTop = 0; }
+  function choose(p) { if (p === pick && !fly) return; pick = p; sure = false; kn = p ? p.kn : 0; W.S.want = p; refresh(); free = zone(); go(p ? VIEW.place(p) : VIEW.europe()); if (fly) fly.p = p; if (p && !folded) $('abody').querySelector('h3').focus({ preventScroll: true }); $('abody').scrollTop = 0; }
 
   /* ---------- hands: drag to move, wheel or two fingers to zoom, right button or a twist to turn ---------- */
   let hold = null; const F = new Map();
@@ -95,9 +101,8 @@
     $('atlas').addEventListener('wheel', e => { if (e.target.closest('#apanel') && !e.ctrlKey) return; e.preventDefault(); if (fly) stopFly(); user.calm = -3; const d = clamp(e.deltaY * (e.deltaMode === 1 ? 30 : 1), -240, 240); user.zoom = clamp(user.zoom + d * (e.ctrlKey ? .012 : .0034), -2.4, 2.4); user.zx = e.clientX; user.zy = e.clientY; }, { passive: false });
     // a finger that comes down on a marker can still drag or pinch: the view takes it, and a tap finds the marker again
     const press = b => b.id === 'amany' ? go(VIEW.europe()) : choose(P[+b.dataset.i]); $('apins').addEventListener('pointerdown', e => { e.preventDefault(); v.onpointerdown(e); }); $('apins').addEventListener('click', e => { const b = e.target.closest('.ap'); if (b) press(b); });
-    $('ain').onclick = () => zoomTo(.55); $('aout').onclick = () => zoomTo(1.8); $('aworld').onclick = () => { pick = null; W.S.want = null; refresh(); free = zone(); go(VIEW.world()); }; $('aall').onclick = () => choose(null); $('acoin').onclick = () => { close(); window.Shop.open(G); };
-    $('agrip').onclick = () => { const y = $('atlas').classList.toggle('low'); $('agrip').setAttribute('aria-expanded', !y); };
-    { let y0 = null; const g = $('agrip'); g.addEventListener('pointerdown', e => { y0 = e.clientY; g.setPointerCapture(e.pointerId); }); g.addEventListener('pointerup', e => { if (y0 === null) return; const d = e.clientY - y0; y0 = null; if (Math.abs(d) > 24) { $('atlas').classList.toggle('low', d < 0); } }); }
+    $('ain').onclick = () => zoomTo(.55); $('aout').onclick = () => zoomTo(1.8); $('aworld').onclick = () => { pick = null; W.S.want = null; refresh(); free = zone(); go(VIEW.world()); }; $('aback').onclick = back; $('ashut').onclick = () => fold(true); $('ashow').onclick = () => fold(false); $('acoin').onclick = () => { close(); window.Shop.open(G); };
+    { let y0 = null; const g = $('agrip'); g.addEventListener('pointerdown', e => { y0 = e.clientY; g.setPointerCapture(e.pointerId); }); g.addEventListener('pointerup', e => { if (y0 === null) return; const d = e.clientY - y0; y0 = null; if (d > 24) fold(true); }); g.addEventListener('pointercancel', () => { y0 = null; }); }
     $('abody').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.i !== undefined) return choose(P[+b.dataset.i]); if (b.dataset.race) return G.openBrief(b.dataset.race, true); if (b.dataset.kn) { kn = +b.dataset.kn; for (const q of $('awinds').children) q.setAttribute('aria-checked', q === b); return; } if (b.id === 'asail') return sail(); if (b.id === 'abuy') buy(); });
     $('abody').addEventListener('pointerover', e => { const b = e.target.closest('#alist [data-i]'); P.forEach((p, i) => p.el?.classList.toggle('hot', !!b && +b.dataset.i === i)); });
   }
@@ -131,7 +136,7 @@
   function veil(ms = 700) { const s = $('sea'), c = $('averil'); if (RM) return; const k = Math.min(1, 1400 / s.width); c.width = s.width * k; c.height = s.height * k; try { c.getContext('2d').drawImage(s, 0, 0, c.width, c.height); } catch (e) { return; } c.hidden = false; c.style.transition = 'none'; c.style.opacity = 1; void c.offsetWidth; c.style.transition = `opacity ${ms}ms ease-in-out`; c.style.opacity = 0; clearTimeout(c.tm); c.tm = setTimeout(() => { c.hidden = true; }, ms + 60); }
   /** o.id: fly straight to this place. o.pan: where the map on the club's table was on the screen, so that the first picture lies exactly there. */
   function open(g, o = {}) {
-    G = g; $('atlas').hidden = false; on = true; $('aback').onclick = () => close(); window.Ashore?.sync(); $('atlas').classList.add('bare'); $('atlas').classList.remove('low'); $('await').hidden = ready; $('aback').focus({ preventScroll: true });
+    G = g; $('atlas').hidden = false; on = true; $('aback').onclick = () => close(); window.Ashore?.sync(); $('atlas').classList.add('bare'); fold(false, true); since = -1e4; level(false); since = -1e4; $('await').hidden = ready; $('aback').focus({ preventScroll: true });
     return load(g).then(() => { if (!on) return; $('await').hidden = true; if (!built) { built = true; hands(); pins(); } begin(o); }).catch(e => { console.warn('map:', e); $('await').hidden = false; $('await').textContent = tr`The map could not be loaded. Check your connection and try again.`; });
   }
   function begin(o) {
@@ -141,7 +146,7 @@
   function close(quiet) { if (!on) return; if (W && ready && !quiet && !$('atlas').classList.contains('bare') && G.home) { try { W.draw(0, P, free || zone(), size()); veil(450); } catch (e) { /* then without */ } } on = false; $('atlas').hidden = true; fly = null; W?.sleep(); window.Shop.show(G); if (window.Ashore?.on) window.Ashore.back?.(); }
   let ease2 = null;
   function frame(dt) {
-    if (!ready || !built) return; const z = zone(); if (!free) free = z; ease2 = 1 - Math.exp(-dt * 6); for (let i = 0; i < 4; i++) free[i] += (z[i] - free[i]) * (RM ? 1 : ease2); if (fly) flying(dt); else moving(dt); leaving(); W.draw(dt, P, free, size()); place(dt); $('acredit').hidden = innerWidth < 700 && !!pick;
+    if (!ready || !built) return; const z = zone(); if (!free) free = z; ease2 = 1 - Math.exp(-dt * 6); for (let i = 0; i < 4; i++) free[i] += (z[i] - free[i]) * (RM ? 1 : ease2); if (fly) flying(dt); else moving(dt); leaving(); level(!!pick || (!fly && W.V.s < .02)); W.draw(dt, P, free, size()); place(dt); $('acredit').hidden = innerWidth < 700 && !!pick;
   }
   const covered = () => !$('regattas').hidden;
   function key(e) {
