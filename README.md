@@ -194,7 +194,7 @@ node tests/names.js              # no method is overwritten by a value of the sa
 node tests/lang.js               # every text has a Slovak translation, and none is left over
 node tests/rooms.js              # online races: a room and a whole race over slow links, with clocks that disagree
 node tests/club.js 8123 en       # the club in a browser: every place can be walked to and opens (needs Playwright, and a web server on that port)
-node tests/map.js 8123 en        # the map in a browser: markers, flights, hands, unlocking and paying, a race and free sailing at a place, and no connection
+node tests/map.js 8123 en        # the map in a browser: markers, flights, hands, unlocking and paying, a race and free sailing at a place, and no connection; add fingers or rest for one half of it
 node tests/clubesc.js 8123       # the same with a captured mouse: every page gives the cursor back, and Esc leads straight back to the view
 node tests/load.js 8123          # loading: first and later visits, after an update, without a store, without workers, and when a file does not come
 node tests/files.js check        # the marks of the big files are up to date

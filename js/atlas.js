@@ -3,7 +3,7 @@
   'use strict';
   const $ = id => document.getElementById(id), D = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k, RM = matchMedia('(prefers-reduced-motion:reduce)').matches, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   let G, W = null, P = [], on = false, ready = false, loading = null, built = false, pick = null, sure = false, kn = 0, fly = null, first = true, t = 0, shown = [];
-  const user = { tilt: 0, yaw: 0, zoom: 0, vx: 0, vy: 0, calm: 0 }, size = () => [innerWidth, innerHeight];
+  const user = { tilt: 0, yaw: 0, base: 0, zoom: 0, vx: 0, vy: 0, calm: 0 }, size = () => [innerWidth, innerHeight];
 
   /* ---------- pictures ---------- */
   const ICON = {
@@ -87,16 +87,18 @@
 
   /* ---------- hands: drag to move, wheel or two fingers to zoom, right button or a twist to turn ---------- */
   let hold = null; const F = new Map();
+  /** How far the map may be turned: any way close up, not at all from Europe outward, where north stays up. 1 to 0. */
+  const loose = () => clamp(Math.log(.035 / W.V.s) / Math.log(3.5), 0, 1);
   const finest = () => { const V = W.V; let m = .034; for (const p of P) { const w = W.man[p.id + '-w'], n = W.man[p.id]; if (!w || !W.inside({ m: w }, V.x, V.y, .06)) continue; m = Math.min(m, (w.box[2] - w.box[0]) * .30); if (W.inside({ m: n }, V.x, V.y, .04)) m = Math.min(m, (n.box[2] - n.box[0]) * .20); } return m; };
   function hands() {
     const v = $('aview'), mid = () => { const a = [...F.values()]; return a.length === 1 ? a[0] : [(a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2]; }, span = () => { const [a, b] = [...F.values()]; return [Math.max(24, Math.hypot(a[0] - b[0], a[1] - b[1])), Math.atan2(b[1] - a[1], b[0] - a[0])]; };
     const grip = turn => { const m = mid(); hold = { p: m, at: W.under(m[0], m[1], size()), two: F.size > 1 ? span() : null, turn, tilt: user.tilt, moved: hold?.moved || 0 }; };
     v.addEventListener('contextmenu', e => e.preventDefault());
-    v.onpointerdown = e => { if (F.size > 1) return; v.setPointerCapture(e.pointerId); F.set(e.pointerId, [e.clientX, e.clientY]); if (fly) stopFly(); user.vx = user.vy = user.zoom = 0; user.calm = -3; hold = null; grip(e.button === 2 || e.ctrlKey || e.shiftKey); };
-    v.onpointermove = e => { const f = F.get(e.pointerId); if (!f || !hold) return; const dx = e.clientX - f[0], dy = e.clientY - f[1]; F.set(e.pointerId, [e.clientX, e.clientY]); hold.moved += Math.abs(dx) + Math.abs(dy); if (hold.turn) { W.V.yaw -= dx * .005; user.tilt = clamp(user.tilt - dy * .004, -.5, .28); return; }
-      if (hold.two) { const [d, a] = span(); W.V.s = clamp(W.V.s * hold.two[0] / d, finest(), VIEW.world().s * 1.05); W.V.yaw += wrap(a - hold.two[1]) * (Math.abs(wrap(a - hold.two[1])) < .5 ? 1 : 0); hold.two = [d, a]; } hold.p = mid(); };
+    v.onpointerdown = e => { if (e.isPrimary) F.clear(); if (F.size > 1) return; v.setPointerCapture(e.pointerId); F.set(e.pointerId, [e.clientX, e.clientY]); if (fly) stopFly(); user.vx = user.vy = user.zoom = 0; user.calm = -3; hold = null; grip(e.button === 2 || e.ctrlKey || e.shiftKey); };
+    v.onpointermove = e => { const f = F.get(e.pointerId); if (!f || !hold) return; const dx = e.clientX - f[0], dy = e.clientY - f[1]; F.set(e.pointerId, [e.clientX, e.clientY]); hold.moved += Math.abs(dx) + Math.abs(dy); if (hold.turn) { W.V.yaw -= dx * .005 * loose(); user.tilt = clamp(user.tilt - dy * .004, -.5, .28); return; }
+      if (hold.two) { const [d, a] = span(); W.V.s = clamp(W.V.s * hold.two[0] / d, finest(), VIEW.world().s * 1.05); W.V.yaw += wrap(a - hold.two[1]) * (Math.abs(wrap(a - hold.two[1])) < .5 ? loose() : 0); hold.two = [d, a]; } hold.p = mid(); };
     const up = e => { if (!F.delete(e.pointerId)) return; if (F.size) { const m = hold?.moved || 0; grip(false); hold.moved = m; } else { const h = hold; hold = null; user.calm = -2; if (h && h.moved < 6 && !h.turn && e.type === 'pointerup') tap(e); } };
-    v.onpointerup = v.onpointercancel = up; let last = 0, lx = 0, ly = 0;
+    v.onpointerup = v.onpointercancel = v.onlostpointercapture = up; let last = 0, lx = 0, ly = 0;
     const tap = e => { const b = document.elementsFromPoint(e.clientX, e.clientY).map(q => q.closest?.('.ap')).find(Boolean); if (b) return press(b); const n = performance.now(); if (n - last < 330 && Math.hypot(e.clientX - lx, e.clientY - ly) < 26) { zoomTo(.42, e.clientX, e.clientY); last = 0; } else { last = n; lx = e.clientX; ly = e.clientY; } };
     $('atlas').addEventListener('wheel', e => { if (e.target.closest('#apanel') && !e.ctrlKey) return; e.preventDefault(); if (fly) stopFly(); user.calm = -3; const d = clamp(e.deltaY * (e.deltaMode === 1 ? 30 : 1), -240, 240); user.zoom = clamp(user.zoom + d * (e.ctrlKey ? .012 : .0034), -2.4, 2.4); user.zx = e.clientX; user.zy = e.clientY; }, { passive: false });
     // a finger that comes down on a marker can still drag or pinch: the view takes it, and a tap finds the marker again
@@ -114,6 +116,8 @@
     if (V.s < least) V.s += (least - V.s) * (1 - Math.exp(-dt * 6));
     if (hold && !hold.turn) { const p = W.under(hold.p[0], hold.p[1], sz), dx = hold.at[0] - p[0], dy = hold.at[1] - p[1]; V.x += dx; V.y += dy; if (dt) { const k = 1 - Math.exp(-dt * 14); user.vx += (dx / dt - user.vx) * k; user.vy += (dy / dt - user.vy) * k; } } else if (!hold && (user.vx || user.vy)) { V.x += user.vx * dt; V.y += user.vy * dt; const k = Math.exp(-dt * 4.2); user.vx *= k; user.vy *= k; if (Math.hypot(user.vx, user.vy) < V.s * .002) user.vx = user.vy = 0; }
     const rx = Math.max(0, (b[2] - b[0] - V.s * .55) / 2), ry = Math.max(0, (b[3] - b[1] - V.s * .45) / 2), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, soft = 1 - Math.exp(-dt * 8); V.x += (clamp(V.x, cx - rx, cx + rx) - V.x) * soft; V.y += (clamp(V.y, cy - ry, cy + ry) - V.y) * soft;
+    /* zooming out straightens the map at once, under the fingers too */
+    if (Math.abs(V.yaw) > Math.PI) { const o = V.yaw - wrap(V.yaw); V.yaw -= o; user.base -= o; } const far = loose(), top = far * far * Math.PI; if (far < 1 && Math.abs(V.yaw) > top) { V.yaw += (Math.sign(V.yaw) * top - V.yaw) * (1 - Math.exp(-dt * 10)); user.base = V.yaw; }
     const lean = user.at ?? W.lean(V.s); V.tilt += (clamp(lean + user.tilt, .04, V.s < .006 ? 1.30 : 1.16) - V.tilt) * (1 - Math.exp(-dt * 7));
     if (!hold) { user.calm += dt; if (user.calm < 0) user.base = V.yaw; else if (!RM && V.s < .01) V.yaw = user.base + Math.sin(user.calm * .055) * .22 * Math.min(1, user.calm / 4); else if (V.s > .02 && user.calm > 0) V.yaw += (Math.round(V.yaw / 6.2832) * 6.2832 - V.yaw) * (1 - Math.exp(-dt * 2)), user.base = V.yaw; }
   }
@@ -143,7 +147,7 @@
     const a = window.Places.BY[o.id], p = a && P.find(q => q.id === a.id); pick = null; W.S.want = null; W.S.jump = 1; user.tilt = 0; user.at = null; fly = null; hold = null; F.clear(); refresh(); free = [0, 0, ...size()]; Object.assign(W.V, VIEW.world()); W.V.tilt = 0; const old = seen(), fresh = old ? P.filter(q => q.need && window.Places.open(G, q) && !old.includes(q.id)) : []; remember();
     W.sheet('europe'); const start = () => { if (!on) return; $('atlas').classList.remove('bare'); free = zone(); if (p) choose(p); else go(VIEW.europe(), first && !RM ? .9 : 0); first = false; setTimeout(() => on && news(fresh), RM ? 0 : 2400); }; RM ? start() : setTimeout(start, 650);
   }
-  function close(quiet) { if (!on) return; if (W && ready && !quiet && !$('atlas').classList.contains('bare') && G.home) { try { W.draw(0, P, free || zone(), size()); veil(450); } catch (e) { /* then without */ } } on = false; $('atlas').hidden = true; fly = null; W?.sleep(); window.Shop.show(G); if (window.Ashore?.on) window.Ashore.back?.(); }
+  function close(quiet) { if (!on) return; if (W && ready && !quiet && !$('atlas').classList.contains('bare') && G.home) { try { W.draw(0, P, free || zone(), size()); veil(450); } catch (e) { /* then without */ } } on = false; $('atlas').hidden = true; fly = null; hold = null; F.clear(); W?.sleep(); window.Shop.show(G); if (window.Ashore?.on) window.Ashore.back?.(); }
   let ease2 = null;
   function frame(dt) {
     if (!ready || !built) return; const z = zone(); if (!free) free = z; ease2 = 1 - Math.exp(-dt * 6); for (let i = 0; i < 4; i++) free[i] += (z[i] - free[i]) * (RM ? 1 : ease2); if (fly) flying(dt); else moving(dt); leaving(); level(!!pick || (!fly && W.V.s < .02)); W.draw(dt, P, free, size()); place(dt); $('acredit').hidden = innerWidth < 700 && !!pick;
