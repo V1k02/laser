@@ -320,10 +320,10 @@
       put('House', 130, (a, r, h) => h > 3.5 && h < 42 && town(a, r) > .54 ? 1.15 : 0);
       put('Tree', 3600, (a, r, h) => h > 4 && h < 120 && P.noise(a * 3.1, r / 260) > .47 ? 1.5 + rnd() * 1.4 : 0);
       const la = -.62; let lr = 950; while (this.coastHeight(la, lr) < 4 && lr < 1500) lr += 6;
-      const L = models.Lighthouse; L.position.set(Math.sin(la) * lr, this.coastHeight(la, lr) - .5, -Math.cos(la) * lr); L.scale.setScalar(1.5); shore.add(L); shore.visible = !this.land;
+      const L = models.Lighthouse; L.position.set(Math.sin(la) * lr, this.coastHeight(la, lr) - .5, -Math.cos(la) * lr); L.scale.setScalar(1.5); shore.add(L); shore.visible = !this.land && !this.soon;
     }
-    /** The real land of a destination (js/shores.js) in place of the usual coast, or null for that one again. */
-    setLand(L) { if (this.land) { this.scene.remove(this.land.group); this.land.dispose(); } this.land = L || null; this.u.uBody.value.set(...(L?.p.tint || [1, 1, 1])); if (L) this.scene.add(L.group); this.coast.visible = !L; }
+    /** The real land of a destination (js/shores.js) in place of the usual coast, or null for that one again. soon: the land is on its way, only water until then. */
+    setLand(L, soon) { this.soon = soon; if (this.land) { this.scene.remove(this.land.group); this.land.dispose(); } this.land = L || null; this.u.uBody.value.set(...(L?.p.tint || [1, 1, 1])); if (L) this.scene.add(L.group); this.coast.visible = !L && !soon; }
   }
 
   /* ---------- wake: a foam ribbon laid along the boat's track and carried by the waves ---------- */

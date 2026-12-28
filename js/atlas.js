@@ -75,7 +75,7 @@
   }
   function flying(dt) {
     const V = W.V, f = fly, late = f.p && (f.t = (f.t || 0) + dt) < 12 && [f.p.id + '-w', f.p.id].some(n => !W.sheet(n).ready);      // it lingers high up until the closer picture is there
-    f.k = Math.min(1, f.k + dt / f.d * (late ? clamp((.80 - f.k) / .25, 0, 1) : 1)); const e = ease(f.k), [x, y, s] = f.w.at(e), own = clamp(f.k * 3, 0, 1); V.x = x; V.y = y; V.s = s; const lean = W.lean(s); V.tilt = lerp(f.t0, f.t1 === null ? lean : lerp(lean, f.t1, ease(f.k)), ease(own)); V.yaw = lerp(f.y0, wrap(f.to.yaw || 0), e); if (f.k >= 1) { fly = null; user.tilt = 0; user.yaw = 0; user.base = V.yaw; user.calm = 0; user.at = f.t1; }
+    f.k = Math.min(1, f.k + dt / f.d * (late ? clamp((.80 - f.k) / .25, 0, 1) : 1)); const e = ease(f.k), [x, y, s] = f.w.at(e), own = clamp(f.k * 3, 0, 1); V.x = x; V.y = y; V.s = s; const lean = W.lean(s); V.tilt = lerp(f.t0, f.t1 === null ? lean : lerp(lean, f.t1, ease(f.k)), ease(own)); V.yaw = lerp(f.y0, wrap(f.to.yaw || 0), e); if (f.k >= 1) { fly = null; if (f.p && window.Places.open(G, f.p)) window.Shores.read(f.p).catch(() => {}); user.tilt = 0; user.yaw = 0; user.base = V.yaw; user.calm = 0; user.at = f.t1; }
   }
   function choose(p) { if (p === pick && !fly) return; pick = p; sure = false; kn = p ? p.kn : 0; W.S.want = p; refresh(); free = zone(); go(p ? VIEW.place(p) : VIEW.europe()); if (fly) fly.p = p; if (p) $('abody').querySelector('h3').focus({ preventScroll: true }); $('abody').scrollTop = 0; }
 
