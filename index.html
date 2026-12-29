@@ -97,8 +97,8 @@ h2{font:700 19px/1 var(--head);margin:0}
 #card h2{font-size:30px;margin-bottom:8px}#card p{margin:0 0 10px}#card dl{grid-template-columns:auto 1fr;gap:6px 16px;margin:0 0 14px}#card dt{font-weight:600;color:var(--ink)}#card dd{text-align:left;white-space:normal;font-weight:500}
 #card kbd{display:block;font:500 13px/1.2 Barlow,sans-serif;color:var(--dim)}
 #card label{display:flex;gap:8px;align-items:center;margin-bottom:14px}#card button{background:var(--sea);color:#fff;min-height:44px}
-#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#0d4754;color:#fff;z-index:9;padding:20px}
-#load h1{font-size:58px;margin:0 0 6px}#load p{margin:0;font-size:17px}
+#load,#rigging{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#0d4754;color:#fff;z-index:9;padding:20px}
+#load h1,#rigging h1{display:block;font-size:58px;margin:0 0 6px}#load p,#rigging p{margin:0;font-size:17px}#rigging[hidden]{display:none}#rigging.off{opacity:0;pointer-events:none;transition:opacity .28s}
 
 /* narrower windows and tablets: the less used buttons fold into a menu */
 @media(max-width:1179px){
@@ -597,6 +597,7 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
 <section id="result" class="pan" hidden role="dialog" aria-label="Level result"><div id="stars"></div><h2></h2><p id="resultt"></p><p id="levelwon" class="won" hidden></p><button id="resultn" class="newp" hidden></button><button id="next">Next level</button><div><button id="redo">Again</button><button id="tolevels">All levels</button></div></section>
 
 <div id="load"><h1>Catspaw</h1><p id="stage">Rigging the boat…</p></div>
+<div id="rigging" role="status" hidden><h1>Catspaw</h1><p>Rigging the boat…</p></div>
 
 <script src="js/unpack.js"></script>
 <script src="js/files.js"></script>
@@ -639,7 +640,7 @@ try {
   for (const o of [...gltf.scene.children]) models[o.name] = o;
   try { await Promise.race([Promise.all(['700 40px "Barlow Semi Condensed"', '600 40px "Barlow Semi Condensed"', '600 40px Barlow', '500 40px Barlow'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1500))]); } catch (e) { /* fallback font is fine */ }
   window.game = new Game(models); Online.boot(window.game); if (!window.claude?.hot?.data?.pos) game.goHome(); else document.body.classList.remove('home'); Rooms.boot(window.game);
-  document.getElementById('load').remove(); setTimeout(Files.tidy, 30000);
+  const open = () => document.getElementById('load')?.remove(); if (Ashore.waiting) open(); else { game.first = open; setTimeout(open, 9000); } setTimeout(Files.tidy, 30000);      // the simple menu opens with the first picture of the water behind it
 } catch (e) {
   console.error(e);
   stage.textContent = tr`The 3D view could not start. It needs WebGL 2 and a connection to load Three.js.` + ' ' + e.message;

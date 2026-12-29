@@ -54,10 +54,11 @@
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`;
-  function land(world, p, A, K, bag) {
+  let last = 0; const rest = () => performance.now() - last < 5 ? null : new Promise(r => setTimeout(() => { last = performance.now(); r(); }, 16));      // the land grows in small pieces between the pictures
+  async function land(world, p, A, K, bag) {
     const F = K.F, half = (A.wide.m.box[2] - A.wide.m.box[0]) / 2 / F.k, far = Math.min(half * .9, 58000 * F.g), N = SMALL ? 384 : 640, first = 46, step = SMALL ? 1.072 : 1.052, R = []; for (let r = first; r < far; r *= step) R.push(r); R.push(far);
     const pos = new Float32Array((N + 1) * R.length * 3), s = new Float32Array((N + 1) * R.length), id = new Uint32Array(N * (R.length - 1) * 6); let o = 0;
-    R.forEach((r, j) => { const real = r / F.g, drop = real * real / 14.6e6 * F.g, k = r < NEAR ? 1 : (NEAR + (5300 - NEAR) * (r - NEAR) / (far - NEAR)) / r; for (let i = 0; i <= N; i++, o++) { const a = i / N * 2 * Math.PI, x = Math.sin(a) * r, z = -Math.cos(a) * r; pos[o * 3] = x; pos[o * 3 + 1] = K.height(x, z) - drop; pos[o * 3 + 2] = z; s[o] = k; } });      // the earth is round: beyond 20 km a flat coast is below the horizon
+    for (const r of R) { await rest(); const real = r / F.g, drop = real * real / 14.6e6 * F.g, k = r < NEAR ? 1 : (NEAR + (5300 - NEAR) * (r - NEAR) / (far - NEAR)) / r; for (let i = 0; i <= N; i++, o++) { const a = i / N * 2 * Math.PI, x = Math.sin(a) * r, z = -Math.cos(a) * r; pos[o * 3] = x; pos[o * 3 + 1] = K.height(x, z) - drop; pos[o * 3 + 2] = z; s[o] = k; } }      // the earth is round: beyond 20 km a flat coast is below the horizon
     o = 0; for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; id[o++] = a; id[o++] = a + 1; id[o++] = b; id[o++] = a + 1; id[o++] = b + 1; id[o++] = b; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('s', new THREE.BufferAttribute(s, 1)); g.setIndex(new THREE.BufferAttribute(id, 1)); g.computeVertexNormals(); { const q = g.attributes.normal; for (let j = 0; j < R.length; j++) { const a = j * (N + 1), b = a + N, v = [0, 1, 2].map(i => q.array[a * 3 + i] + q.array[b * 3 + i]), l = Math.hypot(...v) || 1; q.setXYZ(a, ...v.map(t => t / l)); q.setXYZ(b, ...v.map(t => t / l)); } if (q.getY(N * 40) < 0) for (let i = 0; i < q.array.length; i++) q.array[i] *= -1; }
     const pic = L => { const t = new THREE.Texture(L.pic); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = SMALL ? 4 : 16; t.needsUpdate = true; bag.push(t); return { value: t }; }, sd = L => { const t = new THREE.DataTexture(L.sd, L.m.s[0], L.m.s[1], THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; bag.push(t); return { value: t }; }, box = L => { const [a, b, c, d] = L.m.box, w = c - a, h = d - b; return { value: new THREE.Vector4((F.x0 - a) / w, (F.y0 - b) / h, F.k / w, F.k / h) }; };
@@ -65,20 +66,21 @@
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.userData.own = 1; return mesh;
   }
   /** Woods and houses where the picture shows them, thick along the near shore and thinner behind. */
-  function dress(world, p, A, K) {
+  async function dress(world, p, A, K) {
     const out = [], L = A.near, n = 512, c = document.createElement('canvas'); c.width = c.height = n; const q = c.getContext('2d', { willReadFrequently: true }); q.drawImage(L.pic, 0, 0, n, n); const px = q.getImageData(0, 0, n, n).data; let s = 77; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
     const at = (x, z) => { const [u, v] = uv(L, ...K.F.map(x, z)); if (rim(u, v) < .01) return null; const o = ((v * n | 0) * n + (u * n | 0)) * 4; return [px[o] / 255, px[o + 1] / 255, px[o + 2] / 255]; };
     const wood = ([r, g, b]) => g > r * 1.0 && g > b * 1.12 && (r + g + b) / 3 < .30, town = ([r, g, b]) => { const m = Math.max(r, g, b), k = Math.min(r, g, b); return (r + g + b) / 3 > .36 && (m - k) / m < .34; };
-    const put = (parts, most, size, test, tint) => {
+    const put = async (parts, most, size, test, tint) => {
       const T = [], m4 = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0), quat = new THREE.Quaternion(); for (let t = 0; T.length < most && t < most * 40; t++) {
+        if (t % 256 === 0) await rest();
         const a = rnd() * 6.2832, r = 60 * Math.pow(2600 / 60, Math.sqrt(rnd())), x = Math.sin(a) * r, z = -Math.cos(a) * r, d = -K.dist(x, z); if (d < 4) continue; const col = at(x, z); if (!col) continue; const k = test(col, d, r); if (!(k > rnd())) continue; const h = K.height(x, z), w = size(); if (h > 38) continue; T.push(m4.compose(new THREE.Vector3(x, h - .5, z), quat.setFromAxisAngle(up, rnd() * 6.28), new THREE.Vector3(w, w * (.8 + .4 * rnd()), w)).clone());
       }
       if (!T.length) return; const c = new THREE.Color(); for (const [g, M] of parts) { const im = new THREE.InstancedMesh(g, M, T.length); T.forEach((q, i) => { im.setMatrixAt(i, q); if (tint) { const v = .78 + .44 * ((i * 7919) % 101) / 101; im.setColorAt(i, c.setRGB(v * (.92 + .16 * ((i * 31) % 17) / 17), v, v * .94)); } }); im.frustumCulled = false; im.userData.mat = M; out.push(im); }
     };
     const k = SMALL ? .5 : 1, mix = p.trees || { leaf: 1 }, all = Object.values(mix).reduce((a, b) => a + b, 0), thick = d => d < 45 ? 1 : d < 150 ? .5 : 0, leaves = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, fog: false, side: THREE.DoubleSide });
-    for (const n in mix) put([[tree(n), leaves]], 3600 * k * mix[n] / all, () => (.8 + rnd() * .55) * (n === 'palm' ? .8 : 1), (col, d) => wood(col) ? thick(d) : d > 260 ? 0 : !town(col) ? d < 40 ? .16 : .015 : n === 'palm' || n === 'cypress' ? .04 : .015, true);
-    put([[tree('bush'), leaves]], 1500 * k, () => .6 + rnd() * .9, (col, d) => d < 16 ? wood(col) ? 1 : town(col) ? .06 : .4 : 0, true);
-    const walls = []; world.coastModels.House.traverse(o => { if (o.isMesh) { const M = o.material.clone(); M.fog = false; walls.push([o.geometry, M]); } }); put(walls, 420 * k, () => .8 + rnd() * .6, (col, d) => town(col) && d > 14 ? d < 400 ? .9 : .2 : 0); return out;
+    for (const n in mix) await put([[tree(n), leaves]], 3600 * k * mix[n] / all, () => (.8 + rnd() * .55) * (n === 'palm' ? .8 : 1), (col, d) => wood(col) ? thick(d) : d > 260 ? 0 : !town(col) ? d < 40 ? .16 : .015 : n === 'palm' || n === 'cypress' ? .04 : .015, true);
+    await put([[tree('bush'), leaves]], 1500 * k, () => .6 + rnd() * .9, (col, d) => d < 16 ? wood(col) ? 1 : town(col) ? .06 : .4 : 0, true);
+    const walls = []; world.coastModels.House.traverse(o => { if (o.isMesh) { const M = o.material.clone(); M.fog = false; walls.push([o.geometry, M]); } }); await put(walls, 420 * k, () => .8 + rnd() * .6, (col, d) => town(col) && d > 14 ? d < 400 ? .9 : .2 : 0); return out;
   }
   /** Trees of the country, about 10 m high: leaf, poplar, cypress, fir, pine (an umbrella on a bare trunk) and palm. */
   const forest = {};
@@ -111,7 +113,7 @@
 
   /** Builds the land of a place: { group, dist, away, tick, dispose }. */
   async function make(world, p) {
-    const A = await read(p), K = chart(p, A), group = new THREE.Group(), bag = []; group.add(land(world, p, A, K, bag)); await new Promise(r => setTimeout(r)); for (const o of [...dress(world, p, A, K), ...marks(world, p, K, bag)]) group.add(o);
+    const A = await read(p), K = chart(p, A), group = new THREE.Group(), bag = []; group.add(await land(world, p, A, K, bag)); await rest(); const woods = await dress(world, p, A, K); await rest(); for (const o of [...woods, ...marks(world, p, K, bag)]) group.add(o);
     const afar = group.children.filter(o => o.userData.far);
     return { p, group, dist: K.dist, away: K.away, F: K.F, /** What stands far off is drawn near and small. */ tick(eye) { for (const o of afar) { const [x, y, z, k] = o.userData.far; o.position.set(lerp(eye.x, x, k), lerp(eye.y, y, k), lerp(eye.z, z, k)); o.scale.setScalar(o.userData.size * k); } },
       dispose() { for (const t of bag) t.dispose(); group.traverse(o => { if (o.userData.own) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.userData.own || o.userData.mat) o.material.dispose(); }); } };

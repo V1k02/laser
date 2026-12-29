@@ -8,13 +8,19 @@
 
   /* ---------- sailcloth ---------- */
   const TRIM = { 6: '#1c5fc4', 4: '#f5780f' };                       // corners of the sail by class, as on the real ones; the ILCA 7 is all white
+  const CW = 1024, CH = 2048; let weave = null;
+  /** Bare cloth. Its thousands of threads are drawn once, for all sails. */
+  function cloth() {
+    if (weave) return weave; weave = document.createElement('canvas'); weave.width = CW; weave.height = CH; const g = weave.getContext('2d'); g.fillStyle = '#eceae2'; g.fillRect(0, 0, CW, CH);
+    for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${i % 2 ? '255,255,255' : '90,100,110'},${.03 * Math.random()})`; g.fillRect(Math.random() * CW, Math.random() * CH, 2 + Math.random() * 50, 1); }
+    return weave;
+  }
   function sailTexture(number, accent, mirror, nat, trim) {
-    const W = 1024, H = 2048, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const W = CW, H = CH, c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
     if (mirror) { g.translate(W, 0); g.scale(-1, 1); }              // drawn as seen from this side, so numbers always read
-    g.fillStyle = '#eceae2'; g.fillRect(0, 0, W, H);
+    g.drawImage(cloth(), 0, 0);
     const X = u => (mirror ? 1 - u : u) * W, Y = h => (1 - h) * H;
-    for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${i % 2 ? '255,255,255' : '90,100,110'},${.03 * Math.random()})`; g.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 50, 1); }
     g.lineWidth = 3;
     for (let i = 1; i < 11; i++) {                                  // cross-cut panel seams
       const y = Y(i / 11);
@@ -309,7 +315,7 @@
   /* ---------- one complete boat ---------- */
   class BoatView {
     /** New letters and number on the sail. */
-    setNumber(number, nat) { const o = this.opt; if (o.number === number && o.nat === nat) return; o.number = number; o.nat = nat; this.paint(); }
+    setNumber(number, nat) { const o = this.opt; if (o.number === number && (o.nat || '') === (nat || '')) return; o.number = number; o.nat = nat; this.paint(); }
     /** Draws the cloth again: number, letters and the colour of the class. */
     paint() {
       const o = this.opt, trim = TRIM[o.rig]; for (const [m, mirror] of this.cloth) { m.map.dispose(); m.map = sailTexture(o.number, o.sailMark || o.accentCss, mirror, o.nat, trim); }

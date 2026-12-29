@@ -85,7 +85,7 @@ window.Marina = { load(game, tell) { const { start, wanted, pictures } = this; w
   /** An empty picture, so that the club can be built and its shaders made while the pictures are still on their way. */
   const frame = (aniso, { srgb = false, clampTo = false, mip = true } = {}) => { const t = new THREE.Texture(); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = clampTo ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.generateMipmaps = mip; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = mip ? aniso : 1; return t; };
   /** Puts the picture into its frame and on the graphics card. A finer one takes the place of the one that was there. */
-  async function fill(R, t, f, add, pri) { const b = await bitmap(f, add, pri); await rest(); if (t.version) t.dispose(); t.source = new THREE.Source(b); t.needsUpdate = true; R.initTexture(t); return t; }
+  async function fill(R, t, f, add, pri) { const b = await bitmap(f, add, pri); return turn(() => { if (t.version) t.dispose(); t.source = new THREE.Source(b); t.needsUpdate = true; R.initTexture(t); return t; }); }
   const kindOf = n => ({ srgb: !n.endsWith('_n'), clampTo: n.startsWith('props') });
   /** The geometry of one mesh, as js/unpack.js left it. */
   function shape(q) {
@@ -97,17 +97,22 @@ window.Marina = { load(game, tell) { const { start, wanted, pictures } = this; w
     const all = ['club/club.json', 'club/club.bin', ...fixed.map(q => q[1]), ...list.map(q => q.f)], total = all.reduce((s, f) => s + F.size(f), 0) || 1; let got = 0; const add = n => { got += n; tell(Math.min(.97, got / total)); }; first.hear?.(add);
     const base = Promise.all(fixed.map(async ([k, f]) => { const t = frame(aniso, { clampTo: k !== 'uSky' && k !== 'uShore', mip: k === 'uPaths' }); t.wrapT = THREE.ClampToEdgeWrapping; u[k].value = await fill(R, t, f, add); }));
     const pics = Promise.all(list.map(q => fill(R, tex[q.n] = frame(aniso, kindOf(q.n)), q.f, add))); pics.catch(() => {}); const [parts] = await Promise.all([first.parts, base]);
-    await build(game, man, shapes(man, parts), tex, small, pics); S.finer = finer(list.filter(q => q.fine)); tell(1); return S;
+    await build(game, man, shapes(man, parts), tex, small, pics); open = true; S.finer = finer(list.filter(q => q.fine)); tell(1); return S;
   }
   /** What stands far from where the player starts came in half size: from there it looks the same. Now that the club is open, the full size follows. */
   async function finer(list) { for (const q of list) window.Files.start(q.fine, 'low'); for (const q of list) try { await fill(S.R, S.tex[q.n], q.fine); } catch (e) { console.warn(q.fine, e); } }
   /** What stands in the shop comes in a parcel of its own, once the club can be seen: nobody has to wait for it. */
   async function stock() {
     const { small, aniso } = how(S.game), q = small ? 'lo' : 'hi', P = window.Files.parcel('shop'), man = await P.man, tex = S.tex, R = S.R, all = [...window.Marina.wanted(man.mats), 'props2_c', 'props2_n'], light = frame(aniso, { clampTo: true, mip: false });
-    const [parts] = await Promise.all([P.parts, fill(R, light, 'club/light_store.webp'), ...all.map(n => tex[n] || fill(R, tex[n] = frame(aniso, kindOf(n)), `club/${q}/${n}.webp`))]); const geos = shapes(man, parts); await rest(); Object.assign(S.man.mats, man.mats); S.lightStore = light; const o = S.hang(man.meshes, geos); S.store = o;
-    try { await S.go(() => R.compileAsync(S.scene, S.cam)); } catch (e) { /* when first drawn, then */ } S.sun.shadow.needsUpdate = true; S.envStore = glint(-14.8, 2.75, -12.6); for (const M of S.ownStore) M.envMap = S.envStore; return S;
+    const [parts] = await Promise.all([P.parts, fill(R, light, 'club/light_store.webp'), ...all.map(n => tex[n] || fill(R, tex[n] = frame(aniso, kindOf(n)), `club/${q}/${n}.webp`))]); const geos = shapes(man, parts), o = []; await rest(); Object.assign(S.man.mats, man.mats); S.lightStore = light;
+    for (const m of man.meshes) for (const x of S.hang([m], geos)) { x.visible = false; o.push(x); S.go(() => R.compile(x, S.cam, S.scene)); await rest(); }      // not to be seen until its shaders are ready: the picture would wait for them
+    try { await S.game.ready([]); } catch (e) { /* when first drawn, then */ } for (const x of o) x.visible = true; S.store = o;
+    S.sun.shadow.needsUpdate = true; S.envStore = await glint(-14.8, 2.75, -12.6); for (const M of S.ownStore) M.envMap = S.envStore; return S;
   }
-  let lastRest = 0; const rest = () => performance.now() - lastRest < 12 ? null : new Promise(r => setTimeout(() => { lastRest = performance.now(); r(); }));
+  /** A pause between two pieces of work. While the club loads there are few; once it is open the pieces are small and the pictures go first; and nothing is done at all while the player sails. */
+  let lastRest = 0, open = false; const nap = ms => new Promise(r => setTimeout(r, ms)), rest = async () => { if (performance.now() - lastRest >= (open ? 5 : 12)) { await nap(open ? 20 : 0); lastRest = performance.now(); } while (open && !window.Ashore.on) await nap(400); };
+  /** Many pictures may arrive together: they go to the graphics card one after the other. */
+  let line = Promise.resolve(); const turn = f => { const p = line.then(rest).then(f); line = p.catch(() => {}); return p; };
 
   /* ---------- the scene ---------- */
   const LIVELY = { sloop: [.018, .010, .35, 1.1], day: [.022, .022, .35, 1.6], rib: [.020, .016, .35, 1.9], tender: [.022, .030, .35, 2.2] };       // rise, roll, phase, speed
@@ -160,12 +165,15 @@ window.Marina = { load(game, tell) { const { start, wanted, pictures } = this; w
     /* the shaders are made while the last pictures arrive: all at once, side by side. The mirror and the shine of the rooms need them without the colours of the screen, and at low quality the screen draws with them */
     const made = Promise.all([go(() => R.compileAsync(scene, cam)), ...(game.ui.gfx === 'low' ? [go(() => R.compileAsync(scene, cam), true)] : [])]).catch(() => { /* they are then made when first drawn */ }); await Promise.all([made, pics]);
     /* what the lamp-lit room looks like in shiny things */
-    S.envIn = glint(-3, 3.0, -12.2); for (const M of S.own) M.envMap = S.envIn;
+    S.envIn = await glint(-3, 3.0, -12.2); for (const M of S.own) M.envMap = S.envIn;
   }
   /** The shadows cover 76 m along the shore: the yard, or the meadow west of it, wherever the player is. */
   function shade(x) { const { sun } = S; if (S.shadeAt === x) return; S.shadeAt = x; sun.position.copy(SUN).multiplyScalar(90).add(V(x, 2, x < 0 ? -6 : -2)); sun.target.position.set(x, 2, x < 0 ? -6 : -2); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); sun.shadow.needsUpdate = true; }
-  function glint(x, y, z) {
-    const { R, scene, pm } = S, tm = R.toneMapping, cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: false }), cc = new THREE.CubeCamera(.1, 200, cube); cc.position.set(x, y, z); cc.layers.enable(1); cc.children.forEach(c => c.layers.enable(1)); R.toneMapping = THREE.NoToneMapping; cc.update(R, scene); const t = pm.fromCubemap(cube.texture).texture; R.toneMapping = tm; cube.dispose(); return t;
+  /** What a room looks like all round, for shiny things in it: six pictures, one at a time. */
+  async function glint(x, y, z) {
+    const { R, scene, pm } = S, cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: false }), cc = new THREE.CubeCamera(.1, 200, cube); cc.position.set(x, y, z); cc.coordinateSystem = R.coordinateSystem; cc.updateCoordinateSystem(); cc.updateMatrixWorld(true);
+    const plain = f => { const t = R.getRenderTarget(), tm = R.toneMapping; R.toneMapping = THREE.NoToneMapping; try { return f(); } finally { R.setRenderTarget(t); R.toneMapping = tm; } };
+    for (let i = 0; i < 6; i++) { cc.children[i].layers.enable(1); plain(() => { R.setRenderTarget(cube, i); R.render(scene, cc.children[i]); }); if (open) lastRest = 0; await rest(); } const t = plain(() => pm.fromCubemap(cube.texture).texture); cube.dispose(); return t;
   }
   function moor(t) {
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), one = V(1, 1, 1), p = V();

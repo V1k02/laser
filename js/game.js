@@ -107,6 +107,7 @@
   const AUTO = { sheet: 'autoSheet', vang: 'autoVang', cunningham: 'autoCunningham', outhaul: 'autoOuthaul', hike: 'autoHike' };
   /* what the player can change about the screen; null means pick by screen size */
   const UI = { gfx: 'auto', sharp: 100, shadow: true, mirror: true, style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, look: 'turn', club: null, hide: ['route'], lay: null, keys: {}, signs: {}, v: 2 };      // v: settings from before the arrows were off by default have none
+  const SCENES = ['sea', 'race', 'club', 'map'], DETAIL = 'catspaw-detail';      // what Auto knows about each scene, and where that is kept: on this device only
   const GFX = { low: { sharp: 50, shadow: false, mirror: false }, medium: { sharp: 70, shadow: true, mirror: true }, high: { sharp: 100, shadow: true, mirror: true } };
   const WINDS = [[6, tr`Light#wind`], [11, tr`Steady#wind`], [16, tr`Fresh#wind`], [21, tr`Strong#wind`]];
   const PARTS = [...CONTROLS.map(c => [c.id, c.name]), ['guide', tr`Set for me`], ['air', tr`Wind dial`], ['cuts', tr`Sail from above`], ['details', tr`Speed details`], ['route', tr`Yellow arrows in races`]];
@@ -134,7 +135,7 @@
     }
     /* ---------- main menu: the boat sails itself behind it ---------- */
     goHome() {
-      window.Rooms?.leave(); this.leaveLevel(); if (this.race) this.endRace(); this.setPlace(null); this.menu(false); this.settings(false); this.setPause(false); $('card').hidden = true; this.keys = {}; this.sitUp(); this.hover(true); this.pad = undefined; this.turn = undefined;
+      this.mustering = null; this.unscout(); window.Rooms?.leave(); this.leaveLevel(); if (this.race) this.endRace(); this.setPlace(null); this.menu(false); this.settings(false); this.setPause(false); $('card').hidden = true; this.keys = {}; this.sitUp(); this.hover(true); this.pad = undefined; this.turn = undefined;
       this.home = { sheet: this.me.ctl.sheet, side: Math.sign(this.me.twa) || 1, a: 0 }; this.cams.blend = 0; if (this.me.capsized) this.launchBoat();
       window.Shop.show(this); document.body.classList.add('home'); $('home').hidden = false; $('over').hidden = true; window.Ashore?.arrive(this);
     }
@@ -142,12 +143,12 @@
      *  kn: free sailing there, in so many knots. What the player had set for home comes back afterwards. */
     setPlace(p, kn) {
       p = p || null; if (this.stay) { this.wind.gust = this.wind.chop = 1; const k = this.stay; this.stay = 0; this.setWind(k); } if (p && kn) { this.stay = Math.round(this.wind.mean * KN); this.wind.gust = p.gust; this.wind.chop = p.chop; this.setWind(kn); }
-      if (p === (this.at || null)) return; this.at = p; this.world.setLand(null, !!p); if (p) window.Shores.make(this.world, p).then(L => { if (this.at === p) this.world.setLand(L); else L.dispose(); }, e => { console.warn('shores:', e); if (this.at === p) this.world.setLand(null); });
+      if (p === (this.at || null)) return; this.at = p; this.world.setLand(null, !!p); if (p) { const q = this.scout(p); this.ahead = null; q.then(L => { if (this.at === p) this.world.setLand(L); else L.dispose(); }, e => { console.warn('shores:', e); if (this.at === p) this.world.setLand(null); }); }
     }
     launchBoat() { const m = this.me; m.reset(30, 60, this.wind.from - 46 * D); m.settle(this.wind.from); m.u = 2; this.turn = undefined; this.view.wake.clear(); this.cams.h = m.heading; }
     /** race: { C, net } to race, 'level' for a lesson, false to sail freely: at a destination (js/places.js) with so many knots, or on the home waters. */
     setSail(race, place, kn) {
-      const H = this.home; if (!H) return; window.Atlas?.close(true); this.arrivals(true); if (!race || race === 'level') this.setPlace(race ? null : place, kn); this.settings(false); $('card').hidden = true; this.home = null; window.Ashore?.leave(); this.me.assist = 0; this.course = undefined; if (!this.me.ctl.autoSheet) this.me.ctl.sheet = H.sheet;
+      const H = this.home; if (!H) return; this.prime = null; window.Atlas?.close(true); this.arrivals(true); if (!race || race === 'level') this.setPlace(race ? null : place, kn); this.settings(false); $('card').hidden = true; this.home = null; window.Ashore?.leave(); this.me.assist = 0; this.course = undefined; if (!this.me.ctl.autoSheet) this.me.ctl.sheet = H.sheet;
       document.body.classList.remove('home'); $('home').hidden = true; document.activeElement?.blur?.();
       const c = this.cams; c.mode = 0; c.az = c.el = 0; c.zoom = 1; $('cam').textContent = tr`Chase view`;
       if (race === 'level') return; const [ox, oz] = [this.me.x, this.me.z]; $('regattas').hidden = true; if (race) this.startRace(race.C, race.net); else { this.launchBoat(); if (!this.me.ctl.autoSheet) this.me.ctl.sheet = this.me.idealSheet(); if (place) this.say(tr`${place.name}. The wind is ${window.Atlas.from(place.from)}, ${kn} knots`, 6); else this.say(TOUCH ? tr`Drag the red grip to steer, the rope to trim` : tr`${Keys.of('left')} and ${Keys.of('right')} to steer, ${Keys.of('in')} and ${Keys.of('out')} for the mainsheet`, 6); }
@@ -203,7 +204,7 @@
       Keys.ask(null); if (open === !$('settings').hidden) return; $('settings').hidden = !open; document.body.classList.toggle('tuning', open); this.menu(false);
       if (open) { this.wasPaused = this.paused; if (!this.home) this.setPause(true); $('setdone').focus({ preventScroll: true }); } else { if (!this.home) this.setPause(!!this.wasPaused); this.save(); }
     }
-    /* ---------- graphics: Auto starts sharp and only gives something up if that really makes it smoother ---------- */
+    /* ---------- graphics: Auto starts sharp, or as it was on the last visit, and only gives something up if that really makes it smoother ---------- */
     dpr() { return Math.min(devicePixelRatio || 1, 3); }
     setGfx(k, v) {
       const u = this.ui; if (k === 'gfx') { u.gfx = v; Object.assign(u, GFX[v]); }
@@ -212,20 +213,50 @@
     }
     applyGfx() {
       const u = this.ui, d = this.dpr(), auto = u.gfx === 'auto', key = [d, auto, !auto && [u.sharp, u.shadow, u.mirror]].join(); if (key === this.gfxKey) return; this.gfxKey = key;
-      this.auto = { shadow: true, mirror: .5, scale: Math.min(d, 2) }; this.tune = null; this.useGfx(auto ? this.auto : { shadow: u.shadow, mirror: u.mirror ? .5 : 0, scale: Math.max(.4, d * u.sharp / 100) });
+      this.autos = this.recall(Math.min(d, 2)); this.spot = this.scenery(); this.auto = this.autos[this.spot]; this.tune = null; this.beat = this.pulse(); this.useGfx(auto ? this.auto : { shadow: u.shadow, mirror: u.mirror ? .5 : 0, scale: Math.max(.4, d * u.sharp / 100) });
     }
     useGfx(q) { this.scale = q.scale; this.world.setQuality(q.shadow, q.mirror); this.resize(); }
-    /** Every second or two on Auto. A step that gains nothing is taken back: the phone is capping the frame rate (battery saver), not struggling. */
-    tuneGfx() {
-      const A = this.auto, d = this.dpr(), top = Math.min(d, 2), low = Math.min(top, Math.max(1, d * .5)), f = this.fps, T = this.tune;
-      if (T && T.from) { if (f < T.was * 1.08) { this.auto = T.from; this.useGfx(T.from); this.tune = { hold: f }; return; } this.tune = null; }
-      if (this.tune && f > this.tune.hold * .75) return;
-      const from = { ...A }, step = () => { this.tune = { from, was: f }; this.dropped = 1; this.useGfx(A); };
-      if (f < 38 && A.scale > low + .01) { A.scale = Math.max(low, A.scale * .85); step(); }
-      else if (f < 30 && A.mirror > .3) { A.mirror = .25; step(); }
-      else if (f < 30 && A.shadow) { A.shadow = false; step(); }
-      else if (f < 24 && A.scale > .8) { A.scale = Math.max(.8, A.scale * .8); step(); }
-      else if (f > 57 && A.scale < top && !this.dropped) { A.scale = Math.min(top, A.scale * 1.08); this.useGfx(A); }
+    /** What Auto found out on earlier visits, so that a slow phone starts at the detail it can draw and not with ten slow seconds. Each scene has its own. top: the sharpest there is on this screen. */
+    recall(top) {
+      let m; try { m = JSON.parse(localStorage.getItem(DETAIL)); } catch (e) { /* then from the start */ } if (!m || m.top !== top) m = {}; const day = t => t > 0 && t <= Date.now() ? t : 0, all = { top, shadow: m.shadow !== false, no: day(m.no) };
+      for (const k of SCENES) { const q = m[k] || {}; all[k] = { known: !!m[k], scale: q.scale >= Math.min(.8, top) && q.scale <= top ? q.scale : top, mirror: q.mirror === .25 ? .25 : .5, shadow: all.shadow, no: day(q.no) }; } return all;
+    }
+    keepGfx() {
+      const A = this.autos, m = { top: A.top, shadow: A.shadow, no: A.no }; this.auto.known = true; for (const k of SCENES) if (A[k].known) m[k] = { scale: Math.round(A[k].scale * 1000) / 1000, mirror: A[k].mirror, no: A[k].no };
+      try { localStorage.setItem(DETAIL, JSON.stringify(m)); } catch (e) { /* private window */ }
+    }
+    scenery() { return window.Atlas?.on ? 'map' : window.Ashore?.on ? 'club' : this.rivals?.length ? 'race' : 'sea'; }
+    /** Another scene comes on the screen: it is drawn at its own detail from the first picture on. */
+    stand() {
+      const s = this.scenery(); if (s === this.spot) return; this.spot = s; const A = this.auto = this.autos[s]; this.tune = null; this.beat = this.pulse(); if (this.ui.gfx !== 'auto') return;
+      if (s === 'race' && !A.known) Object.assign(A, { scale: this.autos.sea.scale, mirror: this.autos.sea.mirror }); this.useGfx(A);
+    }
+    pulse() { return { n: -1, age: 0, rest: .3, L: [], sum: 0, good: 0, slow: 0, no: {} }; }
+    /** The time between the pictures, in which the slowest fifth does not count: those were held up by something else. Looks at it every half second while a scene is new, later every one and a half. */
+    listen(dt) {
+      const B = this.beat, n = this.renderer.info.render.frame; if (n === B.n) { this.beat = Object.assign(this.pulse(), { n }); return; }      // a menu covers everything: nothing was drawn
+      B.n = n; B.age += dt; if (B.rest > 0) { B.rest -= dt; return; } B.L.push(dt); B.sum += dt; if (B.sum < (B.age < 8 ? .5 : 1.5) || B.L.length < (B.sum > 1 ? 4 : 6)) return;
+      const L = B.L.sort((a, b) => a - b), k = Math.ceil(L.length * .8), f = k / L.slice(0, k).reduce((a, b) => a + b, 0), s = B.sum; B.L = []; B.sum = 0; this.tuneGfx(this.work && f > 24 ? f * 1.25 : f, s);      // while something is being made ready behind the scenes it is not all the drawing
+    }
+    /** f: pictures a second, over the last s seconds. A step down that gains nothing is taken back: the phone is capping the frame rate (battery saver), or it is not the drawing that takes the time. When it has run smoothly for a while a step up is tried, and if that is too much, not again for three days. */
+    tuneGfx(f, s = .5) {
+      const A = this.auto, B = this.beat, S = this.autos, top = S.top, low = Math.min(top, Math.max(1, this.dpr() * .5)), T = this.tune, water = this.spot === 'sea' || this.spot === 'race', late = t => Date.now() - t < 3 * 864e5;
+      const set = q => { Object.assign(A, q); if (S.shadow !== A.shadow) { S.shadow = A.shadow; for (const k of SCENES) S[k].shadow = A.shadow; } this.useGfx(A); B.rest = .12; }, step = (k, q, up) => { this.tune = { from: { scale: A.scale, mirror: A.mirror, shadow: A.shadow }, was: f, k, up, q: k !== 'scale' || q.scale <= low }; set(q); };
+      const shade = (on, up) => { const t = this.tune = { wait: 1 }; this.ready([this.scene], on).then(() => { if (this.tune !== t) return; if (!on) S.no = Date.now(); step('shadow', { shadow: on }, up); }); };      // without shadows every shader is another one: they are made first, or it would stop for a second
+      if (T && T.wait) return; B.good = f > 57 ? B.good + s : 0; B.slow = f < 38 ? B.slow + 1 : 0;
+      if (T && T.from) {
+        this.tune = null; const bad = T.up ? f < 54 : f < T.was * 1.08; if (bad) { set(T.from); if (T.up) { A.no = Date.now(); if (T.k === 'shadow') S.no = A.no; } else B.no[T.k] = T.q ? 1 : .5; } else if (!T.up) A.fell = 1; B.good = 0; this.keepGfx(); if (bad && T.up) return; if (bad) f = T.was;
+      }
+      if (B.good > (A.fell ? 20 : 8) && !late(A.no)) {
+        if (A.scale < low - .01) return step('scale', { scale: low }, 1); if (A.mirror < .5) return step('mirror', { mirror: .5 }, 1); if (water && !A.shadow && !late(S.no)) return shade(true, 1); if (A.scale < top - .01) return step('scale', { scale: Math.min(top, A.scale * 1.15) }, 1);
+      }
+      if (this.tune) { if (f > this.tune.hold * .75) return; this.tune = null; B.no = {}; } if (f >= 38 || B.age > 8 && B.slow < 2) return;
+      const less = A.scale * clamp(Math.sqrt(f / 42), .65, .85);
+      if (A.scale > low * 1.05 && B.no.scale !== 1) step('scale', { scale: B.no.scale || less < low * 1.05 ? low : less });      // a screen may show 30 a second until it gets a good deal easier: then all the way at once
+      else if (f < 29 && A.mirror > .3 && !B.no.mirror) step('mirror', { mirror: .25 });
+      else if (f < 29 && water && A.shadow && !B.no.shadow) shade(false);
+      else if (f < 24 && A.scale > .81 && !B.no.scale) step('scale', { scale: Math.max(.8, A.scale * .8) });
+      else if (Object.keys(B.no).length) this.tune = { hold: f };
     }
     showGfx() {
       const u = this.ui, a = u.gfx === 'auto', A = this.auto, v = { gfx: u.gfx, shadow: +(a ? A.shadow : u.shadow), mirror: +!!(a ? A.mirror : u.mirror) }, s = a ? Math.round(this.scale / this.dpr() * 100) : u.sharp;
@@ -259,7 +290,7 @@
     setRig(id) { this.me.setRig(id); this.profile.rig = this.me.rig.id; }
     openBrief(id) {                                                // from the list of races, or from the map, which stays open below
       $('regattas').hidden = false; $('room').hidden = true; $('bback').textContent = window.Atlas?.on ? tr`Back to the map` : tr`All races`;
-      const R = RACES.find(r => r.id === id), C = COURSES[id], kn = R.kn || Math.round(this.wind.mean * KN), b = this.bests[this.bestKey(id)]; if (window.Places.BY[R.at]) window.Shores.read(window.Places.BY[R.at]).catch(() => {}); const seed = this.seedOf(R), q = Tactics.plan(R, seed); this.pick = { R, C, t: 0, seed };
+      const R = RACES.find(r => r.id === id), C = COURSES[id], kn = R.kn || Math.round(this.wind.mean * KN), b = this.bests[this.bestKey(id)]; this.muster(window.Places.BY[R.at]); const seed = this.seedOf(R), q = Tactics.plan(R, seed); this.pick = { R, C, t: 0, seed };
       $('brief').querySelector('h2').textContent = R.name; $('bplace').textContent = R.place; $('babout').textContent = R.about; $('border').textContent = Course.orderText(C);
       $('bfacts').innerHTML = [[tr`Wind`, `${tr`${kn} knots`}, ${R.gust > 1.3 ? tr`very shifty` : R.gust > 1.1 ? tr`gusty` : tr`steady`}`], [tr`Forecast`, `${Tactics.forecast(q)}${this.assist.coach ? `<small>${Tactics.tip(q)}</small>` : ''}`], [tr`Water`, R.water], [tr`Distance`, tr`about ${Math.round(Course.lengthOf(Course.whole(C)) / 50) * 50} m`], [tr`Class`, tr`${this.me.rig.name}, change it in Profile`], [tr`Your best`, b ? mmss(b) : tr`Not sailed yet`]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
       $('blegs').innerHTML = [tr`Cross the start line at the gun`, ...C.legs.map((s, i) => { const from = i ? C.legs[i - 1].c : C.start.c, a = Math.abs(P.wrap(Math.atan2(s.c[0] - from[0], -(s.c[1] - from[1])))) / D, to = s.k === 'finish' ? tr`the finish line#to` : s.k === 'gate' ? tr`gate ${s.id}#to` : tr`mark ${s.id}#to`, how = a < 44 ? tr`Beat to ${to}` : a > 150 ? tr`Run to ${to}` : tr`Reach to ${to}`; return s.k === 'finish' ? how : s.k === 'gate' ? tr`${how}: go between the buoys, then round either one` : tr`${how}, keep it on your left`; })].map(t => `<li>${t}</li>`).join('');
@@ -582,9 +613,9 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     /** net: an online race (js/rooms.js). The other boats are the players in it, and the clock, the wind and the waves are the ones they all share. */
     startRace(C = COURSES.club, net) {
       if (this.race) this.endRace(); const V = C.race; this.setPlace(window.Places?.BY[V.at]); const kn0 = Math.round(this.wind.mean * KN); this.wind.gust = V.gust; this.wind.chop = V.chop; this.wind.plan = Tactics.plan(V, net ? net.seed : this.seed ?? Math.random() * 600); this.seed = undefined; this.world.setHills(V.hills, !!V.light); this.layCourse(C); this.setWind(V.kn || (net ? net.kn : kn0)); $('wind').disabled = !!(V.kn || net);
-      if (net) this.meet(net); else while (this.rivals.length < 3) { const i = this.rivals.length, [n, a, c, v] = this.pool[i], r = new Rival(i, this.wind, this.me.rig.id); r.view = this['rv' + i] || (this['rv' + i] = new BoatView(this.world, this.models, { number: n, rig: this.me.rig.id, accent: a, accentCss: c, vest: v, panel: a })); r.view.setNumber(n, ''); r.view.wear(); r.view.g.visible = r.view.wake.mesh.visible = true; r.view.wake.clear(); this.rivals.push(r); }
+      if (net) this.meet(net); else while (this.rivals.length < 3) { const i = this.rivals.length, n = this.pool[i][0], r = new Rival(i, this.wind, this.me.rig.id); r.view = this.mate(i, this.me.rig.id); r.view.setNumber(n, ''); r.view.wear(); r.view.g.visible = r.view.wake.mesh.visible = true; r.view.wake.clear(); this.rivals.push(r); }
       this.wind.plan.gun = this.wind.t + 40; const m = this.me, at = waiting(this.wind, net ? net.slot : undefined); this.turn = undefined; m.reset(...at, this.wind.from - 60 * D); const c = { ...m.ctl }; m.settle(this.wind.from); m.ctl.sheet = c.autoSheet ? m.ctl.sheet : .5; this.view.wake.clear();
-      this.race = { C, kn0, net, t: -40, leg: 0, ok: false, done: 0, order: [] }; this.acc = 0; document.body.classList.toggle('versus', !!net); $('again').textContent = net ? tr`Back to the room` : tr`Race again`; this.cams.h = m.heading; this.cams.jump = 1; $('race').textContent = tr`Leave race`; document.body.classList.add('racing'); $('over').hidden = true; this.setPause(false); this.say(`${Tactics.forecast(this.wind.plan)} ${this.assist.coach && this.w > 600 && this.h > 500 ? Tactics.tip(this.wind.plan) : ''}`.trim(), 10);
+      this.prime = null; if (this.rivals.some(r => !r.view.ripe)) this.curtain(); this.race = { C, kn0, net, t: -40, leg: 0, ok: false, done: 0, order: [] }; this.acc = 0; document.body.classList.toggle('versus', !!net); $('again').textContent = net ? tr`Back to the room` : tr`Race again`; this.cams.h = m.heading; this.cams.jump = 1; $('race').textContent = tr`Leave race`; document.body.classList.add('racing'); $('over').hidden = true; this.setPause(false); this.say(`${Tactics.forecast(this.wind.plan)} ${this.assist.coach && this.w > 600 && this.h > 500 ? Tactics.tip(this.wind.plan) : ''}`.trim(), 10);
     }
     /** The race from above, with everybody's track (js/replay.js). */
     replay() { const R = this.race; if (!R || !R.rec) return; this.keys = {}; this.sortOrder(); window.Replay.open(R.rec, ['#c93a16', ...this.rivals.map((r, i) => this.pool[i][2])], tr`Replay: ${R.C.race.name}`, R.order); }
@@ -593,7 +624,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const w = this.wind, up = w.from - 60 * D, run = w.mean * .8 * net.seed; w.t = net.seed; w.drift = [Math.sin(w.from + Math.PI) * run, -Math.cos(w.from + Math.PI) * run]; this.sea.build(w); this.sea.c.forEach((c, i) => { c.ph = i * 2.1; });
       this.ownRig = this.me.rig.id; if (net.rig) this.me.setRig(net.rig);
       net.crew.forEach((s, i) => {
-        const [n, a, c, v] = this.pool[i], rig = net.rig || s.rig, r = new window.Remote(s, ...waiting(w, s.slot), up, rig, w.from); r.view = this['rv' + i] || (this['rv' + i] = new BoatView(this.world, this.models, { number: n, rig, accent: a, accentCss: c, vest: v, panel: a }));
+        const n = this.pool[i][0], rig = net.rig || s.rig, r = new window.Remote(s, ...waiting(w, s.slot), up, rig, w.from); r.view = this.mate(i, rig);
         r.view.setNumber(s.num || n, s.nat); r.view.wear(window.Shop.look(s.kit)); r.view.g.visible = r.view.wake.mesh.visible = true; r.view.wake.clear(); this.rivals.push(r);
       });
       $('tags').innerHTML = this.rivals.map((r, i) => `<b style="border-color:${this.pool[i][2]}">${window.Room.esc(r.name)}</b>`).join('');
@@ -781,19 +812,21 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     /* ---------- frame ---------- */
     frame(now) {
       requestAnimationFrame(t => this.frame(t));
-      const dt = Math.min(.1, (now - this.last) / 1000), V = this.level; this.last = now; if (dt <= 0) return; window.Ashore?.sync(); if (window.Parts?.on || window.Shop.on) { (window.Shop.on ? window.Shop : window.Parts).frame(dt); return; }
+      const gap = (now - this.last) / 1000, dt = Math.min(.1, gap), V = this.level; this.last = now; this.gap = Math.min(1, gap); if (dt <= 0) return; window.Ashore?.sync(); if (window.Parts?.on || window.Shop.on) { (window.Shop.on ? window.Shop : window.Parts).frame(dt); return; } this.stand();
       if (window.Atlas?.on) { window.Atlas.frame(dt); if (!$('brief').hidden && !$('regattas').hidden) this.brief(dt); this.pace(dt); return; }
-      if (window.Ashore?.on) { if (!$('brief').hidden && !$('regattas').hidden) this.brief(dt); if (this.prime) { this.prime = false; this.draw(0, dt); } window.Ashore.frame(dt); this.pace(dt); return; }
+      if (window.Ashore?.on) { if (!$('brief').hidden && !$('regattas').hidden) this.brief(dt); window.Ashore.frame(dt); this.shown(); this.pace(dt); return; }
+      const seen = $('site').hidden && !window.Ashore?.waiting; if (seen && !this.hot) { if (!this.first) $('rigging').hidden = false; this.warm(true); return; }      // the clock stands still behind the curtain until the water can be drawn
       if (V && V.mode === 'watch' && !this.paused) { const all = dt * V.run.pace(dt), n = Math.ceil(all * 40); for (let k = 0; k < n; k++) this.advance(all / n); this.ran = all; }      // in small steps, so that the helm keeps up when it runs fast
       else this.advance(this.race && this.race.net ? this.race.net.due(this.race.t, this.acc) : this.paused || window.Replay.on && this.race && this.race.rec.over ? 0 : dt);
-      if (window.Replay.on) { this.race ? window.Replay.frame(dt) : window.Replay.close(); return; } if ($('site').hidden && !window.Ashore?.waiting) this.draw(this.ran, dt);      // nothing to be seen behind the loading screen of the club
+      if (window.Replay.on) { this.race ? window.Replay.frame(dt) : window.Replay.close(); return; } if (seen) { this.unseen(); this.draw(this.ran, dt); this.shown(); }      // nothing to be seen behind the loading screen of the club
       if (this.cams.mode === 1 && this.mouse && !this.away && !this.home && (this.fc || 0) % 4 === 0) this.hover();      // the ropes move under a mouse that stands still
       this.pace(dt);
     }
+    /** The first picture is there: whatever covered it goes. */
+    shown() { if (this.first) { this.first(); this.first = null; } const e = $('rigging'); if (!e.hidden && !e.className) { e.className = 'off'; setTimeout(() => { e.hidden = true; e.className = ''; }, 300); } }
     /** Keeps it smooth on slower machines. */
     pace(dt) {
-      this.fps += (1 / dt - this.fps) * .04; this.fc = (this.fc || 0) + 1;
-      if (this.fc % 90 === 0 && this.fc > 170 && !document.hidden && this.ui.gfx === 'auto') this.tuneGfx();
+      this.fps += (1 / dt - this.fps) * (1 - Math.exp(-dt * 2.5)); this.fc = (this.fc || 0) + 1; if (this.ui.gfx === 'auto' && !document.hidden) this.listen(this.gap || dt);      // the real time: the game itself never takes a longer step than a tenth of a second
       if (this.fc % 20 === 0 && !$('settings').hidden) this.showGfx();
     }
     /** Moves everything on the water by so many seconds. */
@@ -822,12 +855,41 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
         while (k-- > 0) { const s = Math.random() < .5 ? 1 : -1, f = 1.0 + Math.random() * .8, w = .30 + (1.8 - f) * .35, v = .7 + Math.random() * 1.6 * (.5 + b.spray); this.world.emit(b.x + sh * f + ch * s * w, b.y + .10, b.z - ch * f + sh * s * w, sh * b.u * .7 + ch * s * v, .7 + Math.random() * 2.0 * (.4 + b.spray), -ch * b.u * .7 + sh * s * v); }
       }
     }
-    /** While the player is at the club: makes the shaders of the water and the boats, a little at a time, and draws them once under the next picture, so that setting sail does not stutter. */
-    async warm() {
-      if (this.warmed) return; this.warmed = true; const R = this.renderer, all = [...this.scene.children]; for (const o of all) { R.compile(o, this.cam, this.scene); await new Promise(r => setTimeout(r, 30)); } try { await R.compileAsync(this.scene, this.cam); } catch (e) { /* then when they are first drawn */ } this.prime = !!window.Ashore?.on;
+    /** Makes what is in these groups ready on the graphics card before it is drawn for the first time: the shaders, for the picture and for the mirror image, with or without shadows, and the pictures on it. In small pieces between the frames, so that nothing stutters; in larger ones while the player waits for it (rush). */
+    async ready(groups, shadow = this.world.light.castShadow) {
+      this.work = (this.work || 0) + 1; try {
+      const R = this.renderer, done = new Set(), pics = new Set(), mirror = this.ui.gfx === 'auto' || !!this.world.mirror; let t = performance.now(); const pic = v => { if (v && v.isTexture && !v.isRenderTargetTexture && !v.isCubeTexture && v.version && v.image) pics.add(v); };
+      const rest = () => performance.now() - t < (this.rush ? 30 : $('brief').hidden ? 4 : 8) ? null : new Promise(r => setTimeout(() => { t = performance.now(); r(); }, this.rush ? 0 : 12)), all = []; for (const g of groups) g.traverse(o => { if (o.material) all.push(o); });
+      for (const o of all) {
+        const M = [o.material].flat(), key = [M.map(m => m.uuid), !!o.isSkinnedMesh, !!o.isInstancedMesh, !!o.instanceColor, Object.keys(o.geometry.attributes)].join(); if (done.has(key)) continue; done.add(key); for (const m of M) { for (const k in m) pic(m[k]); for (const k in m.uniforms) pic(m.uniforms[k].value); }
+        for (const w of mirror ? [false, true] : [false]) { this.world.as(w, shadow, () => R.compile(o, this.cam, this.scene)); await rest(); }
+      }
+      const end = performance.now() + 8000; for (const p of [...R.info.programs]) { while (!p.isReady() && performance.now() < end) await new Promise(r => setTimeout(r, 12)); p.getUniforms(); p.getAttributes(); await rest(); }
+      for (const v of pics) { R.initTexture(v); await rest(); } if (!this.rush && shadow === this.world.light.castShadow) (this.prime ||= []).push(...all);
+      } finally { this.work--; }
     }
+    /** The last bit happens only when something is drawn: a few of the things that are ready are drawn under the next picture, where nobody sees them, wherever they are. */
+    unseen() {
+      if (!this.prime?.length) return false; const some = this.prime.splice(0, 24), was = new Map(), keep = o => was.has(o) || was.set(o, [o.visible, o.frustumCulled]), W = this.world, buf = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+      this.scene.traverse(o => { if (o.material) { keep(o); o.visible = false; } }); for (const o of some) { keep(o); o.frustumCulled = false; for (let q = o; q; q = q.parent) { keep(q); q.visible = true; } }
+      this.renderer.shadowMap.needsUpdate = true; W.renderReflection(this.cam, buf.x, buf.y, []); this.renderer.render(this.scene, this.cam); for (const [o, [v, c]] of was) { o.visible = v; o.frustumCulled = c; } return true;
+    }
+    /** Makes the water and the boats ready: while the player is at the club, or behind the curtain (rush). */
+    warm(rush) { if (rush) this.rush = true; return this.warming ||= this.ready([this.scene]).catch(e => console.warn('warm:', e)).then(() => { this.rush = false; this.hot = true; }); }
+    /** A race or a level that began before its boats were ready: the curtain stays down until they are. */
+    curtain() { this.hot = false; this.warming = null; for (const r of this.rivals) r.view.ripe = 1; }
+    /** The boat of another sailor, built when it is first needed. */
+    mate(i, rig) { const [n, a, c, v] = this.pool[i]; return this['rv' + i] ||= new BoatView(this.world, this.models, { number: n, rig, accent: a, accentCss: c, vest: v, panel: a }); }
+    /** The other boats and the shores of a race, made ready one after the other while the player reads about it: the start does not stutter then. */
+    async muster(at) {
+      const pause = ms => new Promise(r => setTimeout(r, ms)), id = this.mustering = {}; await pause(350); await this.warm(); if (this.mustering !== id) return; if (at && at !== this.at) this.scout(at);
+      for (let i = 0; i < 3 && this.mustering === id; i++) if (!this['rv' + i]) { const v = this.mate(i, this.me.rig.id); if (!this.rivals.some(r => r.view === v)) v.g.visible = v.wake.mesh.visible = false; await pause(20); await this.ready([v.g, v.wake.mesh]); v.ripe = 1; }
+    }
+    /** The shores of a destination, on their way or built already. */
+    scout(p) { const a = this.ahead; if (a && a.p === p) return a.q; this.unscout(); const q = window.Shores.make(this.world, p).then(async L => { await this.ready([L.group]); return L; }); q.catch(() => {}); this.ahead = { p, q }; return q; }
+    unscout() { if (this.ahead) this.ahead.q.then(L => L.dispose(), () => {}); this.ahead = null; }
     draw(run, dt) {
-      if (!this.warmed) { this.warmed = true; this.renderer.compile(this.scene, this.cam); }      // all shaders side by side, not each when its turn comes
+      if (!this.hot && !this.warming) { this.renderer.compile(this.scene, this.cam); this.warming = Promise.resolve(); this.hot = true; }      // nobody waited: at least all shaders side by side, not each when its turn comes
       const m = this.me, boats = [m, ...this.others()];
       this.view.update(m, run || 1e-4, true); this.rivals.forEach((r, i) => r.gone || r.view.update(r.b, run || 1e-4, Math.hypot(r.b.x - m.x, r.b.z - m.z) < 70 || (this.fc + i) % 3 === 0));
       for (const f of this.floats) { f.o.position.set(f.x, this.sea.height(f.x, f.z) - .05, f.z); f.o.rotation.set((this.sea.height(f.x, f.z + .6) - this.sea.height(f.x, f.z - .6)) * -.5, 0, .05 * Math.sin(this.time * 1.1 + f.x)); }
@@ -842,7 +904,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     /** The other boats of a level (js/school.js). */
     traffic(boats, L) {
       this.rivals.forEach(r => { r.view.g.visible = r.view.wake.mesh.visible = false; }); this.rivals = boats;
-      boats.forEach((r, i) => { const [n, a, c, v] = this.pool[i]; r.view = this['rv' + i] || (this['rv' + i] = new BoatView(this.world, this.models, { number: n, rig: r.b.rig.id, accent: a, accentCss: c, vest: v, panel: a })); r.view.setNumber(n, ''); r.view.g.visible = r.view.wake.mesh.visible = true; r.view.wake.clear(); });
+      boats.forEach((r, i) => { const n = this.pool[i][0]; r.view = this.mate(i, r.b.rig.id); r.view.setNumber(n, ''); r.view.g.visible = r.view.wake.mesh.visible = true; r.view.wake.clear(); }); if (boats.some(r => !r.view.ripe)) this.curtain();
       $('tags').innerHTML = boats.map((r, i) => `<b style="border-color:${this.pool[i][2]}">${r.q.tag}<span></span></b>`).join('');
       if (!this.water && boats.length) this.water = new window.SchoolWater(this.scene); if (this.water) this.water.update(null, null);
     }

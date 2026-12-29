@@ -105,16 +105,13 @@
       this.sky = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 20), m);
       this.sky.frustumCulled = false; this.sky.renderOrder = -10; this.scene.add(this.sky);
     }
+    /** The light of the sky, for everything that shines. Every wind has its own sky; the tools for it stay, or their shaders would be made again each time. */
     bakeEnv() {
-      const s = new THREE.Scene(), dome = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), new THREE.ShaderMaterial({
+      const B = this.baker ||= { g: new THREE.PMREMGenerator(this.renderer), s: new THREE.Scene().add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), new THREE.ShaderMaterial({
         side: THREE.BackSide, uniforms: this.u, toneMapped: false, vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: SKY + 'varying vec3 vD; void main(){ vec3 d = normalize(vD); vec3 c = d.y > 0.0 ? sky(d, 1.0) : mix(vec3(.30,.44,.50), vec3(.03,.13,.16), smoothstep(0.0, -.35, d.y)); gl_FragColor = vec4(c, 1.0); }'
-      }));
-      s.add(dome);
-      const g = new THREE.PMREMGenerator(this.renderer), old = this.env;
-      this.env = g.fromScene(s, .01).texture; this.scene.environment = this.env; this.scene.environmentIntensity = .62;
-      if (old) old.dispose();
-      g.dispose(); dome.geometry.dispose(); dome.material.dispose();
+      }))) }, old = this.env;
+      this.env = B.g.fromScene(B.s, .01).texture; this.scene.environment = this.env; this.scene.environmentIntensity = .62; if (old) old.dispose();
     }
     makeLights() {
       const l = this.light = new THREE.DirectionalLight(0xfff0d8, 3.3);
@@ -228,6 +225,12 @@
     }
     /** Reflections: size of the mirror image as a share of the screen, 0 for none. */
     setQuality(shadow, mirror) { this.light.castShadow = shadow; this.mirror = mirror; this.u.uMirror.value = mirror ? 1 : 0; }
+    /** Runs f, which makes shaders, as if the picture were being drawn just then, or the mirror image in the water: that one is cut off at the surface and has no colours of the screen yet, so it needs shaders of its own. shadow: with or without shadows. */
+    as(mirror, shadow, f) {
+      const r = this.renderer, L = this.light, was = L.castShadow, to = r.getRenderTarget(), tm = r.toneMapping; L.castShadow = shadow;
+      if (mirror) { this.nook ||= new THREE.WebGLRenderTarget(4, 4); this.void ||= new THREE.Scene(); r.setRenderTarget(this.nook); r.toneMapping = THREE.NoToneMapping; r.clippingPlanes = this.clip; r.render(this.void, this.rcam); }      // three.js takes notice of the cut only when it draws: it draws nothing, very small
+      try { f(); } finally { if (mirror) { r.clippingPlanes = []; r.render(this.void, this.rcam); r.setRenderTarget(to); r.toneMapping = tm; } L.castShadow = was; }
+    }
     renderReflection(cam, w, h, hide) {
       const k = this.mirror ?? .5; if (!k) return; if (this.rt.width !== (w * k | 0) || this.rt.height !== (h * k | 0)) this.rt.setSize(Math.max(4, w * k | 0), Math.max(4, h * k | 0));
       const c = this.rcam, r = this.renderer, dir = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
@@ -290,9 +293,13 @@
       return -6 + (hill * (this.hill ?? 1) * smooth(0, .55, k) + 9 * smooth(0, .05, k)) * end;
     }
     /** Shore for a venue: hills 1 is home, .1 flat country, 2 and up mountains. */
-    setHills(k, light) { if (k !== (this.hill ?? 1)) { this.hill = k; this.scene.remove(this.coast); this.coast.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && o.userData.land) { o.geometry.dispose(); o.material.dispose(); } }); this.addCoast(this.coastModels); } this.coastModels.Lighthouse.visible = light; }
+    setHills(k, light) { this.hill = k; this.shore(); this.coastModels.Lighthouse.visible = light; }
+    /** The usual coast shows unless a destination has its own. Built anew only when it is to be seen and the hills are others. */
+    shore() {
+      const on = !this.land && !this.soon; if (on && this.grown !== (this.hill ?? 1)) { this.scene.remove(this.coast); this.coast.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && o.userData.land) o.geometry.dispose(); }); this.addCoast(this.coastModels); } this.coast.visible = on;
+    }
     addCoast(models) {
-      this.coastModels = models; const shore = this.coast = new THREE.Group(); this.scene.add(shore);
+      this.coastModels = models; this.grown = this.hill ?? 1; const shore = this.coast = new THREE.Group(); this.scene.add(shore);
       const A = 300, R = 26, pos = [], col = [], idx = [], c = new THREE.Color();
       for (let j = 0; j <= R; j++) for (let i = 0; i <= A; i++) {
         const a = lerp(-2, 2, i / A), r = 930 + 1500 * Math.pow(j / R, 1.35), h = this.coastHeight(a, r);
@@ -305,7 +312,7 @@
       for (let j = 0; j < R; j++) for (let i = 0; i < A; i++) { const a = j * (A + 1) + i; idx.push(a, a + 1, a + A + 1, a + 1, a + A + 2, a + A + 1); }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-      const land = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })); land.userData.land = true; shore.add(land);
+      const land = new THREE.Mesh(g, this.turf ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })); land.userData.land = true; shore.add(land);
       let s = 77; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
       const put = (name, n, test) => {
         const parts = []; models[name].traverse(o => { if (o.isMesh) parts.push(o); });
@@ -320,10 +327,10 @@
       put('House', 130, (a, r, h) => h > 3.5 && h < 42 && town(a, r) > .54 ? 1.15 : 0);
       put('Tree', 3600, (a, r, h) => h > 4 && h < 120 && P.noise(a * 3.1, r / 260) > .47 ? 1.5 + rnd() * 1.4 : 0);
       const la = -.62; let lr = 950; while (this.coastHeight(la, lr) < 4 && lr < 1500) lr += 6;
-      const L = models.Lighthouse; L.position.set(Math.sin(la) * lr, this.coastHeight(la, lr) - .5, -Math.cos(la) * lr); L.scale.setScalar(1.5); shore.add(L); shore.visible = !this.land && !this.soon;
+      const L = models.Lighthouse; L.position.set(Math.sin(la) * lr, this.coastHeight(la, lr) - .5, -Math.cos(la) * lr); L.scale.setScalar(1.5); shore.add(L);
     }
     /** The real land of a destination (js/shores.js) in place of the usual coast, or null for that one again. soon: the land is on its way, only water until then. */
-    setLand(L, soon) { this.soon = soon; if (this.land) { this.scene.remove(this.land.group); this.land.dispose(); } this.land = L || null; this.u.uBody.value.set(...(L?.p.tint || [1, 1, 1])); if (L) this.scene.add(L.group); this.coast.visible = !L && !soon; }
+    setLand(L, soon) { this.soon = soon; if (this.land) { this.scene.remove(this.land.group); this.land.dispose(); } this.land = L || null; this.u.uBody.value.set(...(L?.p.tint || [1, 1, 1])); if (L) this.scene.add(L.group); this.shore(); }
   }
 
   /* ---------- wake: a foam ribbon laid along the boat's track and carried by the waves ---------- */

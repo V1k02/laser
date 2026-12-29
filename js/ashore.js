@@ -255,24 +255,24 @@
   /** At the end of the quay, the clubhouse and the boat to the left: nothing within reach, and nothing in the middle where a hasty click would land. */
   function spawn() { const [x, z] = mid(nearest(-13, -2)); relief?.pins(G); Object.assign(me, { x, z, y: level(x, z), yaw: (innerWidth < innerHeight ? -87 : innerHeight > 500 ? -94 : -103) * D, pitch: innerWidth > innerHeight ? .02 : .1 }); came = performance.now(); }
   function enter() {
-    if (!G.home || !wanted(G)) return; spawn(); const C = document.body.classList; wait(false); C.add('club'); C.remove('ashoring'); $('club').hidden = false; on = true; stop(); near = null; $('cuse').hidden = true; sign(); paint(); S.jump = 1; S.sun.shadow.needsUpdate = true;
+    if (!G.home || !wanted(G)) return; spawn(); const C = document.body.classList; veil = covered() ? 0 : 3; if (!veil) wait(false); C.add('club'); C.remove('ashoring'); $('club').hidden = false; on = true; stop(); near = null; $('cuse').hidden = true; sign(); paint(); S.jump = 1; S.sun.shadow.needsUpdate = true;
   }
   /** The game is at its main menu. Shows the club if it is wanted, loading it the first time. */
   async function arrive(g) {
     G = g; if (!booted) { booted = true; menu(); hands(); } if (!wanted(g) || gone) return choice(); if (on) { dirty = Object.keys(S.boards); return; } if (ready) return enter(); document.body.classList.add('ashoring'); wait(!covered(), 0); $('csimple').focus({ preventScroll: true });
-    try { await Marina.load(g, p => { if (!$('cwait').hidden) wait(true, p); }); if (!ready) { ready = true; floor(S.man.walk); things(); setTimeout(() => Marina.stock().then(unlock, e => console.warn('shop:', e)), 100); window.Relief.make(S, S.man.boards.Table_map).then(T => { relief = T; T.pins(G); paint('Table_map'); }, e => console.warn('map:', e)); setTimeout(() => G.warm(), 2500); } enter(); }
+    try { await Marina.load(g, p => { if (!$('cwait').hidden) wait(true, p); }); if (!ready) { ready = true; floor(S.man.walk); things(); setTimeout(() => G.warm().then(() => Marina.stock()).then(unlock, e => console.warn('shop:', e)), 400); window.Relief.make(S, S.man.boards.Table_map).then(T => { S.go(() => S.R.compile(T.g, S.cam, S.scene)); relief = T; T.pins(G); paint('Table_map'); }, e => console.warn('map:', e)); } enter(); }
     catch (e) { console.warn('club:', e); gone = true; choice(); }
   }
   function leave() { if (on) Marina.sleep(); on = false; surface(); edge = 0; stop(); sync(); list(false); winds(false); wait(false); over(null); document.body.classList.remove('club', 'ashoring'); $('club').hidden = true; }
   /** The switch in Settings, or a computer that cannot show the club: back to the simple menu. */
   function choice() { if (G.home && wanted(G) && !gone) { if (!on) arrive(G); } else { leave(); if (G.home) $('home').hidden = false; } }
-  let tick = 0, dirty = [], early = false;
+  let tick = 0, dirty = [], early = false, veil = 0;      // veil: so many pictures are drawn behind the loading screen, the first ones take long
   /** From far away nobody sees the cups on the table through the windows, and nobody sees out of one building into the other. */
   function furnish() {
     const w = where(), a = w !== 2 && Math.hypot(me.x + 3, me.z + 11) < 15, b = w !== 1 && Math.hypot(me.x + 14.8, me.z + 12) < 13; if (w !== room0) { if (w === 2 || room0 === 2) tinkle(); room0 = w; }
     if (S.near !== a) { S.near = a; for (const o of S.room) if (/props|plain|varnish|canvas|oak|timber|iron|bark/.test(o.name)) o.visible = a; } if (relief) relief.g.visible = a; if (w === 1 && !S.small && !early) { early = true; window.Atlas.load(G).catch(() => {}); } if (S.store && S.near2 !== b) { S.near2 = b; for (const o of S.store) if (!/boards|lining/.test(o.name)) o.visible = b; }
   }
-  function frame(dt) { sync(); if (covered()) { dirty = Object.keys(S.boards); return; } if (dirty.length) paint(dirty.pop()); const still = !$('settings').hidden || !$('card').hidden; if (still) stop(); move(dt); furnish(); ambient(dt); if ((tick += dt) > 20) { tick = 0; paint('Clock'); } Marina.draw(dt); if (!dip) return pins(); if (dip.way > 0 && dip.k >= 1 && (window.Atlas.ready || dip.t > 5)) { window.Atlas.veil(750); window.Atlas.open(G); } }
+  function frame(dt) { sync(); if (veil && (covered() || !--veil)) { veil = 0; wait(false); } const more = G.unseen(); if (covered()) { dirty = Object.keys(S.boards); if (more) Marina.draw(0); return; } if (dirty.length) paint(dirty.pop()); const still = !$('settings').hidden || !$('card').hidden; if (still) stop(); move(dt); furnish(); ambient(dt); if ((tick += dt) > 20) { tick = 0; paint('Clock'); } Marina.draw(dt); if (!dip) return pins(); if (dip.way > 0 && dip.k >= 1 && (window.Atlas.ready || dip.t > 5)) { window.Atlas.veil(750); window.Atlas.open(G); } }
 
   window.Ashore = { back: rise, get dip() { return dip; }, wanted, get on() { return on; }, get waiting() { return !$('cwait').hidden; }, me, arrive, leave, choice, dress, frame, sync, key, paint, get things() { return THINGS; }, use: id => choose(THINGS.find(t => t.id === id)), route };
 })();

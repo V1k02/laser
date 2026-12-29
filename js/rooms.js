@@ -132,7 +132,7 @@
     },
     /** Shows the room, or the door to one. Also the way back from a race. */
     open(c = '') {
-      const G = this.game; this.keep = true; G.goHome(); this.keep = false; $('racepick').hidden = $('brief').hidden = true; $('regattas').hidden = $('room').hidden = false; $('regattas').scrollTop = 0; G.pick = null;
+      const G = this.game; this.keep = true; G.goHome(); G.muster(); this.keep = false; $('racepick').hidden = $('brief').hidden = true; $('regattas').hidden = $('room').hidden = false; $('regattas').scrollTop = 0; G.pick = null;
       if (!this.room) { $('rname').value = $('rname').value || G.profile.name || ''; if (c) $('rcode').value = c; this.err(this.told || ''); this.told = ''; } this.draw(); if (!this.room) ($('rname').value ? $('rcode') : $('rname')).focus({ preventScroll: true });
     },
     err(t) { $('rerr').textContent = t; $('rerr').hidden = !t; },
