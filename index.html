@@ -245,6 +245,7 @@ body.lesson :is(#air,#right,#say,#top){visibility:hidden}
 #brief footer{position:sticky;bottom:0;padding:16px 0 0}#regattas #bgo{background:var(--red);color:#fff;min-height:56px;width:min(360px,100%);font:700 22px/1 var(--head);box-shadow:0 8px 24px rgba(4,30,38,.4)}#regattas #bgo:hover{background:#e0451d}
 #nav{display:flex;align-items:center;gap:12px;text-align:left;background:#ff5a24!important;color:#2a0d02!important;padding:7px 16px 7px 10px!important}#nav svg{width:38px;height:38px;flex:none;fill:#fff}#nav b{display:block;font:700 21px/1.1 var(--head);font-variant-numeric:tabular-nums}#nav span{font-size:15px}
 .keepit{white-space:normal!important;line-height:1.2;min-height:44px;padding:8px 12px;margin-bottom:8px;background:none!important;color:#0b4855!important;font-size:16px!important;text-decoration:underline;text-underline-offset:3px}
+#trouble{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;padding:24px;z-index:9;font-size:17px}#trouble h2{font-size:32px;margin:0}#trouble p{margin:10px 0 14px}#trtext{width:100%;padding:10px;border:1px solid #b9c4c1;border-radius:4px;background:#fff;color:var(--ink);font:500 15px/1.4 var(--body,Barlow,sans-serif);resize:vertical}#trouble div{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#trouble div>*{flex:1 1 auto;padding:0 14px}#trouble a{flex-basis:50%!important}#trouble :is(button,a){min-height:48px;background:#e3e7e0;color:var(--ink)}#trouble a{display:grid;place-items:center;border-radius:4px;background:var(--red);color:#fff;font-weight:600;text-decoration:none}#trouble1{width:100%;min-height:44px;margin:8px 0 0;background:#e3e7e0}#faultnote{margin:4px 0 0;font-size:14px;line-height:1.4;color:var(--dim)}
 #quit,#keep{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 32px));padding:24px;z-index:7;font-size:17px}#keep{width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto}:is(#quit,#keep) h2{font-size:32px;margin:0}:is(#quit,#keep) p{margin:10px 0 18px}:is(#quit,#keep) div{display:grid;grid-template-columns:1fr 1fr;gap:8px}:is(#quit,#keep) button{min-height:48px;background:#e3e7e0}#quit #qstay,#keep #kjoin{background:var(--red);color:#fff}#clock.late{color:#ffd2c0}
 #over{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 32px));padding:24px;z-index:6;font-size:17px}#over h2{font-size:36px}#over p{margin:8px 0 14px}#overl{list-style:none;counter-reset:p;margin:0 0 18px;padding:0}#overl li{counter-increment:p;display:grid;grid-template-columns:26px 1fr auto;padding:8px 10px;border-radius:4px;font-variant-numeric:tabular-nums}#overl li::before{content:counter(p);font-weight:700}#overl .me{background:var(--sea);color:#fff;font-weight:600}
 #over button{width:100%;min-height:48px;background:#e3e7e0}#over #again{background:var(--red);color:#fff;font-size:18px}#over div{display:flex;gap:8px;margin-top:8px}
@@ -561,7 +562,7 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
   <div role="tabpanel" id="p-ctl" aria-labelledby="t-ctl" hidden><div id="setui"></div></div>
   <div role="tabpanel" id="p-keys" aria-labelledby="t-keys" hidden><p id="keynote" role="status"></p><div id="setkeys"></div></div>
   <div role="tabpanel" id="p-snd" aria-labelledby="t-snd" hidden><div class="checks"><label class="wide"><input type="checkbox" id="a-snd">Sound on</label></div><div id="setsnd"></div></div>
-  <div role="tabpanel" id="p-show" aria-labelledby="t-show" hidden><button id="setlay"><svg viewBox="0 0 48 36" aria-hidden="true"><path d="M3 3h42v30H3z"/><path class="f" d="M8 8h11v7H8zM31 8h9v11h-9z"/><path class="g" d="M20 23h15v6H20z"/><path d="M27.5 19v14M20.5 26h14"/></svg><span><b>Customise the layout</b><small>Move, resize or hide anything on the sailing screen.</small></span></button><div id="setmenu"></div><h3>This device</h3><div class="checks"><label class="wide" id="w-awake"><input type="checkbox" id="a-awake">Keep the screen on while sailing</label><label class="wide" id="w-buzz"><input type="checkbox" id="a-buzz">Vibrate in gusts and when boats touch</label></div><button id="fill2" hidden>Full screen</button><p id="offnote" hidden></p><h3>Show while sailing</h3><div id="setshow" class="checks"></div></div></div></section>
+  <div role="tabpanel" id="p-show" aria-labelledby="t-show" hidden><button id="setlay"><svg viewBox="0 0 48 36" aria-hidden="true"><path d="M3 3h42v30H3z"/><path class="f" d="M8 8h11v7H8zM31 8h9v11h-9z"/><path class="g" d="M20 23h15v6H20z"/><path d="M27.5 19v14M20.5 26h14"/></svg><span><b>Customise the layout</b><small>Move, resize or hide anything on the sailing screen.</small></span></button><div id="setmenu"></div><h3>This device</h3><div class="checks"><label class="wide" id="w-awake"><input type="checkbox" id="a-awake">Keep the screen on while sailing</label><label class="wide" id="w-buzz"><input type="checkbox" id="a-buzz">Vibrate in gusts and when boats touch</label></div><button id="fill2" hidden>Full screen</button><p id="offnote" hidden></p><div class="checks"><label class="wide"><input type="checkbox" id="a-fault">Send faults of the game to its author</label></div><p id="faultnote">Only with an account. A report says what went wrong and in which browser, and nothing about you.</p><button id="trouble1">Something does not work?</button><h3>Show while sailing</h3><div id="setshow" class="checks"></div></div></div></section>
 
 <main id="home" hidden>
   <button id="purse" class="purse"></button>
@@ -646,6 +647,10 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
 
 <section id="quit" class="pan" hidden role="alertdialog" aria-labelledby="qh" aria-describedby="qt"><h2 id="qh">Leave the race?</h2><p id="qt">It goes into your results as retired, and earns no coins.</p><div><button id="qstay">Keep racing</button><button id="qgo">Leave the race</button></div></section>
 
+<section id="trouble" class="pan" hidden role="dialog" aria-modal="true" aria-labelledby="trh"><h2 id="trh">Something does not work?</h2>
+  <p>Describe it on the page of the game at GitHub. These lines help to find it, and hold nothing about you. That page is public and needs a GitHub account.</p>
+  <textarea id="trtext" readonly rows="5" aria-label="Details for the report"></textarea>
+  <div><a id="trgo" target="_blank" rel="noopener">Open the page</a><button id="trcopy">Copy</button><button id="trclose">Close</button></div></section>
 <section id="keep" class="pan" hidden role="alertdialog" aria-labelledby="kh" aria-describedby="kt"><h2 id="kh">Keep your progress</h2>
   <p id="kt">Your stars, coins and results are saved only in this browser. If its data is cleared, they are gone. With a free account they stay, and follow you to other devices.</p>
   <p id="kios">On an iPhone or iPad, Safari can clear them by itself after a week without a visit. The game on the Home Screen keeps its own progress: log in there to bring yours along.</p>
@@ -666,6 +671,8 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
 <script src="js/files.js"></script>
 <script src="js/sk.js"></script>
 <script src="js/i18n.js"></script>
+<script src="js/report.js"></script>
+<script src="js/words.js"></script>
 <script src="js/physics.js"></script>
 <script src="js/keys.js"></script>
 <script src="js/targets.js"></script>
@@ -717,7 +724,7 @@ try {
   const gltf = await new GLTFLoader().parseAsync(boats.buffer, ''), models = { cloneSkinned: clone };
   for (const o of [...gltf.scene.children]) models[o.name] = o;
   try { await Promise.race([Promise.all(['700 40px "Barlow Semi Condensed"', '600 40px "Barlow Semi Condensed"', '600 40px Barlow', '500 40px Barlow'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1500))]); } catch (e) { /* fallback font is fine */ }
-  window.game = new Game(models); Online.boot(window.game); Device.boot(window.game); if (!window.claude?.hot?.data?.pos) game.goHome(); else document.body.classList.remove('home'); Rooms.boot(window.game); Hello.open(window.game);
+  window.game = new Game(models); Online.boot(window.game); Device.boot(window.game); Report.boot(window.game); if (!window.claude?.hot?.data?.pos) game.goHome(); else document.body.classList.remove('home'); Rooms.boot(window.game); Hello.open(window.game);
   const open = () => document.getElementById('load')?.remove(); if (Ashore.waiting) open(); else { game.first = open; setTimeout(open, 9000); } setTimeout(Files.tidy, 30000);      // the simple menu opens with the first picture of the water behind it
 } catch (e) {
   console.error(e);

@@ -17,10 +17,35 @@ service cloud.firestore {
           && d.get('bests', {}) is map && d.get('bests', {}).size() <= 66 && d.get('last', []) is list && d.get('last', []).size() <= 5
           && d.updated == request.time;
       }
+      // Whose words were taken down keeps the results, but no text of their own.
+      function quiet(d) { return d.name == 'Unnamed sailor' && d.club == '' && d.get('motto', '') == ''; }
+      function allowed(d) { return !exists(/databases/$(database)/documents/blocked/$(uid)) || quiet(d); }
       allow get: if request.auth != null;
       allow list: if request.auth != null && request.query.limit <= 300;
-      allow create, update: if isMe(uid) && card(request.resource.data);
+      allow create, update: if isMe(uid) && card(request.resource.data) && allowed(request.resource.data);
       allow delete: if isMe(uid);
+    }
+
+    // Made by hand in the console by the person who runs the game: blocked/{uid} with anything in it hides the name, club and About me of that player.
+    match /blocked/{uid} { allow get: if isMe(uid); }
+
+    // A player finds another one's name or text rude. One report for each pair; only the console can read them.
+    match /reports/{id} {
+      allow create, update: if request.auth != null && report(request.resource.data);
+      function report(d) {
+        return d.keys().hasOnly(['of', 'by', 'what', 'name', 'club', 'motto', 'made']) && isMe(d.by) && text(d.of, 1, 128) && d.of != d.by && id == d.by + '_' + d.of
+          && d.what in ['name', 'club', 'motto', 'other'] && text(d.name, 0, 40) && text(d.club, 0, 40) && text(d.motto, 0, 120) && d.made == request.time;
+      }
+    }
+
+    // Faults of the game, without whose they were: the same fault is one document that counts up. Only the console can read them.
+    match /errors/{id} {
+      allow create: if request.auth != null && id.matches('[a-z0-9-]{6,60}') && fault(request.resource.data) && request.resource.data.n == 1;
+      allow update: if request.auth != null && fault(request.resource.data) && request.resource.data.n == resource.data.n + 1
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n', 'made']);
+      function fault(d) {
+        return d.keys().hasOnly(['m', 'at', 'v', 'on', 'n', 'made']) && text(d.m, 1, 200) && text(d.at, 1, 80) && text(d.v, 1, 20) && text(d.on, 1, 40) && d.n is int && d.made == request.time;
+      }
     }
 
     // The whole saved game, for the player's other devices only.

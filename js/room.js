@@ -14,7 +14,7 @@
   const random = n => [...crypto.getRandomValues(new Uint8Array(n))].map(v => LETTERS[v % LETTERS.length]).join('');
   const sailor = d => {
     d = d && typeof d === 'object' ? d : {}; const T = window.Online.tidy;
-    return { name: T(d.name, 24), nat: String(d.nat || '').replace(/[^A-Z]/g, '').slice(0, 3), num: String(d.num || '').replace(/\D/g, '').slice(0, 6),
+    return { name: window.Words.clean(T(d.name, 24), '?'), nat: String(d.nat || '').replace(/[^A-Z]/g, '').slice(0, 3), num: String(d.num || '').replace(/\D/g, '').slice(0, 6),
       rig: KINDS.includes(d.rig) ? d.rig : '6', kit: window.Shop ? window.Shop.clean(d.kit) : {} };
   };
   const plan = d => {

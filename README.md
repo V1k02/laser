@@ -233,6 +233,8 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - `js/signals.js`: the race office: which flag goes up when, the horn, the flags on the clock and the waving ones on the launch
 - `js/device.js`: screen that stays on, vibration, full screen, and the copy for offline play
 - `sw.js`: the service worker behind it. It keeps the page, scripts, Three.js and fonts; an old page never gets new scripts. It is only registered on https, or anywhere with `?offline`
+- `js/words.js`: the sieve for rude names
+- `js/report.js`: reports about names and faults of the game, and the text for "Something does not work?"
 - `js/files.js`: fetches the big files (the boats, `club/`, `atlas/`) and keeps them. The first ones are on their way before the rest of the game is there, and the club is unpacked, its pictures are put on the graphics card and its shaders are made while the last of them arrive. Every file has a mark made from its contents, so after an update only what has changed is fetched again. The list of marks is written by `node tests/files.js`; run it whenever one of these files changes.
 - `js/unpack.js`: opens the squeezed geometry, in a worker. `blender/squeeze.mjs` is the other direction. Every point is stored as the difference from what its neighbours suggest, which makes the club a third smaller without losing anything; the boats are rounded to 0.03 mm.
 - `js/models.bin`: the boats and the sailor. `js/models.js` is the same for a page opened straight from disk.
@@ -260,9 +262,19 @@ Until this is done the game works as before, and the online pages say that they 
 3. Firestore Database, Create database: pick a European location and production mode. In its Rules tab, replace everything with the contents of `firestore.rules` and publish.
 4. Project settings, Your apps, the web icon `</>`: register an app without hosting and copy the `firebaseConfig` object into `js/firebase-config.js` in place of `null`. These values are meant to be public.
 
+After `firestore.rules` changes it has to be published again in the Rules tab. The game keeps working with the older rules; what is new in them waits until they are there.
+
+**Rude names.** `js/words.js` stops rude words before they reach the register or an online room. What gets through can be reported on a player's page. Reports are in the collection `reports` of the console: `of` is the account, and `name`, `club` and `motto` are the words at that moment. To take them down, add a document `blocked/<the account in of>` with any field, and delete `players/<the account>`: the player comes back with their results as "Unnamed sailor", without club and text, until the document in `blocked` is deleted. Delete the report when it is dealt with.
+
+**Faults of the game** are in the collection `errors`: the message, the place in the code, the version (the time the page was put online), the kind of browser, and how often it happened. They come from players with an account who have not switched it off, and hold nothing about the player. Delete them when they are repaired.
+
+**App Check** (optional) keeps programs out that only pretend to be the game. In the Google Cloud console make a reCAPTCHA Enterprise key for websites with your domain, register the web app with it under App Check in the Firebase console, and add `appCheck: 'the site key'` to `js/firebase-config.js`. The privacy page then mentions it by itself. Look at the numbers in the console for some days before you turn on enforcement for Firestore and Authentication.
+
 ## Run and test
 
 Serve the folder with any static server, or open `index.html` from disk; from disk Three.js comes from a CDN, so you need to be online.
+
+`node tests/run.js` runs everything that needs only Node, side by side, in about half a minute. `node tests/run.js browser` does the same with the tests in a real browser and serves the game itself. Both run on GitHub after every push (`.github/workflows/tests.yml`), with the attacks on the database rules. One by one:
 
 ```
 node tests/polar.js polar        # speed at each wind strength and angle
@@ -300,6 +312,8 @@ node tests/care.js               # the boat's condition: what each water does to
 node tests/boathouse.js 8123 en  # the workbench in a browser: every job from filthy to new, the shelf and the logbook (Playwright and a web server)
 node tests/coins.js              # coins: what sailing pays, what is left after buying, two devices, other players' gear
 npx firebase-tools emulators:exec --project demo-catspaw "node tests/register.js"   # the same, and attacks on firestore.rules (needs Java)
+npx firebase-tools emulators:exec --project demo-catspaw "node tests/account.js"    # an account in a browser: joining, confirming, reporting, being taken down
+node tests/words.js              # rude names are stopped, harmless ones are not
 node tests/make_targets.js > js/targets.js   # after changing the physics: target speeds for each sail
 ```
 

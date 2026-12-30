@@ -1,6 +1,6 @@
 // node tests/cup.js   Rivals and championships: levels, points, the race left out, ties, what is kept and what it pays.
 globalThis.window = globalThis; window.Phys = require('../js/physics.js'); globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {};
-for (const f of ['i18n', 'targets', 'races']) require(`../js/${f}.js`);
+for (const f of ['i18n', 'words', 'targets', 'races']) require(`../js/${f}.js`);
 window.LEVELS = [{ id: 'tack' }]; window.Care = require('../js/care.js');
 for (const f of ['signals', 'fleet', 'season', 'week', 'online', 'shop']) require(`../js/${f}.js`);
 const { Fleet, Season, Shop, Online } = window;

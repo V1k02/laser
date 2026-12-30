@@ -100,7 +100,7 @@
   /* lines that can look after themselves; touching one by hand takes it back */
   const AUTO = { sheet: 'autoSheet', vang: 'autoVang', cunningham: 'autoCunningham', outhaul: 'autoOuthaul', hike: 'autoHike' };
   /* what the player can change about the screen; null means pick by screen size */
-  const UI = { gfx: 'auto', sharp: 100, shadow: true, mirror: true, style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, look: 'turn', club: null, hide: ['route'], lay: null, keys: {}, signs: {}, snd: false, vol: {}, awake: true, buzz: true, v: 2 };      // v: settings from before the arrows were off by default have none
+  const UI = { gfx: 'auto', sharp: 100, shadow: true, mirror: true, style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, look: 'turn', club: null, hide: ['route'], lay: null, keys: {}, signs: {}, snd: false, vol: {}, awake: true, buzz: true, faults: true, v: 2 };      // v: settings from before the arrows were off by default have none
   const SCENES = ['sea', 'race', 'club', 'map'], DETAIL = 'catspaw-detail';      // what Auto knows about each scene, and where that is kept: on this device only
   const GFX = { low: { sharp: 50, shadow: false, mirror: false }, medium: { sharp: 70, shadow: true, mirror: true }, high: { sharp: 100, shadow: true, mirror: true } };
   const WINDS = [[6, tr`Light#wind`], [11, tr`Steady#wind`], [16, tr`Fresh#wind`], [21, tr`Strong#wind`]];
@@ -271,7 +271,7 @@
       this.applyGfx(); this.showGfx();
       const u = this.ui, small = this.small.matches, off = k => !window.Arrange.on && u.hide.includes(k), v = { style: u.style ?? (small ? 'compact' : 'full'), size: u.size ?? (small ? 90 : 100), rope: u.rope ?? (small ? 80 : 100), pad: u.pad, solid: u.solid, flip: u.flip, look: u.look }, S = document.body.style, C = document.body.classList;
       for (const [k, n] of [['size', '--k'], ['rope', '--p'], ['pad', '--g'], ['solid', '--o']]) { S.setProperty(n, v[k] / 100); $('u-' + k).value = v[k]; $('o-' + k).textContent = v[k] + '%'; }
-      for (const [k] of window.Sound.PARTS) { const n = this.sound.level(k); $('u-v-' + k).value = n; $('o-v-' + k).textContent = n + '%'; } window.Device.show(u);
+      for (const [k] of window.Sound.PARTS) { const n = this.sound.level(k); $('u-v-' + k).value = n; $('o-v-' + k).textContent = n + '%'; } window.Device.show(u); window.Report.show(u);
       C.toggle('compact', v.style === 'compact'); C.toggle('flip', v.flip);
       for (const b of document.querySelectorAll('#setui [data-k]')) b.setAttribute('aria-checked', b.dataset.v === (b.dataset.k === 'flip' ? (v.flip ? '1' : '0') : v[b.dataset.k]));
       const club = window.Ashore?.wanted(this); for (const b of document.querySelectorAll('#setmenu [data-k]')) b.setAttribute('aria-checked', b.dataset.v === (club ? '1' : '0'));
@@ -442,6 +442,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
         if (window.Bench.on) { window.Bench.key(e); return; }
         if (window.Replay.on) { window.Replay.key(e); return; }
         if (window.Atlas?.on && $('regattas').hidden) { window.Atlas.key(e); return; }
+        if (!$('trouble').hidden) { if (e.code === 'Escape') window.Report.close(); return; }
         if (!$('keep').hidden) { if (e.code === 'Escape') $('klater').click(); return; }
         if (!$('quit').hidden) { if (e.code === 'Escape') $('qstay').click(); return; }
         if (e.code === 'Escape' && !$('levels').hidden) { $('levels').hidden = true; return; }

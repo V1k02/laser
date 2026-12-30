@@ -44,6 +44,7 @@
     wait(on, t) { this.busy = on; for (const id of ['rmake', 'rjoin', 'rquick', 'rlook']) $(id).disabled = on; $('rsay').textContent = on ? t || tr`Connecting...` : tr`Sail against others, everyone on their own device.`; },
     who() {
       const G = this.game, p = G.profile, name = window.Online.tidy($('rname').value, 24); if (!name) { this.err(tr`Type your name first.`); $('rname').focus(); return null; }
+      if (window.Words.rude(name)) { this.err(tr`Please choose another name. Children play here too.`); $('rname').focus(); return null; }
       if (!p.name) { p.name = name; p.at = Date.now(); G.save(); } return this.me(name);
     },
     me(name = this.game.profile.name) { const G = this.game, p = G.profile; return { name, nat: p.nat, num: p.num || '', rig: G.ownRig || G.me.rig.id, kit: window.Shop.kit(G) }; },

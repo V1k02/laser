@@ -1,7 +1,7 @@
 // node tests/week.js   The race of the week, the goals, the badges, and the ghost of the best race.
 const fs = require('fs'), box = {}; globalThis.window = globalThis; window.Phys = require('../js/physics.js'); globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {};
 globalThis.localStorage = { getItem: k => box[k] ?? null, setItem(k, v) { if (JSON.stringify(box).length + v.length > (globalThis.room || 5e6)) throw Error('full'); box[k] = String(v); }, removeItem(k) { delete box[k]; } };
-for (const f of ['i18n', 'keys', 'targets', 'races', 'tactics', 'rules']) require(`../js/${f}.js`);
+for (const f of ['i18n', 'words', 'keys', 'targets', 'races', 'tactics', 'rules']) require(`../js/${f}.js`);
 window.LEVELS = [{ id: 'tack' }, { id: 'gybe' }]; window.Care = require('../js/care.js');
 for (const f of ['fleet', 'season', 'week', 'ghost', 'online', 'shop']) require(`../js/${f}.js`);
 const { Week, Ghost, Shop, Online, Places } = window, P = window.Phys;

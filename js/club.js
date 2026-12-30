@@ -58,7 +58,7 @@
     },
     edit() {
       const known = [...new Set([...CLUBS, ...(O.table() ? O.clubs(O.table()).map(c => c.name) : [])])];
-      return `<form id="sform" autocomplete="off"><table><tbody>${FIELDS.map(([k, n, m]) => `<tr><th><label for="f-${k}">${n}</label></th><td><input id="f-${k}" maxlength="${m}" value="${esc(game.profile[k] || '')}"${k === 'num' ? ' inputmode="numeric" placeholder="218604"' : k === 'nat' ? ' placeholder="SVK" autocapitalize="characters"' : k === 'club' ? ' list="known"' : ''}></td></tr>`).join('')}</tbody></table><datalist id="known">${known.map(c => `<option value="${esc(c)}">`).join('')}</datalist><button class="old" type="submit">${tr`Save`}</button><button class="old" type="button" data-page="card">${tr`Cancel`}</button></form><p>${tr`Country letters and sail number appear on your sail.`} ${O.user ? tr`Everything on this page is shown to other players who are logged in.` : tr`Your details stay in this browser unless you create an account.`}</p>`;
+      return `<form id="sform" autocomplete="off"><table><tbody>${FIELDS.map(([k, n, m]) => `<tr><th><label for="f-${k}">${n}</label></th><td><input id="f-${k}" maxlength="${m}" value="${esc(game.profile[k] || '')}"${k === 'num' ? ' inputmode="numeric" placeholder="218604"' : k === 'nat' ? ' placeholder="SVK" autocapitalize="characters"' : k === 'club' ? ' list="known"' : ''}></td></tr>`).join('')}</tbody></table><datalist id="known">${known.map(c => `<option value="${esc(c)}">`).join('')}</datalist><button class="old" type="submit">${tr`Save`}</button><button class="old" type="button" data-page="card">${tr`Cancel`}</button></form><p>${tr`Country letters and sail number appear on your sail.`} ${O.user ? tr`Everything on this page is shown to other players who are logged in.` : tr`Your details stay in this browser unless you create an account.`}</p><div id="note"></div>`;
     },
     players() {
       return online(rows => `<p>${rows.length === 1 ? tr`One registered sailor.` : tr`${rows.length} registered sailors.`} ${SCORING} ${FAIR}</p>${table([[tr`Rank`, 'n'], [tr`Sail no.`, 'n w'], [tr`Sailor`, ''], [tr`Club`, ''], ['ILCA', 'n w'], [tr`Races#count`, 'n w'], [tr`Wins`, 'n w'], [tr`Points`, 'n']], rows.map(p => `<tr${mine(p)}><td class="n">${p.rank}.</td><td class="n w">${sail(p)}</td><td>${sailor(p)}</td><td>${p.clubId ? club(p) : '-'}</td><td class="n w">${p.rig}</td><td class="n w">${p.races}</td><td class="n w">${p.wins}</td><td class="n">${p.points}</td></tr>`))}`);
@@ -81,17 +81,19 @@
         const times = window.RACES.map(R => [R, ['4', '6', '7'].map(k => p.bests[game.bestKey(R.id, k)])]).filter(([, t]) => t.some(Boolean));
         return `<div id="card2"><figure><img alt="${tr`Boat of ${esc(p.name)}`}" src="${boat(p)}"><div>${tr`${sail(p)} on the water`}</div></figure><table><tbody>${[[tr`Name`, esc(p.name)], [tr`Overall rank`, `${p.rank}.`], [tr`Points`, p.points], [tr`Club`, p.clubId ? club(p) : '-'], [tr`Sail number`, sail(p)], [tr`Boat class`, 'ILCA ' + p.rig], [tr`Races sailed`, p.races], [tr`1st / 2nd / 3rd`, `${p.wins} / ${p.seconds} / ${p.thirds}`], [tr`Training stars`, tr`${p.stars} of ${window.LEVELS.length * 3}`]].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody></table></div>${p.motto ? `<h4>${tr`About me`}</h4><p>${esc(p.motto)}</p>` : ''}
         <h4>${tr`Latest results`}</h4>${table([[tr`Date`, 'n'], [tr`Regatta`, ''], ['ILCA', 'n w'], [tr`Wind`, 'n w'], [tr`Place`, 'n'], [tr`Time`, 'n']], p.last.map(L => `<tr><td class="n">${day(L.d)}</td><td>${esc(raceOf(L.r).name)}</td><td class="n w">${L.c}</td><td class="n w">${tr`${L.k} kn`}</td><td class="n">${nth(L.p)}</td><td class="n">${time(L.t)}</td></tr>`), tr`No races sailed yet.`)}
-        <h4>${tr`Best times`}</h4>${table([[tr`Regatta`, ''], ['ILCA 4', 'n'], ['ILCA 6', 'n'], ['ILCA 7', 'n']], times.map(([R, t]) => `<tr><td>${esc(R.name)}</td>${t.map(v => `<td class="n">${v ? time(v) : '-'}</td>`).join('')}</tr>`), tr`No times yet.`)}<p><button class="old" data-page="players">${tr`All players`}</button></p>`;
+        <h4>${tr`Best times`}</h4>${table([[tr`Regatta`, ''], ['ILCA 4', 'n'], ['ILCA 6', 'n'], ['ILCA 7', 'n']], times.map(([R, t]) => `<tr><td>${esc(R.name)}</td>${t.map(v => `<td class="n">${v ? time(v) : '-'}</td>`).join('')}</tr>`), tr`No times yet.`)}${p.uid === O.user.uid ? '' : blame(p)}<p><button class="old" data-page="players">${tr`All players`}</button></p>`;
       });
     },
     /** What is stored about a player, where, and how to get rid of it. Keep it true: whoever changes what the game sends or keeps changes this page too. */
     privacy() {
       const h = t => `<h4>${t}</h4>`, p = t => `<p>${t}</p>`, out = (url, t) => `<a href="https://${url}" target="_blank" rel="noopener">${t}</a>`;
       const kept = [
-        [tr`Email and password`, tr`To log in`, tr`Only you. The password is stored scrambled, nobody can read it`],
+        [tr`Email and password`, tr`To log in, to confirm the address and to set a new password`, tr`Only you. The password is stored scrambled, nobody can read it`],
         [tr`Internet address and kind of browser`, tr`Google uses them against misuse and keeps them for a few weeks`, tr`Google`],
         [tr`Name, country letters, sail number, club, About me, results, stars and best times`, tr`For the ranking`, tr`Everyone who is logged in`],
         [tr`Saved progress`, tr`To have it on your other devices`, tr`You. The person who runs the game could open it to repair something`],
+        [tr`A report about a rude name: what was reported, the words, and the numbers of the two accounts`, tr`So that rude names can be taken down`, tr`The person who runs the game, who deletes it when it is dealt with`],
+        [tr`A fault of the game: the message, the place in the code, the version, the kind of browser and how often. Not whose it was`, tr`To repair it. You can switch this off in Settings, Screen`, tr`The person who runs the game, who deletes it when it is repaired`],
       ];
       return p(tr`You can play without giving any details. There are no advertisements, nothing is sold, and nobody watches what you do in the game. This page says what is stored, where, and how to get rid of it.`)
         + h(tr`In your browser`) + p(tr`Your progress, settings and language stay in the storage of this browser, because the game needs them. There are no cookies for advertising or statistics. Clearing the browser's data for this site removes all of it.`)
@@ -99,6 +101,7 @@
         + h(tr`When you open the game`) + p(tr`The game comes from GitHub Pages. GitHub notes the internet address of every visitor for security.`)
         + h(tr`With an account`) + table([[tr`What`, ''], [tr`What for`, ''], [tr`Who sees it`, '']], kept.map(r => `<tr>${r.map(t => `<td>${t}</td>`).join('')}</tr>`), '')
         + p(tr`Accounts run on Firebase, a service of Google. Google handles the login in the United States and takes part in the EU-U.S. Data Privacy Framework. The reason in law is that you asked for the account (Article 6(1)(b) of the GDPR). For protection against misuse it is a legitimate interest (Article 6(1)(f)).`)
+        + (window.FIREBASE?.appCheck ? p(tr`When you log in or create an account, reCAPTCHA of Google checks that you are not a program. It looks at the browser and at how the page is used, under Google's own privacy policy.`) : '')
         + h(tr`In online races`) + p(tr`A free service called PeerJS introduces the players' browsers to each other. After that they talk to each other directly, so people in the room could find out your internet address. They see your name, sail number and boat. Nothing of it is kept after the race.`)
         + p(tr`An open room can be joined by anyone, a room with a code by those who have the code. If the free service does not answer, players with an account find each other through the game's own register. For that it holds what the two browsers need to connect, including the internet address, and deletes it a few seconds later. If the page is loaded again in the middle of a race, this browser remembers the room for three minutes.`)
         + h(tr`How long, and how to delete it`) + p(`${tr`An account stays until you delete it. Delete my account, on the page My account, removes you from the register and deletes the saved progress at once. Google removes the login from its backups within 180 days.`} <button class="lnk" data-page="account">${O.user ? tr`My account` : tr`Log in`}</button>`)
@@ -110,7 +113,7 @@
     account() {
       if (!O.on) return OFF; const u = O.user, field = (id, label, type, more) => `<tr><th><label for="${id}">${label}</label></th><td><input id="${id}" type="${type}" required ${more}></td></tr>`;
       if (u) return `<table><tbody><tr><th>${tr`Logged in as`}</th><td>${esc(u.email)}</td></tr><tr><th>${tr`Shown to others as`}</th><td>${esc(name())}</td></tr><tr><th>${tr`Progress`}</th><td>${O.state === 'saving' ? tr`Saving...` : O.state === 'error' ? `${tr`Not saved.`} ${esc(O.trouble)}` : O.at ? tr`Saved to your account at ${new Date(O.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : tr`Saved to your account`}</td></tr></tbody></table>
-        <p>${tr`Other players see your name, club, sail number, About me and results. They never see your email.`}</p><div id="note"></div><button class="old" data-do="logout">${tr`Log out`}</button>
+        <p>${tr`Other players see your name, club, sail number, About me and results. They never see your email.`}</p>${O.mute ? `<p class="bad">${tr`Your name, club and About me are not shown to other players, because they were reported as rude. If that is a mistake, write to the address on the page Privacy.`}</p>` : ''}${O.sure ? '' : `<p>${tr`Your email is not confirmed yet. Open the link in the message we sent you, and a forgotten password will never lock you out.`} <button class="lnk" data-do="confirm">${tr`Send the link again`}</button></p>`}<div id="note"></div><button class="old" data-do="logout">${tr`Log out`}</button>
         <h4>${tr`Delete my account`}</h4><p>${tr`This removes you from the register and deletes your saved progress online. Results in this browser stay.`}</p><form id="delform"><table><tbody>${field('a-pass', tr`Password`, 'password', 'autocomplete="current-password"')}</tbody></table><button class="old" type="submit">${tr`Delete my account`}</button></form>`;
       const join = form === 'join';
       return `<p>${join ? tr`With an account your progress follows you to other devices, and you are listed among the players and clubs.` : tr`Log in to see the other players and the clubs, and to get your progress on this device.`}</p><form id="accform"><table><tbody>${join ? field('a-name', tr`Name`, 'text', `maxlength="40" autocomplete="nickname" value="${esc(game.profile.name || '')}"`) : ''}${field('a-mail', tr`Email`, 'email', 'autocomplete="email" autocapitalize="none"')}${field('a-pass', tr`Password`, 'password', join ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"')}</tbody></table>
@@ -120,6 +123,13 @@
   };
   const OFF = `<p>${tr`The online register is not connected yet. Accounts, players and clubs open as soon as it is.`}</p>`, SCORING = tr`Your best place at each regatta counts: 10 points for a win, then 7, 5, 3, 2 and 1. Easy rivals give half. The club race does not count.`, FAIR = tr`This is a friendly ranking: every player's own device reports the results, and nobody checks them.`;
   const sail = p => `${esc(p.nat)} ${esc(p.num || '218604')}`.trim(), mine = p => O.user && p.uid === O.user.uid ? ' class="me"' : '', link = (page, id, text) => `<button class="lnk" data-page="${page}" data-arg="${esc(id)}">${esc(text)}</button>`, sailor = p => link('player', p.uid, p.name), club = p => link('club', p.clubId, p.club);
+  /** Something on a player's page is rude. The person who runs the game gets to see it, and here it disappears at once. */
+  let naming = '';
+  function blame(p) {
+    if (p.hid) return `<p>${tr`You reported this sailor. Name, club and About me are hidden on this device.`}</p>`; if (naming !== p.uid) return `<p><button class="lnk" data-do="blame" data-arg="${esc(p.uid)}">${tr`Report a rude name or text`}</button></p>`;
+    const what = [['name', tr`Name`], ['club', tr`Club`], ['motto', tr`About me`], ['other', tr`Something else`]].filter(([k]) => k === 'name' || k === 'other' || p[k]);
+    return `<form id="blform"><h4>${tr`Report this sailor`}</h4><p>${tr`What is wrong?`}</p>${what.map(([k, n], i) => `<label class="tick"><input type="radio" name="bl" value="${k}"${i ? '' : ' checked'}> ${n}</label>`).join('')}<p>${tr`The person who runs the game looks at it. You will not see these words any more.`}</p><button class="old" type="submit">${tr`Report`}</button><button class="old" type="button" data-do="blame">${tr`Cancel`}</button></form>`;
+  }
   const boats = {}, boat = p => { const k = [p.rig, p.nat, p.num].join(); return boats[k] || (boats[k] = game.photoOf(p)); };
   let failed = '';
   /** A page made from the register: asks to log in, waits for it, or shows it. */
@@ -139,7 +149,7 @@
       <div id="shead">${LOGO}<div><strong>${tr`Catspaw Sailing`}</strong><span>${tr`Register of sailors, results and rankings`}</span></div></div><div id="snews"><b>${tr`NEWS`}</b><div><span>${news()}</span></div></div>
       <div id="scols"><nav id="snav" aria-label="${tr`Profile pages`}"><h4>${tr`Menu`}</h4><div>${menu()}</div><div id="sbox"><h4>${tr`Visitors`}</h4><p>${tr`You are visitor no.`}</p><span id="count">${String(game.visits).padStart(6, '0').split('').map(c => `<i>${c}</i>`).join('')}</span></div></nav>
       <div id="smain"></div></div><div id="sfoot"><p>${tr`Best viewed at 800 × 600 with a fair wind`}</p><p>${tr`Last updated ${day(d)}`}</p></div></div>`;
-    fill(); $('site').scrollTop = 0;
+    fill(); $('site').scrollTop = 0; if (p === 'account') O.recheck?.().catch(() => {});
   }
   const note = (t, good) => { const n = $('note'); if (n) n.innerHTML = t ? `<p class="${good ? 'good' : 'bad'}" role="alert">${esc(t)}</p>` : ''; };
   /** Runs something that talks to the server, with the buttons off while it does. */
@@ -150,7 +160,8 @@
   const LOOK = 3;                                                   // raise when the boat looks different, so saved photos are taken again
   function snap() { game.profile.photo = game.photo(); game.profile.look = LOOK; game.save(); }
   function save() {
-    const v = k => $('f-' + k).value.trim(), p = game.profile; for (const [k, , m] of FIELDS) p[k] = v(k).slice(0, m); p.nat = p.nat.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3); p.num = p.num.replace(/\D/g, '').slice(0, 6); p.at = Date.now();
+    const v = k => $('f-' + k).value.trim(), p = game.profile, bad = FIELDS.find(([k]) => window.Words.rude(v(k))); if (bad) { note(tr`Please choose other words for: ${bad[1]}. Children play here too.`); $('f-' + bad[0]).focus(); return; }
+    for (const [k, , m] of FIELDS) p[k] = v(k).slice(0, m); p.nat = p.nat.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3); p.num = p.num.replace(/\D/g, '').slice(0, 6); p.at = Date.now();
     game.view.setNumber(p.num || '218604', p.nat); snap(); show('card');
   }
   window.Clubhouse = {
@@ -158,12 +169,15 @@
     open(g, where) {
       game = g; const S = $('site'); g.visits++; if (!g.profile.photo || g.profile.look !== LOOK) snap(); else g.save(); S.hidden = false; if (where === 'join') { form = 'join'; where = 'account'; } show(VIEW[where] ? where : 'card');
       S.onclick = e => { const b = e.target.closest('[data-page],[data-do]'); if (!b) return; if (b.dataset.page) { if (b.dataset.form) form = b.dataset.form; show(b.dataset.page, b.dataset.arg); (document.querySelector('#f-name') || document.querySelector('#snav [aria-current]')).focus({ preventScroll: true }); return; } const a = b.dataset.do; if (a === 'week') { window.Clubhouse.close(); game.openRaces(); game.openBrief(window.Week.race().R.id, true); return; } if (a === 'photo') { snap(); $('snap').src = game.profile.photo; } else if (a === 'form') { form = b.dataset.arg; show('account'); } else if (a === 'join') { game.profile.club = b.dataset.arg; game.profile.at = Date.now(); game.save(); fill(); }
+        else if (a === 'blame') { naming = b.dataset.arg || ''; fill(); $('blform')?.querySelector('input').focus(); } else if (a === 'confirm') work(() => O.confirm(), () => { fill(); note(tr`The link is on its way. Look among the unwanted messages too.`, true); });
         else if (a === 'logout') work(() => O.logout(), () => show('account')); else if (a === 'forgot') { const m = $('a-mail'); if (!m.value || !m.checkValidity()) { note(tr`Type your email above first.`); m.focus(); } else work(() => O.forgot(m.value), () => { fill(); note(tr`If there is an account with this email, a link to set a new password is on its way.`, true); }); }
         else { this.close(); if (a === 'races') game.openRaces(); } };
       S.onchange = e => { if (e.target.id !== 'rig') return; game.setRig(e.target.value); game.profile.at = Date.now(); snap(); show('card'); $('rig').focus({ preventScroll: true }); };
       S.onsubmit = e => {
         e.preventDefault(); const v = id => $(id).value; if (e.target.id === 'sform') return save();
         if (e.target.id === 'delform') return work(() => O.remove(v('a-pass')), () => { form = 'login'; show('account'); note(tr`Your account has been deleted.`, true); });
+        if (e.target.id === 'blform') { const r = (O.table() || []).find(p => p.uid === arg), what = e.target.querySelector(':checked')?.value; naming = ''; if (r) { window.Report.send({ uid: r.uid, ...r.raw }, what); O.rows = O.rows.map(q => q.uid === r.uid ? O.read(q.uid, { ...q, ...q.raw }) : q); fill(); } return; }
+        if (form === 'join' && window.Words.rude(v('a-name'))) { note(tr`Please choose another name. Children play here too.`); $('a-name').focus(); return; }
         const mail = v('a-mail').trim(), pass = v('a-pass'), who = form === 'join' && v('a-name'); work(() => form === 'join' ? O.join(who, mail, pass) : O.login(mail, pass), () => { form = 'login'; show(who ? 'card' : 'players'); });
       }; document.querySelector('#snav [aria-current]').focus({ preventScroll: true });
     },
