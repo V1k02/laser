@@ -46,7 +46,7 @@
     { id: 'ext', name: tr`Tiller extension`, src: [{ in: 'TillerExt' }], at: v => v.ext.localToWorld(V(.75, 0, 0)), view: [2, -140, 38],
       does: tr`A long handle on a joint. With it you can steer while you lean out over the side.`, use: tr`Hold it across your body in the hand nearer the back of the boat, like a microphone. The other hand has the mainsheet.` },
     { id: 'rudder', name: tr`Rudder`, src: [of('Rudder', 'Foil')], at: v => v.rudder.localToWorld(V(-.22, -.12, 0)), view: [2.2, -140, 6], ctl: 'tiller', ends: [tr`Left#to`, tr`Right#to`],
-      does: tr`The blade in the water at the back. It steers the boat, and it needs speed to work.`, use: tr`Pull the blade all the way down when the water is deep enough. If the tiller suddenly feels heavy, the blade has probably come up.` },
+      does: tr`The blade in the water at the back. It steers the boat, and it needs speed to work.`, use: tr`Fix the blade all the way down before you go on the water, with its rope tight, so that it cannot lift. Hang the rudder on when the boat floats. If the tiller suddenly feels heavy, the blade has probably come up.` },
     { id: 'head', name: tr`Rudder head`, src: [of('Rudder', 'Aluminium')], at: v => v.rudder.localToWorld(V(-.105, .22, -.014)), view: [1.3, -140, 14],
       does: tr`The metal frame that holds the rudder blade and the tiller.`, use: tr`Push the tiller right through it and put the pin in, so that it cannot slide out.` },
     { id: 'pintles', name: tr`Rudder fittings`, src: [h('Steel BlackPlastic', x => x < -2.05), of('Rudder', 'Steel', x => x > -.09)], at: () => V(-2.14, .235, -.012), view: [1, -112, 12],

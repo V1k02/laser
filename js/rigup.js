@@ -1,7 +1,7 @@
 /* "Rig the boat": an exercise in the boat parts. Everything is taken off the boat, and the player puts it back in an order that works.
  * Any step is right as soon as what it needs is done, as on a real boat park; a wrong one says what is missing.
  * The order is that of a sailor who does it every week, checked against the class manual and the rigging sheets of sailing clubs. The boom lies on the stern until the vang holds it on its pin
- * (one club takes it off in just the reverse order), and the rudder travels under the traveller and is hung on in the water. Some sheets lead the outhaul before the strap, or hang the rudder on ashore: both work. */
+ * (one club takes it off in just the reverse order), and the rudder, fully built with its blade fixed down (class rule 15(j) wants it down in a race too), travels under the traveller and is hung on in the water. Some sheets lead the outhaul before the strap: both work. */
 (function () {
   'use strict';
   const P = window.Phys, { clamp, lerp, D } = P, $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -27,18 +27,18 @@
     { id: 'sheet', name: tr`Run the mainsheet`, needs: ['strap', 'outhaul', 'cunningham'], from: [0, .5, -.6], look: [[-.9, .8, 0], [3.8, 2.4], -138, 18], early: tr`Leave the mainsheet until near the end. Once it is on, the boom cannot swing freely, and the wind can push the boat off its trolley.`,
       say: tr`Lead it through the blocks on the boom and the traveller to the block in the cockpit, and tie a knot in its end. Pull the traveller tight. Keep the bow into the wind, because from now on the sail can pull.` },
     { id: 'rudder', name: tr`Put the rudder under the traveller`, needs: ['sheet'], from: [-.7, .35, 0], look: [[-1.7, .3, 0], [2.6, 1.8], -148, 30], early: tr`The tiller goes under the traveller. That rope has to be led and tight first.`,
-      say: tr`Lay it on the back of the boat with the tiller under the traveller. There it cannot slide off on the way to the water, and the blade cannot hit the ground. You hang it on when the boat floats.` },
+      say: tr`Build it up completely first: the tiller in the rudder head with its pin in, the blade all the way down and its rope tight, so that it cannot lift. Then lay it on the back of the boat with the tiller under the traveller, so that it cannot slide off on the way to the water.` },
     { id: 'plug', name: tr`Close the drain plug and the bailer`, needs: [], look: [[-1.5, .15, 0], [2.4, 1.6], -160, 34], lit: 'bailer',
       say: tr`Screw the plug into the hole in the stern and close the bailer in the cockpit floor. If a hole stays open, water runs into the hull, and you only notice when the boat gets heavy.` },
     { id: 'launch', name: tr`Roll the boat into the water`, needs: ['plug', 'rudder'], look: [[-.35, 2.2, 0], [7.6, 5.6], -120, 10], early: tr`Everything is harder on the water. Finish the boat on land first: mainsheet, rudder under the traveller and drain plug.`,
       say: tr`Put on your life jacket, look at the forecast and tell somebody on shore where you are going. Then roll the boat in, bow into the wind, until it floats off the trolley.` },
     { id: 'board', name: tr`Slide the daggerboard in`, needs: ['launch'], from: [0, .9, 0], look: [[.2, .3, 0], [3.4, 2.4], -112, 12], early: tr`The boat stands on its trolley, so there is no room for the daggerboard under it. It goes in when the boat floats.`,
       say: tr`Slide it in partly and hook on its elastic cord, so that it stays where you put it and cannot float away. When the water is deep enough, push it right down.` },
-    { id: 'hang', name: tr`Hang on the rudder`, needs: ['launch'], look: [[-1.9, .3, 0], [2.6, 1.8], -148, 18], early: tr`The rudder waits under the traveller until the boat floats, so that the blade cannot hit the ground.`,
-      say: tr`Slide it back and hang it on the two pins at the stern until the clip snaps over, so that it cannot come off in a capsize. The tiller stays under the traveller. Push the blade down when the water is deep enough. You can also do this on land if the blade stays up.` }
+    { id: 'hang', name: tr`Hang on the rudder`, needs: ['launch'], look: [[-1.9, .3, 0], [2.6, 1.8], -148, 18], early: tr`The blade is fixed all the way down, so on land it would hit the ground. Hang the rudder on when the boat floats.`,
+      say: tr`Slide it back and drop its two pins into the rings at the stern until the clip snaps over, so that it cannot come off in a capsize. The tiller stays under the traveller. The blade is down already and stays down.` }
   ];
   const LAND = -.53;                                                // the grass under the trolley
-  const TILL = .335, FORE = .45;                                    // the tiller, metres up; how far forward the rudder lies while it waits
+  const TILL = .335, FORE = .45, FLAT = 1.46;                       // the tiller, metres up; how far forward the rudder lies while it waits, and how far over: its blade rests on the edge of the deck
   const TIME = { up: 2.6, launch: 2.2, strap: 2.4, hang: 2 };       // seconds, others 1.3
   /** Where the mast lies before it stands: beside the boat, with its foot at the bow, turned so that the sail lies flat. */
   const lying = () => ({
@@ -162,39 +162,26 @@
       show('sail', this.t.sail !== undefined); const far = 1 - this.at('sail'); for (const g of H.sail) g.position.add(V(0, 6.4 * far, 0).applyQuaternion(q));
       const F = this.half; for (const o of F.whole) o.visible = false; F.low.visible = F.top.visible = true; F.top.position.y = 1.1 * (1 - this.at('joint'));
       v.vaneMount.visible = v.vane.visible = up > 0;
-      this.turnBlade(1 - Math.min(this.at('board'), this.at('hang'))); const go = this.at('launch'); E.trolley.visible = go < 1;
+      const go = this.at('launch'); E.trolley.visible = go < 1;
       E.trolley.position.x = -.15 - 3.4 * go; E.water.material.opacity = .72 * go; E.water.visible = go > 0;
       E.water.position.y = lerp(LAND, .0, go);
       E.grass.visible = go < 1; E.grass.material.opacity = 1 - go; E.grass.position.y = LAND; this.S.floor.visible = false;
       for (const m of E.trolley.children) if (m.material.transparent = go > 0) m.material.opacity = 1 - go;
     }
-    /** The rudder waits flat on the stern, turned about its tiller, which lies under the traveller. Then it goes back and up onto its pins. */
+    /** The rudder is built up on land, its blade fixed all the way down. It waits on its side on the stern, turned about its tiller, which lies under the traveller, with the blade out over the edge of the deck.
+     *  Afloat it goes back clear of the stern, turns upright and drops onto the rings. */
     stow() {
-      const h = this.at('hang'), q = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2 * (1 - ease(clamp(h * 1.6 - .3, 0, 1)))), out = Math.sin(Math.PI * h);
-      const p = V(0, TILL, 0).sub(V(0, TILL, 0).applyQuaternion(q)).add(V(FORE * (1 - h) - .16 * out, .10 * out, 0));
+      const h = this.at('hang'), back = ease(clamp(h / .5, 0, 1)), q = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), FLAT * (1 - ease(clamp((h - .3) / .55, 0, 1)))), out = Math.sin(Math.PI * h);
+      const p = V(0, TILL, 0).sub(V(0, TILL, 0).applyQuaternion(q)).add(V(FORE * (1 - back) - .14 * out, .04 * out, 0));
       for (const g of this.H.rudder) { g.quaternion.copy(q); g.position.add(p); }
       this.S.view.ext.quaternion.setFromUnitVectors(V(1, 0, 0), V(1, -.02, .2).normalize().applyQuaternion(q.clone().invert()));      // nobody holds the extension: it lies forward beside the mainsheet block
-    }
-    /** The rudder blade turns about the bolt in the rudder head. k: 1 is up, 0 is down. */
-    turnBlade(k) {
-      const L = this.S.blade ||= (() => {
-        const L = [];
-        this.S.view.rudder.traverse(o => {
-          if (o.isMesh && !o.userData.part && o.material.name === 'Foil') {
-            const g = new THREE.Group(); g.position.set(-.103, .216, 0); o.parent.add(g); g.add(o); o.position.sub(g.position);
-            L.push(g);
-          }
-        });
-        return L;
-      })();
-      for (const g of L) g.rotation.z = -1.75 * k;
     }
     /** Everything back in its place for the boat parts. */
     end() {
       for (const id in this.H) for (const g of this.H[id]) { g.visible = true; g.position.set(0, 0, 0); g.quaternion.identity(); }
       for (const o of this.half.whole) o.visible = true;
       this.half.low.visible = this.half.top.visible = false;
-      this.S.view.vaneMount.visible = this.S.view.vane.visible = true; this.S.view.loose = null; this.turnBlade(0);
+      this.S.view.vaneMount.visible = this.S.view.vane.visible = true; this.S.view.loose = null;
       for (const k in this.extra) this.extra[k].visible = false;
       this.S.floor.visible = true;
     }
