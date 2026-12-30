@@ -43,9 +43,18 @@
 
   /** The same on a cloth in the 3D world. */
   function cloth(k, rig) {
-    const c = document.createElement('canvas'), g = c.getContext('2d'), w = c.width = 140, h = c.height = 100, box = (f, x, y, a, b) => { g.fillStyle = f; g.fillRect(x, y, a, b); };
-    if (k === 'P') { box('#1c4fa3', 0, 0, w, h); box('#fff', 42, 30, 56, 40); } else if (k === 'X') { box('#fff', 0, 0, w, h); box('#1c4fa3', 58, 0, 24, h); box('#1c4fa3', 0, 38, w, 24); } else if (k === 'line') box('#ee6a1c', 0, 0, w, h);
-    else { box(CLASS[rig][0], 0, 0, w, h); g.fillStyle = CLASS[rig][1]; g.font = '700 84px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(rig, w / 2, h / 2 + 5); }
+    const c = document.createElement('canvas'), g = c.getContext('2d'), w = c.width = 140, h = c.height = 100, box = (f, x, y, a, b) => {
+      g.fillStyle = f; g.fillRect(x, y, a, b);
+    };
+    if (k === 'P') {
+      box('#1c4fa3', 0, 0, w, h); box('#fff', 42, 30, 56, 40);
+    } else if (k === 'X') {
+      box('#fff', 0, 0, w, h); box('#1c4fa3', 58, 0, 24, h); box('#1c4fa3', 0, 38, w, 24);
+    } else if (k === 'line') box('#ee6a1c', 0, 0, w, h);
+    else {
+      box(CLASS[rig][0], 0, 0, w, h); g.fillStyle = CLASS[rig][1]; g.font = '700 84px "Barlow Condensed",sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(rig, w / 2, h / 2 + 5);
+    }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
   }
   const NX = 8, NY = 3, W = .98, H = .70;
@@ -56,19 +65,29 @@
       o.traverse(q => { if (/^Flag|RedPaint/.test(q.material?.name || '')) q.visible = false; });      // the painted boards that stood in for flags
       /* z: which arm of the yard, y: how high it flies. The orange flag marks this end of the starting line and is always up */
       for (const [k, z, y] of [['line', 0, 4.52], ['class', -.62, 3.22], ['P', .62, 3.22], ['X', .62, 3.22]]) {
-        const g = new THREE.PlaneGeometry(W, H, NX, NY); g.translate(-W / 2, -H / 2, 0); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .85, metalness: 0 }));
-        m.position.set(-.06, y, z); m.castShadow = true; m.visible = k === 'line'; m.material.map = k === 'class' ? null : cloth(k); o.add(m); this.flags[k] = { m, y, up: k === 'line' ? 1 : 0, base: g.attributes.position.array.slice(), ph: z * 7 + y };
+        const g = new THREE.PlaneGeometry(W, H, NX, NY); g.translate(-W / 2, -H / 2, 0);
+        const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .85, metalness: 0 }));
+        m.position.set(-.06, y, z); m.castShadow = true; m.visible = k === 'line';
+        m.material.map = k === 'class' ? null : cloth(k); o.add(m);
+        this.flags[k] = { m, y, up: k === 'line' ? 1 : 0, base: g.attributes.position.array.slice(), ph: z * 7 + y };
       }
     }
-    dress(rig) { if (rig === this.rig) return; this.rig = rig; const f = this.flags.class.m.material; f.map?.dispose(); f.map = cloth('class', rig); f.needsUpdate = true; }
+    dress(rig) {
+      if (rig === this.rig) return;
+      this.rig = rig; const f = this.flags.class.m.material; f.map?.dispose(); f.map = cloth('class', rig);
+      f.needsUpdate = true;
+    }
     /** up: { class, P, X }, w: wind in m/s. */
     tick(dt, up, w, rig) {
       this.dress(rig); this.t += dt; const lift = Math.min(1, Math.max(.12, (w - 1) / 5)), t = this.t;
       for (const k in this.flags) {
-        const f = this.flags[k], to = k === 'line' || up && up[k] ? 1 : 0; f.up += Math.max(-dt / .9, Math.min(dt / .9, to - f.up)); f.m.visible = f.up > .02; if (!f.m.visible) continue;
+        const f = this.flags[k], to = k === 'line' || up && up[k] ? 1 : 0;
+        f.up += Math.max(-dt / .9, Math.min(dt / .9, to - f.up)); f.m.visible = f.up > .02;
+        if (!f.m.visible) continue;
         f.m.position.y = f.y - (1 - f.up) * 1.5; const p = f.m.geometry.attributes.position, a = p.array, b = f.base;
         for (let i = 0; i < a.length; i += 3) {
-          const s = -b[i] / W, wave = Math.sin(s * 7.5 - t * (5 + w * .9) + f.ph) * .10 + Math.sin(s * 12 - t * (8 + w) + b[i + 1] * 3) * .035;      // s: 0 at the hoist, 1 at the free end
+          // s: 0 at the hoist, 1 at the free end
+          const s = -b[i] / W, wave = Math.sin(s * 7.5 - t * (5 + w * .9) + f.ph) * .10 + Math.sin(s * 12 - t * (8 + w) + b[i + 1] * 3) * .035;
           a[i] = b[i] * (.35 + .65 * lift); a[i + 1] = b[i + 1] - s * s * (1 - lift) * .55 - s * .04; a[i + 2] = wave * s * (.6 + .5 * lift);
         }
         p.needsUpdate = true; f.m.geometry.computeVertexNormals();

@@ -16,7 +16,11 @@
   const num = (x, d) => lang === 'sk' ? x.toFixed(d).replace('.', ',') : x.toFixed(d);
   /** The text that is already in the page: words between tags, and labels for screen readers. */
   function page(root) {
-    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, n => n.parentElement.closest('script,style,[data-lang]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT), all = []; while (walk.nextNode()) all.push(walk.currentNode);
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, n => n.parentElement.closest('script,style,[data-lang]')
+      ? NodeFilter.FILTER_REJECT
+      : NodeFilter.FILTER_ACCEPT),
+      all = [];
+    while (walk.nextNode()) all.push(walk.currentNode);
     for (const n of all) { const [, a, t, b] = n.data.match(/^(\s*)([^]*?)(\s*)$/); if (/[a-z]/i.test(t)) n.data = a + tr(t.replace(/\s+/g, ' ')) + b; }
     for (const e of root.querySelectorAll('[aria-label]')) e.setAttribute('aria-label', tr(e.getAttribute('aria-label')));
   }

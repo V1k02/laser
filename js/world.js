@@ -101,8 +101,10 @@
       this.skyName = name; this.dawn = slow && was ? { from: was, to, k: 0 } : null; if (!this.dawn) { this.paintSky(to); this.bakeEnv(); }
     }
     paintSky(S) {
-      const u = this.u, L = this.light; this.heaven = S; for (const [q, v] of [['uHaze', S.haze], ['uZen', S.zen], ['uGlow', S.glow], ['uDark', S.dark], ['uLit', S.lit]]) u[q].value.setRGB(...v);
-      u.uCover.value.set(S.cover, S.soft); u.uFall.value = S.fall; u.uVeil.value = S.veil; u.uOvercast.value = S.grey; this.sun.set(-.62, S.sun, .60).normalize(); L.color.setRGB(...S.lamp); L.intensity = S.power;
+      const u = this.u, L = this.light; this.heaven = S;
+      for (const [q, v] of [['uHaze', S.haze], ['uZen', S.zen], ['uGlow', S.glow], ['uDark', S.dark], ['uLit', S.lit]]) u[q].value.setRGB(...v);
+      u.uCover.value.set(S.cover, S.soft); u.uFall.value = S.fall; u.uVeil.value = S.veil; u.uOvercast.value = S.grey;
+      this.sun.set(-.62, S.sun, .60).normalize(); L.color.setRGB(...S.lamp); L.intensity = S.power;
     }
     makeSky() {
       const m = new THREE.ShaderMaterial({
@@ -241,11 +243,18 @@
     /** Runs f, which makes shaders, as if the picture were being drawn just then, or the mirror image in the water: that one is cut off at the surface and has no colours of the screen yet, so it needs shaders of its own. shadow: with or without shadows. */
     as(mirror, shadow, f) {
       const r = this.renderer, L = this.light, was = L.castShadow, to = r.getRenderTarget(), tm = r.toneMapping; L.castShadow = shadow;
-      if (mirror) { this.nook ||= new THREE.WebGLRenderTarget(4, 4); this.void ||= new THREE.Scene(); r.setRenderTarget(this.nook); r.toneMapping = THREE.NoToneMapping; r.clippingPlanes = this.clip; r.render(this.void, this.rcam); }      // three.js takes notice of the cut only when it draws: it draws nothing, very small
-      try { f(); } finally { if (mirror) { r.clippingPlanes = []; r.render(this.void, this.rcam); r.setRenderTarget(to); r.toneMapping = tm; } L.castShadow = was; }
+      if (mirror) {
+        this.nook ||= new THREE.WebGLRenderTarget(4, 4); this.void ||= new THREE.Scene(); r.setRenderTarget(this.nook);
+        r.toneMapping = THREE.NoToneMapping; r.clippingPlanes = this.clip; r.render(this.void, this.rcam);
+      }      // three.js takes notice of the cut only when it draws: it draws nothing, very small
+      try {
+        f();
+      } finally { if (mirror) { r.clippingPlanes = []; r.render(this.void, this.rcam); r.setRenderTarget(to); r.toneMapping = tm; } L.castShadow = was; }
     }
     renderReflection(cam, w, h, hide) {
-      const k = this.mirror ?? .5; if (!k) return; if (this.rt.width !== (w * k | 0) || this.rt.height !== (h * k | 0)) this.rt.setSize(Math.max(4, w * k | 0), Math.max(4, h * k | 0));
+      const k = this.mirror ?? .5;
+      if (!k) return;
+      if (this.rt.width !== (w * k | 0) || this.rt.height !== (h * k | 0)) this.rt.setSize(Math.max(4, w * k | 0), Math.max(4, h * k | 0));
       const c = this.rcam, r = this.renderer, dir = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
       cam.getWorldDirection(dir);
       c.position.set(cam.position.x, -cam.position.y, cam.position.z);
@@ -278,20 +287,34 @@
     sync(dt, wind, sea, focus, boats) {
       const u = this.u;
       u.uT.value = (u.uT.value + dt) % 3600; u.uCenter.value.set(focus.x, focus.z); u.uDrift.value.set(wind.drift[0] % 63000, wind.drift[1] % 63000);
-      u.uWindDir.value.set(-Math.sin(wind.from), Math.cos(wind.from)); u.uWind.value = wind.now; if (wind.flow) { u.uFlow.value.x = (u.uFlow.value.x + wind.flow.x * dt) % 63000; u.uFlow.value.y = (u.uFlow.value.y + wind.flow.z * dt) % 63000; } this.flow = wind.flow; u.uHs.value = sea.hs; u.uGustAmt.value = .35 + .65 * wind.gust; u.uSide.value = wind.plan ? wind.plan.side : 0; const sent = wind.sent; if (sent) u.uGustAt.value.set(sent[0], sent[1], sent[2], sent[3]); else u.uGustAt.value.w = 0; u.uEdge.value = wind.plan && wind.plan.edge || 65; u.uTell.value = wind.plan && wind.plan.tell || 0;                // tell: a training level shows the windy side more plainly than real water does
-      const Q = this.dawn; if (Q) { Q.k = Math.min(1, Q.k + dt / 2); this.paintSky(Q.k < 1 ? window.Skies.mix(Q.from, Q.to, smooth(0, 1, Q.k)) : Q.to); if (Q.k === 1) { this.dawn = null; this.bakeEnv(); } }
+      u.uWindDir.value.set(-Math.sin(wind.from), Math.cos(wind.from)); u.uWind.value = wind.now;
+      if (wind.flow) { u.uFlow.value.x = (u.uFlow.value.x + wind.flow.x * dt) % 63000; u.uFlow.value.y = (u.uFlow.value.y + wind.flow.z * dt) % 63000; }
+      this.flow = wind.flow; u.uHs.value = sea.hs; u.uGustAmt.value = .35 + .65 * wind.gust;
+      u.uSide.value = wind.plan ? wind.plan.side : 0; const sent = wind.sent;
+      if (sent) u.uGustAt.value.set(sent[0], sent[1], sent[2], sent[3]); else u.uGustAt.value.w = 0;
+      // tell: a training level shows the windy side more plainly than real water does
+      u.uEdge.value = wind.plan && wind.plan.edge || 65; u.uTell.value = wind.plan && wind.plan.tell || 0;
+      const Q = this.dawn;
+      if (Q) {
+        Q.k = Math.min(1, Q.k + dt / 2); this.paintSky(Q.k < 1 ? window.Skies.mix(Q.from, Q.to, smooth(0, 1, Q.k)) : Q.to);
+        if (Q.k === 1) { this.dawn = null; this.bakeEnv(); }
+      }
       u.uCloud.value.x += dt * .00035; u.uCloud.value.y += dt * .0006;
       sea.c.forEach((c, i) => { u.uWave.value[i].set(c.dx, c.dz, c.k, c.a * sea.grown); u.uWave2.value[i].set(c.ph, c.q / sea.grown); });
       for (let i = 0; i < 5; i++) {
         const b = boats[i];
-        if (b) { u.uBoat.value[i].set(b.x + Math.cos(b.heading) * Math.sin(b.heel) * -.06, b.z + Math.sin(b.heading) * Math.sin(b.heel) * -.06, Math.sin(b.heading), -Math.cos(b.heading)); u.uBoatS.value[i] = b.capsized ? -1 : Math.abs(b.u); }
+        if (b) {
+          u.uBoat.value[i].set(b.x + Math.cos(b.heading) * Math.sin(b.heel) * -.06, b.z + Math.sin(b.heading) * Math.sin(b.heel) * -.06, Math.sin(b.heading), -Math.cos(b.heading));
+          u.uBoatS.value[i] = b.capsized ? -1 : Math.abs(b.u);
+        }
         else u.uBoat.value[i].set(1e5, 1e5, 0, 1);
       }
       this.light.target.position.set(focus.x, 2.4, focus.z); this.light.position.copy(this.light.target.position).addScaledVector(this.sun, 18);
       const s = this.sp;
       for (let i = 0; i < this.nSpray; i++) if (s.a[i] > 0) {
         s.a[i] = Math.max(0, s.a[i] - dt * 1.5); s.v[i * 3 + 1] -= 9.8 * dt;
-        const k = 1 - dt * 1.2; s.v[i * 3] = s.v[i * 3] * k + wind.mean * .25 * u.uWindDir.value.x * dt * 4; s.v[i * 3 + 2] = s.v[i * 3 + 2] * k + wind.mean * .25 * u.uWindDir.value.y * dt * 4;
+        const k = 1 - dt * 1.2; s.v[i * 3] = s.v[i * 3] * k + wind.mean * .25 * u.uWindDir.value.x * dt * 4;
+        s.v[i * 3 + 2] = s.v[i * 3 + 2] * k + wind.mean * .25 * u.uWindDir.value.y * dt * 4;
         for (let j = 0; j < 3; j++) s.p[i * 3 + j] += s.v[i * 3 + j] * dt;
         if (s.p[i * 3 + 1] < -.2) s.a[i] = 0;
       }
@@ -310,7 +333,13 @@
     setHills(k, light) { this.hill = k; this.shore(); this.coastModels.Lighthouse.visible = light; }
     /** The usual coast shows unless a destination has its own. Built anew only when it is to be seen and the hills are others. */
     shore() {
-      const on = !this.land && !this.soon; if (on && this.grown !== (this.hill ?? 1)) { this.scene.remove(this.coast); this.coast.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && o.userData.land) o.geometry.dispose(); }); this.addCoast(this.coastModels); } this.coast.visible = on;
+      const on = !this.land && !this.soon;
+      if (on && this.grown !== (this.hill ?? 1)) {
+        this.scene.remove(this.coast);
+        this.coast.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && o.userData.land) o.geometry.dispose(); });
+        this.addCoast(this.coastModels);
+      }
+      this.coast.visible = on;
     }
     addCoast(models) {
       this.coastModels = models; this.grown = this.hill ?? 1; const shore = this.coast = new THREE.Group(); this.scene.add(shore);
@@ -319,14 +348,19 @@
         const a = lerp(-2, 2, i / A), r = 930 + 1500 * Math.pow(j / R, 1.35), h = this.coastHeight(a, r);
         pos.push(Math.sin(a) * r, h, -Math.cos(a) * r);
         const n = P.noise(a * 3.1, r / 260), m = P.noise(a * 9, r / 90);
-        if (h < 2.5) c.setRGB(.46, .40, .29); else if (n * .7 + m * .3 > .50) c.setRGB(.035 + .03 * m, .085 + .04 * m, .03); else c.setRGB(.17 + .08 * m, .19 + .05 * m, .085);
-        if (h > 105) c.lerp(new THREE.Color(.26, .25, .22), smooth(105, 170, h) * .7); if (h > 230) c.lerp(new THREE.Color(.42, .42, .41), smooth(230, 330, h) * .6);
+        if (h < 2.5)
+          c.setRGB(.46, .40, .29);
+        else if (n * .7 + m * .3 > .50) c.setRGB(.035 + .03 * m, .085 + .04 * m, .03); else c.setRGB(.17 + .08 * m, .19 + .05 * m, .085);
+        if (h > 105) c.lerp(new THREE.Color(.26, .25, .22), smooth(105, 170, h) * .7);
+        if (h > 230) c.lerp(new THREE.Color(.42, .42, .41), smooth(230, 330, h) * .6);
         col.push(c.r, c.g, c.b);
       }
       for (let j = 0; j < R; j++) for (let i = 0; i < A; i++) { const a = j * (A + 1) + i; idx.push(a, a + 1, a + A + 1, a + 1, a + A + 2, a + A + 1); }
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-      const land = new THREE.Mesh(g, this.turf ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })); land.userData.land = true; shore.add(land);
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const land = new THREE.Mesh(g, this.turf ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }));
+      land.userData.land = true; shore.add(land);
       let s = 77; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
       /* The shore is planted in slices, so that only what is in the picture is drawn. */
       const SLICES = 12, tint = new THREE.Color();
@@ -340,20 +374,30 @@
         }
         for (const slice of ms) for (const p of parts) {
           if (!slice.length) continue; const im = new THREE.InstancedMesh(p.geometry, p.material, slice.length);
-          slice.forEach((m, i) => { im.setMatrixAt(i, m); if (colours) { const v = .74 + .42 * ((i * 7919) % 101) / 101; im.setColorAt(i, tint.setRGB(v * (.92 + .16 * ((i * 31) % 17) / 17), v, v * .94)); } });
+          slice.forEach((m, i) => {
+            im.setMatrixAt(i, m);
+            if (colours) { const v = .74 + .42 * ((i * 7919) % 101) / 101; im.setColorAt(i, tint.setRGB(v * (.92 + .16 * ((i * 31) % 17) / 17), v, v * .94)); }
+          });
           im.computeBoundingSphere(); shore.add(im);
         }
       };
       const meshes = name => { const parts = []; models[name].traverse(o => { if (o.isMesh) parts.push(o); }); return parts; };
       const town = (a, r) => P.noise(a * 1.9 + .2, r / 2600);
       put(meshes('House'), 130, (a, r, h) => h > 3.5 && h < 42 && town(a, r) > .54 ? 1.15 : 0);
-      const leaves = this.leaves ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide });      // the light trees of the destinations: the shore is never nearer than a few hundred metres
+      // the light trees of the destinations: the shore is never nearer than a few hundred metres
+      const leaves = this.leaves ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide });
       put([{ geometry: window.Shores.tree('leaf'), material: leaves }], 3600, (a, r, h) => h > 4 && h < 120 && P.noise(a * 3.1, r / 260) > .47 ? 1.4 + rnd() * 1.3 : 0, true);
       const la = -.62; let lr = 950; while (this.coastHeight(la, lr) < 4 && lr < 1500) lr += 6;
       const L = models.Lighthouse; L.position.set(Math.sin(la) * lr, this.coastHeight(la, lr) - .5, -Math.cos(la) * lr); L.scale.setScalar(1.5); shore.add(L);
     }
     /** The real land of a destination (js/shores.js) in place of the usual coast, or null for that one again. soon: the land is on its way, only water until then. */
-    setLand(L, soon) { this.soon = soon; if (this.land) { this.scene.remove(this.land.group); this.land.dispose(); } this.land = L || null; this.u.uBody.value.set(...(L?.p.tint || [1, 1, 1])); if (L) this.scene.add(L.group); this.shore(); }
+    setLand(L, soon) {
+      this.soon = soon;
+      if (this.land) { this.scene.remove(this.land.group); this.land.dispose(); }
+      this.land = L || null; this.u.uBody.value.set(...(L?.p.tint || [1, 1, 1]));
+      if (L) this.scene.add(L.group);
+      this.shore();
+    }
   }
 
   /* ---------- wake: a foam ribbon laid along the boat's track and carried by the waves ---------- */
@@ -361,7 +405,8 @@
     constructor(world) {
       this.n = 110; this.s = []; this.world = world;
       const g = this.g = new THREE.BufferGeometry(), idx = [];
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.n * 6), 3)); g.setAttribute('d', new THREE.BufferAttribute(new Float32Array(this.n * 6), 3));
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.n * 6), 3));
+      g.setAttribute('d', new THREE.BufferAttribute(new Float32Array(this.n * 6), 3));
       for (let i = 0; i < this.n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       g.setIndex(idx);
       this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
@@ -382,14 +427,18 @@
     clear() { this.s.length = 0; }
     update(dt, b) {
       const sh = Math.sin(b.heading), ch = Math.cos(b.heading), x = b.x - sh * 1.95, z = b.z + ch * 1.95, L = this.s;
-      const f = this.world.flow; for (const p of L) { p.age += dt; if (f) { p.x += f.x * dt; p.z += f.z * dt; } }      // a wake lies in the water and goes where it goes
+      const f = this.world.flow;
+      for (const p of L) { p.age += dt; if (f) { p.x += f.x * dt; p.z += f.z * dt; } }      // a wake lies in the water and goes where it goes
       const now = { x, z, nx: ch, nz: sh, age: 0, str: smooth(.7, 3.2, b.u) * (b.capsized ? 0 : 1), sp: Math.abs(b.u) };
       if (L.length < 2 || Math.hypot(L[1].x - x, L[1].z - z) > .55) L.unshift(now); else L[0] = now;
       if (L.length > this.n) L.length = this.n;
       const p = this.g.attributes.position.array, d = this.g.attributes.d.array;
       for (let i = 0; i < this.n; i++) {
         const s = L[Math.min(i, L.length - 1)], w = .46 + s.age * (.16 + .10 * s.sp), live = i < L.length - 1 ? s.str * clamp(1 - s.age / 11, 0, 1) : 0;
-        for (let k = 0; k < 2; k++) { const e = k ? 1 : -1, j = (i * 2 + k) * 3; p[j] = s.x + s.nx * w * e; p[j + 2] = s.z + s.nz * w * e; d[j] = e; d[j + 1] = s.age; d[j + 2] = live; }
+        for (let k = 0; k < 2; k++) {
+          const e = k ? 1 : -1, j = (i * 2 + k) * 3; p[j] = s.x + s.nx * w * e; p[j + 2] = s.z + s.nz * w * e; d[j] = e;
+          d[j + 1] = s.age; d[j + 2] = live;
+        }
       }
       this.g.attributes.position.needsUpdate = this.g.attributes.d.needsUpdate = true;
     }
@@ -419,13 +468,23 @@
     }
     /** at: [x, z, radius] of what is anchored, wind: with the current. */
     update(at, wind) {
-      const F = wind.flow; this.mesh.visible = !!F && at.length > 0; if (!this.mesh.visible) return; const v = Math.hypot(F.x, F.z), key = `${F.x},${F.z},${F.side}|${at.join()}`; this.speed.value = v; if (key === this.key) return; this.key = key;
+      const F = wind.flow; this.mesh.visible = !!F && at.length > 0;
+      if (!this.mesh.visible) return;
+      const v = Math.hypot(F.x, F.z), key = `${F.x},${F.z},${F.side}|${at.join()}`; this.speed.value = v;
+      if (key === this.key) return;
+      this.key = key;
       const fx = F.x / v, fz = F.z / v, W = 4, L = 22, pos = [], d = [], idx = [];
       for (const [x, z, r] of at) {
-        const o = pos.length / 3; for (let i = 0; i <= L; i++) for (let k = 0; k <= W; k++) { const s = (-1.8 + (i / L) ** 1.4 * 13) * r / .5 * .6, t = (k / W * 2 - 1) * (r * 1.4 + Math.max(0, s) * .28 + .25); pos.push(x + fx * s - fz * t, 0, z + fz * s + fx * t); d.push(t, s, r); }
+        const o = pos.length / 3;
+        for (let i = 0; i <= L; i++)
+          for (let k = 0; k <= W; k++) {
+            const s = (-1.8 + (i / L) ** 1.4 * 13) * r / .5 * .6, t = (k / W * 2 - 1) * (r * 1.4 + Math.max(0, s) * .28 + .25);
+            pos.push(x + fx * s - fz * t, 0, z + fz * s + fx * t); d.push(t, s, r);
+          }
         for (let i = 0; i < L; i++) for (let k = 0; k < W; k++) { const a = o + i * (W + 1) + k, b = a + W + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
       }
-      this.g.dispose(); this.g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); this.g.setAttribute('d', new THREE.Float32BufferAttribute(d, 3)); this.g.setIndex(idx);
+      this.g.dispose(); this.g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      this.g.setAttribute('d', new THREE.Float32BufferAttribute(d, 3)); this.g.setIndex(idx);
     }
   }
   window.World = World; window.Wake = Wake; window.Tails = Tails;

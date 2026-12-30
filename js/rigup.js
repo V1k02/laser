@@ -32,7 +32,10 @@
   ];
   const LAND = -.53;                                                // the grass under the trolley
   /** Where the mast lies before it stands: beside the boat, with its foot at the bow, turned so that the sail lies flat. */
-  const lying = () => ({ p: V(1.9, LAND + .05, -.95), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2))) });
+  const lying = () => ({
+    p: V(1.9, LAND + .05, -.95),
+    q: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)))
+  });
 
   class RigUp {
     /** S: the room and the boat of js/parts.js. */
@@ -40,71 +43,147 @@
     /** Puts every part into a holder of its own, so that it can be moved and hidden. The holders stay, but do nothing once everything is on. */
     lay(v) {
       const S = this.S; if (S.holders) { this.H = S.holders; this.extra = S.extra; this.half = S.half; return; }
-      const H = this.H = S.holders = {}, put = (id, ...objects) => { for (const o of objects) { const L = H[id] ||= []; let g = L.find(q => q.parent === o.parent); if (!g) { g = new THREE.Group(); o.parent.add(g); L.push(g); } g.add(o); } }, r = n => v.rope[n].mesh, w = v.hw;
+      const H = this.H = S.holders = {}, put = (id, ...objects) => {
+        for (const o of objects) {
+          const L = H[id] ||= []; let g = L.find(q => q.parent === o.parent);
+          if (!g) { g = new THREE.Group(); o.parent.add(g); L.push(g); }
+          g.add(o);
+        }
+      }, r = n => v.rope[n].mesh, w = v.hw;
       put('mast', v.mast, v.vaneMount, v.vane); put('sail', v.sail, v.sleeve.mesh, r('leech'), ...v.tales.flatMap(q => [q.m, q.thru]));
-      put('boom', v.boom, w.aft, w.fwd, r('out1'), r('out2'), r('clew'), w.out1, w.out2, w.out3, v.rings[1]); put('vang', r('vang1'), r('vang2'), w.vfit, w.key, w.casc); put('cunningham', r('cun1'), r('cun2'), w.cunUp, w.cunLow, v.rings[0]);
+      put('boom', v.boom, w.aft, w.fwd, r('out1'), r('out2'), r('clew'), w.out1, w.out2, w.out3, v.rings[1]);
+      put('vang', r('vang1'), r('vang2'), w.vfit, w.key, w.casc);
+      put('cunningham', r('cun1'), r('cun2'), w.cunUp, w.cunLow, v.rings[0]);
       put('sheet', r('sheet'), r('trav'), w.trav, w.trav2); put('rudder', v.rudder, v.ext); put('board', v.board, r('hold'));
       /* the two halves of the mast share the corners of the whole one */
-      const half = this.half = S.half = { whole: [], low: new THREE.Group(), top: new THREE.Group() }; v.mast.add(half.low, half.top); v.mast.traverse(o => { if (o.isMesh && !o.userData.part) half.whole.push(o); });
+      const half = this.half = S.half = { whole: [], low: new THREE.Group(), top: new THREE.Group() };
+      v.mast.add(half.low, half.top);
+      v.mast.traverse(o => { if (o.isMesh && !o.userData.part) half.whole.push(o); });
       for (const o of half.whole) {
-        const I = o.geometry.index, y = o.geometry.attributes.position; const cut = up => { const idx = []; for (let t = 0; t < I.count; t += 3) if (y.getY(I.getX(t)) > 2.82 === up) idx.push(I.getX(t), I.getX(t + 1), I.getX(t + 2)); const g = new THREE.BufferGeometry(); for (const k in o.geometry.attributes) g.setAttribute(k, o.geometry.attributes[k]); g.setIndex(idx); return g; };
-        for (const [g, up] of [[half.low, false], [half.top, true]]) { const m = new THREE.Mesh(cut(up), o.material); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); g.add(m); }
+        const I = o.geometry.index, y = o.geometry.attributes.position;
+        const cut = up => {
+          const idx = [];
+          for (let t = 0; t < I.count; t += 3) if (y.getY(I.getX(t)) > 2.82 === up) idx.push(I.getX(t), I.getX(t + 1), I.getX(t + 2));
+          const g = new THREE.BufferGeometry();
+          for (const k in o.geometry.attributes) g.setAttribute(k, o.geometry.attributes[k]);
+          g.setIndex(idx);
+          return g;
+        };
+        for (const [g, up] of [[half.low, false], [half.top, true]]) {
+          const m = new THREE.Mesh(cut(up), o.material); m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+          m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); g.add(m);
+        }
       }
       /* the trolley, and the water it rolls into */
-      const steel = new THREE.MeshStandardMaterial({ color: 0xb9c0c2, roughness: .4, metalness: .6 }), trolley = window.Beach.trolley(steel, new THREE.MeshStandardMaterial({ color: 0x1d2022, roughness: .9 })); trolley.position.set(-.15, LAND, 0);
-      const soft = from => { const c = document.createElement('canvas'), g = c.getContext('2d'), f = g.createRadialGradient(128, 128, 0, 128, 128, 128); c.width = c.height = 256; f.addColorStop(0, '#fff'); f.addColorStop(from, '#fff'); f.addColorStop(1, '#000'); g.fillStyle = f; g.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); };
-      const disc = (color, roughness, order, edge) => { const m = new THREE.Mesh(new THREE.CircleGeometry(7, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color, roughness, transparent: true, alphaMap: soft(edge), depthWrite: false })); m.renderOrder = order; m.receiveShadow = true; m.position.x = -.8; S.scene.add(m); return m; };
+      const steel = new THREE.MeshStandardMaterial({ color: 0xb9c0c2, roughness: .4, metalness: .6 }),
+        trolley = window.Beach.trolley(steel, new THREE.MeshStandardMaterial({ color: 0x1d2022, roughness: .9 }));
+      trolley.position.set(-.15, LAND, 0);
+      const soft = from => {
+        const c = document.createElement('canvas'), g = c.getContext('2d'), f = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+        c.width = c.height = 256; f.addColorStop(0, '#fff'); f.addColorStop(from, '#fff'); f.addColorStop(1, '#000');
+        g.fillStyle = f; g.fillRect(0, 0, 256, 256);
+        return new THREE.CanvasTexture(c);
+      };
+      const disc = (color, roughness, order, edge) => {
+        const m = new THREE.Mesh(new THREE.CircleGeometry(7, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color, roughness, transparent: true, alphaMap: soft(edge), depthWrite: false }));
+        m.renderOrder = order; m.receiveShadow = true; m.position.x = -.8; S.scene.add(m);
+        return m;
+      };
       const water = disc(0x2c8fa6, .22, 3, .35), grass = disc(0x4f7a35, 1, -1, .3); S.scene.add(trolley); this.extra = S.extra = { trolley, water, grass };
-      const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 512; g.fillStyle = 'rgb(168,176,140)'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 26000; i++) { const v = 150 + 105 * Math.random(); g.fillStyle = `rgb(${v * .95},${v},${v * .8})`; g.fillRect(Math.random() * 512, Math.random() * 512, 2, 3 + 5 * Math.random()); }
-      grass.material.map = new THREE.CanvasTexture(c); Object.assign(grass.material.map, { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 }); grass.material.map.repeat.set(5, 5);
+      const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 512;
+      g.fillStyle = 'rgb(168,176,140)'; g.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 26000; i++) {
+        const v = 150 + 105 * Math.random(); g.fillStyle = `rgb(${v * .95},${v},${v * .8})`;
+        g.fillRect(Math.random() * 512, Math.random() * 512, 2, 3 + 5 * Math.random());
+      }
+      grass.material.map = new THREE.CanvasTexture(c);
+      Object.assign(grass.material.map, { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 });
+      grass.material.map.repeat.set(5, 5);
     }
     next() { return STEPS.filter(s => !this.done.includes(s.id)); }
     can(s) { return s.needs.every(n => this.done.includes(n)); }
     /** Three to choose from: the usual next step and two that cannot be done yet, if there are any. */
     ask() {
       const left = this.next(), right = left.find(s => this.can(s)); this.now = null; this.wrong = []; if (!right) return;
-      const no = left.filter(s => !this.can(s)), n = this.done.length, two = no.length > 2 ? [no[n * 5 % Math.min(4, no.length)], no[(n * 5 + 1 + n % 2) % Math.min(4, no.length)]] : no, L = [...new Set(two)].filter(s => s !== right).slice(0, 2); L.splice(n * 7 % 3 % (L.length + 1), 0, right); this.options = L;
+      const no = left.filter(s => !this.can(s)), n = this.done.length,
+        two = no.length > 2 ? [no[n * 5 % Math.min(4, no.length)], no[(n * 5 + 1 + n % 2) % Math.min(4, no.length)]] : no,
+        L = [...new Set(two)].filter(s => s !== right).slice(0, 2);
+      L.splice(n * 7 % 3 % (L.length + 1), 0, right); this.options = L;
     }
     pick(id) {
-      const s = STEPS.find(q => q.id === id); if (this.now || !s) return; if (!this.can(s)) { if (!this.wrong.length) this.missed++; this.wrong.push(id); return false; }
+      const s = STEPS.find(q => q.id === id);
+      if (this.now || !s) return;
+      if (!this.can(s)) { if (!this.wrong.length) this.missed++; this.wrong.push(id); return false; }
       this.done.push(id); this.t[id] = RM ? 1 : 0; this.now = s; return true;
     }
     get over() { return this.done.length === STEPS.length && !this.now; }
-    get aim() { const s = this.now || (this.over ? STEPS[9] : this.done.length ? STEPS.find(q => q.id === this.done[this.done.length - 1]) : STEPS[0]); return s.look; }
+    get aim() {
+      const s = this.now || (this.over ? STEPS[9] : this.done.length ? STEPS.find(q => q.id === this.done[this.done.length - 1]) : STEPS[0]);
+      return s.look;
+    }
     /** How far a step has got: 0 not begun, 1 finished. */
     at(id) { return this.t[id] === undefined ? 0 : ease(clamp(this.t[id], 0, 1)); }
     /** The boat as it stands there: nothing pulls on it. */
     pose(b, want) {
-      const on = this.done.includes('sheet'); Object.assign(want, { vang: .08, cunningham: 0, outhaul: .35, sheet: .5, tiller: .5, board: this.at('board') * .55 });
-      b.load = .05; b.boom = (on ? .05 : .09) * Math.sin(this.age * 1.3) + .03 * Math.sin(this.age * 2.9); b.aws = 3; b.awa = .15 * Math.sin(this.age * .7); for (const q of b.st) q.fill = this.done.includes('up') ? .35 : .15;
+      const on = this.done.includes('sheet');
+      Object.assign(want, { vang: .08, cunningham: 0, outhaul: .35, sheet: .5, tiller: .5, board: this.at('board') * .55 });
+      b.load = .05; b.boom = (on ? .05 : .09) * Math.sin(this.age * 1.3) + .03 * Math.sin(this.age * 2.9); b.aws = 3;
+      b.awa = .15 * Math.sin(this.age * .7);
+      for (const q of b.st) q.fill = this.done.includes('up') ? .35 : .15;
     }
     tick(dt) {
-      this.age += dt; for (const id in this.t) this.t[id] = Math.min(1, this.t[id] + dt / (id === 'up' ? 2.6 : id === 'launch' ? 2.2 : 1.3)); const H = this.H, v = this.S.view, E = this.extra, off = V(0, 0, 0), LIE = this.lie ||= lying(), FOOT = V(1.12, .02, 0);
-      const show = (id, on) => { for (const g of H[id]) g.visible = on; }, up = this.at('up'), q = LIE.q.clone().slerp(new THREE.Quaternion(), clamp(up * 1.5, 0, 1)), foot = LIE.p.clone().lerp(FOOT, clamp(up * 1.25 - .25, 0, 1)); foot.y += 1.15 * Math.sin(Math.PI * clamp(up * 1.02, 0, 1)) ** .8;
-      for (const s of STEPS) if (s.from) { const k = 1 - this.at(s.id); show(s.id, this.t[s.id] !== undefined); for (const g of H[s.id]) g.position.set(s.from[0] * k, s.from[1] * k, s.from[2] * k); }
-      off.copy(foot).sub(FOOT.clone().applyQuaternion(q)); for (const id of ['mast', 'sail']) for (const g of H[id]) { g.quaternion.copy(q); g.position.copy(off); }
+      this.age += dt;
+      for (const id in this.t) this.t[id] = Math.min(1, this.t[id] + dt / (id === 'up' ? 2.6 : id === 'launch' ? 2.2 : 1.3));
+      const H = this.H, v = this.S.view, E = this.extra, off = V(0, 0, 0), LIE = this.lie ||= lying(), FOOT = V(1.12, .02, 0);
+      const show = (id, on) => {
+        for (const g of H[id]) g.visible = on;
+      }, up = this.at('up'), q = LIE.q.clone().slerp(new THREE.Quaternion(), clamp(up * 1.5, 0, 1)), foot = LIE.p.clone().lerp(FOOT, clamp(up * 1.25 - .25, 0, 1));
+      foot.y += 1.15 * Math.sin(Math.PI * clamp(up * 1.02, 0, 1)) ** .8;
+      for (const s of STEPS)
+        if (s.from) {
+          const k = 1 - this.at(s.id); show(s.id, this.t[s.id] !== undefined);
+          for (const g of H[s.id]) g.position.set(s.from[0] * k, s.from[1] * k, s.from[2] * k);
+        }
+      off.copy(foot).sub(FOOT.clone().applyQuaternion(q));
+      for (const id of ['mast', 'sail']) for (const g of H[id]) { g.quaternion.copy(q); g.position.copy(off); }
       show('sail', this.t.sail !== undefined); const far = 1 - this.at('sail'); for (const g of H.sail) g.position.add(V(0, 6.4 * far, 0).applyQuaternion(q));
       const F = this.half; for (const o of F.whole) o.visible = false; F.low.visible = F.top.visible = true; F.top.position.y = 1.1 * (1 - this.at('joint'));
       v.vaneMount.visible = v.vane.visible = up > 0;
-      this.turnBlade(1 - this.at('board')); const go = this.at('launch'); E.trolley.visible = go < 1; E.trolley.position.x = -.15 - 3.4 * go; E.water.material.opacity = .72 * go; E.water.visible = go > 0; E.water.position.y = lerp(LAND, .0, go);
+      this.turnBlade(1 - this.at('board')); const go = this.at('launch'); E.trolley.visible = go < 1;
+      E.trolley.position.x = -.15 - 3.4 * go; E.water.material.opacity = .72 * go; E.water.visible = go > 0;
+      E.water.position.y = lerp(LAND, .0, go);
       E.grass.visible = go < 1; E.grass.material.opacity = 1 - go; E.grass.position.y = LAND; this.S.floor.visible = false;
       for (const m of E.trolley.children) if (m.material.transparent = go > 0) m.material.opacity = 1 - go;
     }
     /** The rudder blade turns about the bolt in the rudder head. k: 1 is up, 0 is down. */
     turnBlade(k) {
-      const L = this.S.blade ||= (() => { const L = []; this.S.view.rudder.traverse(o => { if (o.isMesh && !o.userData.part && o.material.name === 'Foil') { const g = new THREE.Group(); g.position.set(-.103, .216, 0); o.parent.add(g); g.add(o); o.position.sub(g.position); L.push(g); } }); return L; })();
+      const L = this.S.blade ||= (() => {
+        const L = [];
+        this.S.view.rudder.traverse(o => {
+          if (o.isMesh && !o.userData.part && o.material.name === 'Foil') {
+            const g = new THREE.Group(); g.position.set(-.103, .216, 0); o.parent.add(g); g.add(o); o.position.sub(g.position);
+            L.push(g);
+          }
+        });
+        return L;
+      })();
       for (const g of L) g.rotation.z = -1.75 * k;
     }
     /** Everything back in its place for the boat parts. */
     end() {
-      for (const id in this.H) for (const g of this.H[id]) { g.visible = true; g.position.set(0, 0, 0); g.quaternion.identity(); } for (const o of this.half.whole) o.visible = true; this.half.low.visible = this.half.top.visible = false;
-      this.S.view.vaneMount.visible = this.S.view.vane.visible = true; this.turnBlade(0); for (const k in this.extra) this.extra[k].visible = false; this.S.floor.visible = true;
+      for (const id in this.H) for (const g of this.H[id]) { g.visible = true; g.position.set(0, 0, 0); g.quaternion.identity(); }
+      for (const o of this.half.whole) o.visible = true;
+      this.half.low.visible = this.half.top.visible = false;
+      this.S.view.vaneMount.visible = this.S.view.vane.visible = true; this.turnBlade(0);
+      for (const k in this.extra) this.extra[k].visible = false;
+      this.S.floor.visible = true;
     }
 
     /* ---------- the panel ---------- */
     html() {
       const n = this.done.length, N = STEPS.length, s = this.now;
-      if (this.over) return `<h3 tabindex="-1">${tr`Ready to sail`}</h3><p>${this.missed ? tr`${N - this.missed} of ${N} steps right at the first try.` : tr`Every step right at the first try.`}</p><p>${tr`When you come back, take everything off in the opposite order, rinse it with fresh water and let the boat drain.`}</p><div class="rigs"><button data-go="land">${tr`Next: leave the beach`}</button><button data-go="again">${tr`Rig it again`}</button></div>`;
+      if (this.over)
+        return `<h3 tabindex="-1">${tr`Ready to sail`}</h3><p>${this.missed ? tr`${N - this.missed} of ${N} steps right at the first try.` : tr`Every step right at the first try.`}</p><p>${tr`When you come back, take everything off in the opposite order, rinse it with fresh water and let the boat drain.`}</p><div class="rigs"><button data-go="land">${tr`Next: leave the beach`}</button><button data-go="again">${tr`Rig it again`}</button></div>`;
       if (s) return `<h3 tabindex="-1">${s.name}</h3><p class="ok">${tr`Right.`}</p><p>${s.say}</p>`;
       const last = this.wrong.length && STEPS.find(q => q.id === this.wrong[this.wrong.length - 1]);
       return `<h3 tabindex="-1">${n ? tr`What comes next?` : tr`Where do you begin?`}</h3><p>${n ? tr`Step ${n + 1} of ${N}` : tr`The boat stands on its trolley and the mast lies beside it on the grass. Put everything together in an order that works.`}</p><div class="rigs">${this.options.map(o => `<button data-step="${o.id}"${this.wrong.includes(o.id) ? ' class="no" disabled' : ''}>${o.name}</button>`).join('')}</div><p class="why" role="status">${last ? `<b>${tr`Not yet.`}</b> ${last.early}` : ''}</p>`;

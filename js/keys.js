@@ -3,15 +3,42 @@
   'use strict';
   const ACTIONS = [
     [tr`Steering`, [['left', tr`Steer left`, 'ArrowLeft', 'KeyA'], ['right', tr`Steer right`, 'ArrowRight', 'KeyD']]],
-    [tr`Mainsheet, or the rope you clicked`, [['in', tr`Pull in`, 'KeyW', 'ArrowUp'], ['out', tr`Let out`, 'KeyS', 'ArrowDown'], ['back', tr`Back to the mainsheet`, 'Space']]],
-    [tr`Body`, [['lean', tr`Hike while held`, 'ShiftLeft', 'ShiftRight'], ['hike+', tr`Move further out`, 'KeyE'], ['hike-', tr`Move in`, 'KeyQ'], ['roll', tr`Roll, or push the boom out`, 'KeyX']]],
-    [tr`Each rope directly`, [['vang+', tr`Vang on#key`, 'KeyR'], ['vang-', tr`Vang off#key`, 'KeyF'], ['cunningham+', tr`Cunningham on#key`, 'KeyT'], ['cunningham-', tr`Cunningham off#key`, 'KeyG'], ['outhaul+', tr`Outhaul on#key`, 'KeyY'], ['outhaul-', tr`Outhaul off#key`, 'KeyH'], ['board+', tr`Daggerboard down`, 'KeyB'], ['board-', tr`Daggerboard up`, 'KeyN']]],
-    [tr`Views`, [['view', tr`Next view`, 'KeyC'], ['view0', tr`Chase view`, 'Digit1'], ['view1', tr`Helm view`, 'Digit2'], ['view2', tr`Sail view`, 'Digit3'], ['view3', tr`Overhead`, 'Digit4']]],
+    [
+      tr`Mainsheet, or the rope you clicked`,
+      [['in', tr`Pull in`, 'KeyW', 'ArrowUp'], ['out', tr`Let out`, 'KeyS', 'ArrowDown'], ['back', tr`Back to the mainsheet`, 'Space']]
+    ],
+    [
+      tr`Body`,
+      [
+        ['lean', tr`Hike while held`, 'ShiftLeft', 'ShiftRight'], ['hike+', tr`Move further out`, 'KeyE'], ['hike-', tr`Move in`, 'KeyQ'],
+        ['roll', tr`Roll, or push the boom out`, 'KeyX']
+      ]
+    ],
+    [
+      tr`Each rope directly`,
+      [
+        ['vang+', tr`Vang on#key`, 'KeyR'], ['vang-', tr`Vang off#key`, 'KeyF'], ['cunningham+', tr`Cunningham on#key`, 'KeyT'],
+        ['cunningham-', tr`Cunningham off#key`, 'KeyG'], ['outhaul+', tr`Outhaul on#key`, 'KeyY'],
+        ['outhaul-', tr`Outhaul off#key`, 'KeyH'], ['board+', tr`Daggerboard down`, 'KeyB'], ['board-', tr`Daggerboard up`, 'KeyN']
+      ]
+    ],
+    [
+      tr`Views`,
+      [
+        ['view', tr`Next view`, 'KeyC'], ['view0', tr`Chase view`, 'Digit1'], ['view1', tr`Helm view`, 'Digit2'],
+        ['view2', tr`Sail view`, 'Digit3'], ['view3', tr`Overhead`, 'Digit4']
+      ]
+    ],
     [tr`Game`, [['pause', tr`Pause`, 'KeyP'], ['up', tr`Right a capsized boat`, 'Space'], ['hail', tr`Call “Room to tack!”, or answer it`, 'KeyV']]]
   ];
   const START = {}, NAME = {}; for (const [, list] of ACTIONS) for (const [id, name, a, b = ''] of list) { START[id] = [a, b]; NAME[id] = name; }
   const PAIR = { back: 'up', up: 'back' };                            // one key may do both: a boat lying on its side has no mainsheet to go back to
-  const SIGN = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: tr`Space#key`, Enter: 'Enter', CapsLock: 'Caps Lock', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', IntlBackslash: '\\', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/', NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadMultiply: 'Num *', NumpadDivide: 'Num /', NumpadDecimal: 'Num .', NumpadEnter: 'Num Enter', PageUp: 'Page Up', PageDown: 'Page Down' };
+  const SIGN = {
+    ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: tr`Space#key`, Enter: 'Enter', CapsLock: 'Caps Lock', Minus: '-',
+    Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', IntlBackslash: '\\', Semicolon: ';', Quote: "'", Backquote: '`',
+    Comma: ',', Period: '.', Slash: '/', NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadMultiply: 'Num *', NumpadDivide: 'Num /',
+    NumpadDecimal: 'Num .', NumpadEnter: 'Num Enter', PageUp: 'Page Up', PageDown: 'Page Down'
+  };
   const NEVER = /^(Escape|Tab|Control|Alt|Meta|OS|F\d|ContextMenu|Print|Pause|NumLock|ScrollLock|Backspace|Delete|Audio|Media|Browser|Launch|Power|Fn|Lang|Kana|Unidentified|$)/;
   const $ = id => document.getElementById(id);
 
@@ -37,16 +64,24 @@
       return this.seen[code] || SIGN[code] || code.replace(/^Key/, '');
     },
     /** The key for an action, to write into a sentence. */
-    of(id) { if (window.Stick?.on) { const t = window.Stick.of(id); if (t !== undefined) return t; } const k = this.on[id][0] || this.on[id][1]; return k ? this.sign(k) : '–'; },
+    of(id) {
+      if (window.Stick?.on) { const t = window.Stick.of(id); if (t !== undefined) return t; }
+      const k = this.on[id][0] || this.on[id][1];
+      return k ? this.sign(k) : '–';
+    },
     /** Learns what is printed on a key from what it types. */
     learn(e) {
-      if (!/^Key|^Bracket|^Semi|^Quote|^Back[sq]|^Intl|^Comma|^Period|^Slash|^Minus|^Equal/.test(e.code) || !/^[^\s]$/u.test(e.key || '') || e.shiftKey && !/^\p{L}$/u.test(e.key)) return;
+      if (!/^Key|^Bracket|^Semi|^Quote|^Back[sq]|^Intl|^Comma|^Period|^Slash|^Minus|^Equal/.test(e.code) || !/^[^\s]$/u.test(e.key || '')
+        || e.shiftKey && !/^\p{L}$/u.test(e.key))
+        return;
       const s = e.key.toUpperCase(); if (s.length > 2 || this.sign(e.code) === s) return; this.seen = { ...this.seen, [e.code]: s }; this.changed();
     },
     changed() { const g = this.game; if (!g) return; g.ui.keys = this.own(); g.ui.signs = this.seen; g.nameKeys(); this.show(); },
     /** Gives a key to an action and takes it away from whatever had it. */
     give(id, slot, code) {
-      const lost = []; for (const o in this.on) if (code && o !== id && o !== PAIR[id] && this.has(o, code)) { this.on[o] = this.on[o].map(k => k === code ? '' : k); lost.push(o); }
+      const lost = [];
+      for (const o in this.on)
+        if (code && o !== id && o !== PAIR[id] && this.has(o, code)) { this.on[o] = this.on[o].map(k => k === code ? '' : k); lost.push(o); }
       const k = this.on[id].map((c, i) => i !== slot && c === code ? '' : c); k[slot] = code; this.on[id] = k; this.changed(); return lost;
     },
 
@@ -54,14 +89,26 @@
     boot(game) {
       this.game = game; const box = $('setkeys');
       box.innerHTML = ACTIONS.map(([g, list]) => `<h3>${g}</h3>` + list.map(([id, name]) => `<div class="bind"><span>${name}</span><button data-bind="${id}" data-slot="0"></button><button data-bind="${id}" data-slot="1"></button></div>`).join('')).join('');
-      box.addEventListener('click', e => { const b = e.target.closest('[data-bind]'); if (b) this.ask(this.wait && this.wait.b === b ? null : b); else this.ask(null); });
-      addEventListener('keydown', e => this.take(e), true); addEventListener('pointerdown', e => { if (this.wait && !e.target.closest?.('[data-bind]')) this.ask(null); }, true); addEventListener('blur', () => this.ask(null));
-      addEventListener('keyup', e => { if (this.spent === e.code) { this.spent = null; e.preventDefault(); e.stopImmediatePropagation(); } }, true);      // or letting go of Space would press the button again
-      navigator.keyboard?.getLayoutMap?.().then(m => { const s = { ...this.seen }; for (const [c, k] of m) if (/^\S{1,2}$/u.test(k) && !/^Digit/.test(c)) s[c] = k.toUpperCase().slice(0, 2); this.seen = s; this.changed(); }).catch(() => { /* not every browser tells */ });
+      box.addEventListener('click', e => {
+        const b = e.target.closest('[data-bind]');
+        if (b) this.ask(this.wait && this.wait.b === b ? null : b); else this.ask(null);
+      });
+      addEventListener('keydown', e => this.take(e), true);
+      addEventListener('pointerdown', e => { if (this.wait && !e.target.closest?.('[data-bind]')) this.ask(null); }, true);
+      addEventListener('blur', () => this.ask(null));
+      addEventListener('keyup', e => {
+        if (this.spent === e.code) { this.spent = null; e.preventDefault(); e.stopImmediatePropagation(); }
+      }, true);      // or letting go of Space would press the button again
+      navigator.keyboard?.getLayoutMap?.().then(m => {
+        const s = { ...this.seen };
+        for (const [c, k] of m) if (/^\S{1,2}$/u.test(k) && !/^Digit/.test(c)) s[c] = k.toUpperCase().slice(0, 2);
+        this.seen = s; this.changed();
+      }).catch(() => { /* not every browser tells */ });
     },
     show() {
       for (const b of document.querySelectorAll('[data-bind]')) {
-        const k = this.on[b.dataset.bind][+b.dataset.slot], w = this.wait && this.wait.b === b, t = w ? tr`Press a key` : k ? this.sign(k, true) : '+'; b.textContent = t; b.classList.toggle('wait', !!w); b.classList.toggle('free', !w && !k);
+        const k = this.on[b.dataset.bind][+b.dataset.slot], w = this.wait && this.wait.b === b, t = w ? tr`Press a key` : k ? this.sign(k, true) : '+';
+        b.textContent = t; b.classList.toggle('wait', !!w); b.classList.toggle('free', !w && !k);
         b.setAttribute('aria-label', `${NAME[b.dataset.bind]}: ${w ? t : k ? t : tr`no key`}`);
       }
     },

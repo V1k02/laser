@@ -19,11 +19,18 @@
       peer.on('disconnected', () => this.again());
       peer.on('error', e => {
         if (e.type === 'peer-unavailable') for (const [id, no] of this.calls) if (String(e.message).endsWith(id)) no(e);
-        if (e.type === 'unavailable-id' && this.taken) { const f = this.taken; this.taken = null; f(); }                                     // somebody else has the name since the line was cut
+        if (e.type === 'unavailable-id' && this.taken) {
+          const f = this.taken; this.taken = null; f();
+        }                                     // somebody else has the name since the line was cut
       });
     }
     /** The server drops a line now and then. Connections that are already there live on without it. */
-    async again() { for (let i = 0; !this.closed && !this.peer.destroyed && this.peer.disconnected; i++) { if (i) try { this.peer.reconnect(); } catch (e) { return; } await nap(i ? 4000 : 800); } }
+    async again() {
+      for (let i = 0; !this.closed && !this.peer.destroyed && this.peer.disconnected; i++) {
+        if (i) try { this.peer.reconnect(); } catch (e) { return; }
+        await nap(i ? 4000 : 800);
+      }
+    }
     up() { return !this.closed && this.peer.open && !this.peer.disconnected; }
     /** A connection to whoever has this name. Fails with { type }. */
     call(id, ms = CALL) {

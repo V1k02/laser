@@ -15,11 +15,15 @@
     $('hello').hidden = false; $('hnew').focus({ preventScroll: true }); addEventListener('keydown', guard, true);
   }
   /** The keys stay in the question: the club behind it is already awake. */
-  function guard(e) { if (e.code === 'Escape') answer('old'); if (!/^(Tab|Enter|Space|Arrow)/.test(e.code) || e.code === 'Escape') { e.stopPropagation(); e.preventDefault(); } else e.stopPropagation(); }
+  function guard(e) {
+    if (e.code === 'Escape') answer('old');
+    if (!/^(Tab|Enter|Space|Arrow)/.test(e.code) || e.code === 'Escape') { e.stopPropagation(); e.preventDefault(); } else e.stopPropagation();
+  }
   function answer(met) {
     removeEventListener('keydown', guard, true); $('hello').hidden = true; game.met = met;
     if (met === 'new') { for (const k of AUTO) game.me.ctl[k] = true; game.boxes(); }
-    game.setSound($('hsnd').checked); game.save(true); next(game); if (met === 'new') game.openLevel(0); else if ($('cwait').hidden === false) $('csimple').focus({ preventScroll: true });
+    game.setSound($('hsnd').checked); game.save(true); next(game);
+    if (met === 'new') game.openLevel(0); else if ($('cwait').hidden === false) $('csimple').focus({ preventScroll: true });
   }
 
   /** What a newcomer should do next: { text, go }, or null. */
@@ -28,7 +32,10 @@
     if (i >= 0) return { text: tr`Next lesson: ${window.LEVELS[i].name}`, go: () => g.openLevel(i) };
     return g.me.ctl.autoSheet ? { text: tr`Ready to trim the sail yourself?`, go: () => { g.settings(true); g.showTab('sail'); } } : null;
   }
-  function next(g) { game = g; const p = plan(g); for (const id of ['cnext', 'hnext']) { $(id).hidden = !p; if (p) { $(id).textContent = p.text; $(id).onclick = p.go; } } }
+  function next(g) {
+    game = g; const p = plan(g);
+    for (const id of ['cnext', 'hnext']) { $(id).hidden = !p; if (p) { $(id).textContent = p.text; $(id).onclick = p.go; } }
+  }
 
   /* ---------- a guest's progress lives in one browser only ---------- */
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
@@ -36,11 +43,22 @@
   /** Something to lose, and no account that keeps it. Asked again when there is three times as much. */
   function guest(g) { const O = window.Online, n = window.Shop.earned(g); return O.on && !O.user && !O.known && n > 0 && n >= (g.kept || 0) * 3; }
   /** The browser may promise not to clear the game away when space is short. Firefox asks the player about it, so there it waits for a click. */
-  function hold(asked) { if (!asked && (hold.done || /firefox/i.test(navigator.userAgent))) return; hold.done = true; navigator.storage?.persist?.().catch(() => {}); }
+  function hold(asked) {
+    if (!asked && (hold.done || /firefox/i.test(navigator.userAgent))) return;
+    hold.done = true;
+    navigator.storage?.persist?.().catch(() => {});
+  }
   /** The line on a result card: el is a button. */
-  function warn(el, g) { game = g; const on = guest(g); el.hidden = !on; if (on) { hold(); el.textContent = tr`Saved only in this browser. Keep your progress`; el.onclick = keep; } }
+  function warn(el, g) {
+    game = g; const on = guest(g); el.hidden = !on;
+    if (on) { hold(); el.textContent = tr`Saved only in this browser. Keep your progress`; el.onclick = keep; }
+  }
   function keep() { hold(true); $('kios').hidden = !IOS || APP; $('keep').hidden = false; $('kjoin').focus({ preventScroll: true }); }
-  function kept(join) { $('keep').hidden = true; game.kept = window.Shop.earned(game); game.save(); for (const id of ['overk', 'resultk']) $(id).hidden = true; if (join) { game.goHome(); $('result').hidden = true; window.Clubhouse.open(game, 'join'); } }
+  function kept(join) {
+    $('keep').hidden = true; game.kept = window.Shop.earned(game); game.save();
+    for (const id of ['overk', 'resultk']) $(id).hidden = true;
+    if (join) { game.goHome(); $('result').hidden = true; window.Clubhouse.open(game, 'join'); }
+  }
   $('kjoin').onclick = () => kept(true); $('klater').onclick = () => kept(false);
 
   $('hnew').onclick = () => answer('new'); $('hold').onclick = () => answer('old');

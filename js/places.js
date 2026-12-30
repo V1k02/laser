@@ -39,28 +39,41 @@
     { id: 'sydney', name: tr`Sydney Harbour`, sub: 'Double Bay', land: tr`Australia`, code: 'AUS', lon: 151.255, lat: -33.85, at: [151.2504, -33.8589], from: 45, kn: 17, gust: 1.2, chop: .8, level: 5, price: 900, need: { k: 'wins', n: 9 }, grow: 1.3, light: [151.2805, -33.8335], towers: [[151.2090, -33.8650, 900, 60, 70, 235], [151.2075, -33.8385, 500, 16, 50, 140]], trees: { gum: 4, palm: 1 }, tint: [.9, 1.05, 1.1], clear: 14,
       about: tr`Racing between ferries, headlands and city towers. The north-easter builds through a summer afternoon and bends round every point. The opera house and the bridge are just round the corner.`, water: tr`Busy natural harbour` }
   ];
-  const BY = Object.fromEntries(PLACES.map(p => [p.id, p])), own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k), at = L => L.o.indexOf('You'), races = id => window.RACES.filter(R => R.at === id), big = L => window.RACES.some(R => R.id === L.r && R.at);
+  const BY = Object.fromEntries(PLACES.map(p => [p.id, p])), own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k),
+    at = L => L.o.indexOf('You'), races = id => window.RACES.filter(R => R.at === id),
+    big = L => window.RACES.some(R => R.id === L.r && R.at);
   const LEVELS = [tr`Easy#place`, tr`Moderate#place`, tr`Demanding#place`, tr`Hard#place`, tr`Expert#place`];
 
   /** How far the player is with what a place asks for: { n, of, text, done }. */
   function goal(g, p) {
-    const q = p.need; if (!q) return { n: 1, of: 1, text: '', done: true }; const G = (g.log || []).filter(L => !L.q), best = k => new Set(G.filter(L => big(L) && at(L) >= 0 && at(L) <= k).map(L => L.r)).size; let n, of = q.n || 1, text;
+    const q = p.need;
+    if (!q) return { n: 1, of: 1, text: '', done: true };
+    const G = (g.log || []).filter(L => !L.q), best = k => new Set(G.filter(L => big(L) && at(L) >= 0 && at(L) <= k).map(L => L.r)).size;
+    let n, of = q.n || 1, text;
     if (q.k === 'races') { n = G.length; text = tr`Finish ${of} races`; }
     else if (q.k === 'stars') { n = Object.values(g.stars || {}).reduce((a, b) => a + Math.min(3, +b || 0), 0); text = tr`Earn ${of} stars in training`; }
     else if (q.k === 'miles') { n = (g.trip?.m || 0) / 1852; text = tr`Sail ${of} nautical miles`; }
     else if (q.k === 'speed') { n = g.trip?.v || 0; text = tr`Reach ${of} knots of boat speed`; }
     else if (q.k === 'podium') { n = best(1); text = tr`Finish first or second at ${of} different regattas`; }
-    else if (q.k === 'at') { n = G.some(L => races(q.id).some(R => R.id === L.r) && at(L) <= 1) ? 1 : 0; text = tr`Finish first or second at ${BY[q.id].name}`; }
+    else if (q.k === 'at') {
+      n = G.some(L => races(q.id).some(R => R.id === L.r) && at(L) <= 1) ? 1 : 0;
+      text = tr`Finish first or second at ${BY[q.id].name}`;
+    }
     else { n = best(0); text = of === 1 ? tr`Win a regatta` : tr`Win ${of} different regattas`; }
     return { n: Math.min(n, of), of, text, done: n >= of, k: q.k };
   }
-  const bought = (g, p) => own(g.have, 'place-' + p.id), been = (g, p) => races(p.id).some(R => (g.log || []).some(L => L.r === R.id && L.w === undefined) || Object.keys(g.bests || {}).some(k => k === R.id || k.startsWith(R.id + '/')));
+  const bought = (g, p) => own(g.have, 'place-' + p.id),
+    been = (g, p) => races(p.id).some(R => (g.log || []).some(L => L.r === R.id && L.w === undefined)
+      || Object.keys(g.bests || {}).some(k => k === R.id || k.startsWith(R.id + '/')));
   const open = (g, p) => !p.need || bought(g, p) || been(g, p) || goal(g, p).done;
   /** Pays for a place. */
   function buy(g, p) { if (open(g, p) || window.Shop.purse(g) < p.price) return false; g.have['place-' + p.id] = p.price; g.save(); return true; }
   /** Is a regatta open? Those at home always are. */
   const raceOpen = (g, R) => !R.at || open(g, BY[R.at]);
   /** What the player has done at a place: 0 nothing, 1 raced, 2 won. */
-  const done = (g, p) => { const L = (g.log || []).filter(L => races(p.id).some(R => R.id === L.r)); return L.some(q => !q.q && at(q) === 0) ? 2 : L.length ? 1 : 0; };
+  const done = (g, p) => {
+    const L = (g.log || []).filter(L => races(p.id).some(R => R.id === L.r));
+    return L.some(q => !q.q && at(q) === 0) ? 2 : L.length ? 1 : 0;
+  };
   window.Places = { ALL: PLACES, BY, LEVELS, goal, open, buy, raceOpen, races, done, bought };
 })();

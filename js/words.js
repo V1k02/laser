@@ -25,7 +25,10 @@
 
   const LOOKS = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', '@': 'a', $: 's', '!': 'i', '€': 'e', '|': 'i', '(': 'c' };
   /** Letters of other alphabets that look like ours. */
-  const TWIN = { а: 'a', в: 'b', е: 'e', к: 'k', м: 'm', н: 'h', о: 'o', р: 'p', с: 'c', т: 't', у: 'y', х: 'x', і: 'i', ј: 'j', ı: 'i', ø: 'o', ł: 'l', đ: 'd', ß: 'ss' };
+  const TWIN = {
+    а: 'a', в: 'b', е: 'e', к: 'k', м: 'm', н: 'h', о: 'o', р: 'p', с: 'c', т: 't', у: 'y', х: 'x', і: 'i', ј: 'j', ı: 'i', ø: 'o', ł: 'l',
+    đ: 'd', ß: 'ss'
+  };
   const bare = t => String(t ?? '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x00-\x7f]/g, c => TWIN[c] ?? c);
   const once = t => t.replace(/(.)\1+/g, '$1'), twice = t => t.replace(/(.)\1{2,}/g, '$1$1');                      // "kuuurva" is still what it was
 
@@ -36,7 +39,8 @@
     for (const v of [t, read]) {
       const words = v.split(/[^a-z]+/).filter(Boolean); if (words.some(w => WHOLE.has(w) || WHOLE.has(twice(w)) || WHOLE.has(once(w)))) return true;
       /* spelled out, "k u r v a" or "k.u.r.v.a": single letters in a row are read as one word */
-      const spelled = words.map(w => w.length === 1 ? w : ` ${w} `).join('').split(' ').filter(w => w.length > 2); if (spelled.some(w => WHOLE.has(w) || WHOLE.has(twice(w)) || WHOLE.has(once(w)))) return true;
+      const spelled = words.map(w => w.length === 1 ? w : ` ${w} `).join('').split(' ').filter(w => w.length > 2);
+      if (spelled.some(w => WHOLE.has(w) || WHOLE.has(twice(w)) || WHOLE.has(once(w)))) return true;
       const all = twice(words.join('')), short = once(all); if (PART.some(p => all.includes(p) || once(p) === p && short.includes(p))) return true;
     }
     return false;

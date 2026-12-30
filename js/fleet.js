@@ -21,12 +21,24 @@
 
   /** How well the first and the last of a full fleet sail. late: seconds they cross after the gun, trim: how far they pull the lines, hike: how hard they hike, keen: how well they read the wind, wander: degrees they steer beside the best course, join: how early they join the line of boats coming to the windward mark, old: how neglected the boat is (1: about nine percent slower). */
   const LEVELS = [
-    { id: 0, name: tr`Easy#rivals`, best: { late: 4, trim: .7, hike: .75, keen: .2, wander: 10, join: 20, old: .4 }, last: { late: 9, trim: .4, hike: .6, keen: 0, wander: 14, join: 14, old: .85 } },
-    { id: 1, name: tr`Medium#rivals`, best: { late: .5, trim: 1, hike: 1, keen: 1, wander: 0, join: 42, old: 0 }, last: { late: 4.5, trim: .7, hike: .8, keen: .1, wander: 6, join: 26, old: .2 } },
-    { id: 2, name: tr`Strong#rivals`, best: { late: .2, trim: 1, hike: 1, keen: 1, wander: 0, join: 42, old: 0 }, last: { late: 1.4, trim: .97, hike: 1, keen: .75, wander: 0, join: 34, old: 0 } },
+    {
+      id: 0, name: tr`Easy#rivals`, best: { late: 4, trim: .7, hike: .75, keen: .2, wander: 10, join: 20, old: .4 },
+      last: { late: 9, trim: .4, hike: .6, keen: 0, wander: 14, join: 14, old: .85 }
+    },
+    {
+      id: 1, name: tr`Medium#rivals`, best: { late: .5, trim: 1, hike: 1, keen: 1, wander: 0, join: 42, old: 0 },
+      last: { late: 4.5, trim: .7, hike: .8, keen: .1, wander: 6, join: 26, old: .2 }
+    },
+    {
+      id: 2, name: tr`Strong#rivals`, best: { late: .2, trim: 1, hike: 1, keen: 1, wander: 0, join: 42, old: 0 },
+      last: { late: 1.4, trim: .97, hike: 1, keen: .75, wander: 0, join: 34, old: 0 }
+    },
   ];
   /** Three boats of the medium level sailed here from the start, and still do, exactly as they were. */
-  const OLD = [{ late: .5, trim: 1, hike: 1, keen: 1, wander: 0, join: 42 }, { late: 1.3, trim: .94, hike: .97, keen: .55, wander: 0, join: 34 }, { late: 2.1, trim: .88, hike: .92, keen: .2, wander: 0, join: 28 }];
+  const OLD = [
+    { late: .5, trim: 1, hike: 1, keen: 1, wander: 0, join: 42 }, { late: 1.3, trim: .94, hike: .97, keen: .55, wander: 0, join: 34 },
+    { late: 2.1, trim: .88, hike: .92, keen: .2, wander: 0, join: 28 }
+  ];
   /** Their order in the fleet, best first, is not the order they are called up in. */
   const RANK = [0, 2, 5, 1, 3, 7, 4, 8, 6];
   /** How boat i sails. level: 0 to 2. tough: how strong the entry of this regatta is, 0 to 1. */
