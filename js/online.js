@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const CDN = 'https://www.gstatic.com/firebasejs/13.5.1/', MARK = 'catspaw-account', MOST = 300, FRESH = 5 * 60e3;
-  const POINTS = [0, 10, 7, 5, 3], COUNTED = 5;                     // points for the best place at a regatta; sailors who count for a club
+  const POINTS = [0, 10, 7, 5, 3, 2, 1], COUNTED = 5;               // points for the best place at a regatta, half of them against easy rivals; sailors who count for a club
   const store = { get() { try { return localStorage.getItem(MARK); } catch (e) { return null; } }, set(v) { try { v ? localStorage.setItem(MARK, v) : localStorage.removeItem(MARK); } catch (e) { /* storage is optional */ } } };
   const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, sorted = o => Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]]));
   const tidy = (t, n) => String(t ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim();
@@ -16,17 +16,17 @@
   /** The part of the game that belongs to the player, always written the same way so that two copies can be compared. */
   function pack(g) {
     const { photo, look, ...profile } = obj(g.profile);
-    return { profile: sorted(profile), log: (Array.isArray(g.log) ? g.log : []).filter(L => L && Array.isArray(L.o) && L.o.includes('You')).sort((a, b) => a.d - b.d).slice(-1000), stars: sorted(obj(g.stars)), bests: sorted(obj(g.bests)), gain: sorted(coins(g.gain)), have: sorted(coins(g.have)), trip: { m: Math.round((+obj(g.trip).m || 0) / 10) * 10, v: +obj(g.trip).v || 0 }, care: window.Care.tidy(g.care) };
+    return { profile: sorted(profile), log: (Array.isArray(g.log) ? g.log : []).filter(L => L && Array.isArray(L.o) && L.o.includes('You')).sort((a, b) => a.d - b.d).slice(-1000), stars: sorted(obj(g.stars)), bests: sorted(obj(g.bests)), gain: sorted(coins(g.gain)), have: sorted(coins(g.have)), trip: { m: Math.round((+obj(g.trip).m || 0) / 10) * 10, v: +obj(g.trip).v || 0 }, care: window.Care.tidy(g.care), cups: window.Season.tidy(g.cups) };
   }
   /** Two copies of the same player, from two devices: nothing that was sailed is lost, and the newer details win. */
   function merge(a, b) {
-    a = pack(a); b = pack(b); const newer = (b.profile.at || 0) > (a.profile.at || 0) || (!a.profile.at && !a.profile.name) ? b.profile : a.profile, log = new Map([...b.log, ...a.log].map(L => [L.d + L.r, L])), stars = { ...b.stars }, bests = { ...b.bests }, gain = { ...b.gain }, have = { ...b.have };
+    a = pack(a); b = pack(b); const newer = (b.profile.at || 0) > (a.profile.at || 0) || (!a.profile.at && !a.profile.name) ? b.profile : a.profile, log = new Map([...b.log, ...a.log].map(L => [L.d + L.r, L])), cups = new Map([...b.cups, ...a.cups].map(q => [q.d + q.r, q])), stars = { ...b.stars }, bests = { ...b.bests }, gain = { ...b.gain }, have = { ...b.have };
     for (const k in a.stars) stars[k] = Math.max(stars[k] || 0, a.stars[k]); for (const k in a.bests) bests[k] = Math.min(bests[k] || Infinity, a.bests[k]);
     for (const k in a.gain) gain[k] = Math.max(gain[k] || 0, a.gain[k]); for (const k in a.have) have[k] = Math.max(have[k] || 0, a.have[k]);      // coins of online races, one total per device, and what was bought (js/shop.js)
-    return pack({ profile: newer, log: [...log.values()], stars, bests, gain, have, trip: { m: Math.max(a.trip.m, b.trip.m), v: Math.max(a.trip.v, b.trip.v) }, care: window.Care.merge(a.care, b.care) });
+    return pack({ profile: newer, log: [...log.values()], stars, bests, gain, have, trip: { m: Math.max(a.trip.m, b.trip.m), v: Math.max(a.trip.v, b.trip.v) }, care: window.Care.merge(a.care, b.care), cups: [...cups.values()] });
   }
   /** The best place at each regatta counts. The club race does not: everyone picks their own wind there. */
-  function points(log) { const best = {}; for (const L of log) if (!L.q && L.r !== 'club' && window.RACES.some(R => R.id === L.r)) best[L.r] = Math.max(best[L.r] || 0, POINTS[place(L)] || 0); return Object.values(best).reduce((s, n) => s + n, 0); }
+  function points(log) { const best = {}; for (const L of log) if (!L.q && L.r !== 'club' && window.RACES.some(R => R.id === L.r)) best[L.r] = Math.max(best[L.r] || 0, Math.floor((POINTS[place(L)] || 0) / (L.l === 0 ? 2 : 1))); return Object.values(best).reduce((s, n) => s + n, 0); }
   /* 3 stars for each level. Published rules may be older than the newest levels and refuse more than 87 or 54, see write() */
   const STARS = 150, OLD = [87, 54];
   /* The same goes for the regattas: rules from the time of 13 of them refuse more than 120 points and 60 best times. tight: keep to that. */
@@ -40,7 +40,7 @@
   function read(uid, d) {
     const int = v => Math.max(0, Math.floor(+v) || 0), c = tidy(d.club, 40);
     return { uid, name: (n => n && n !== 'Unnamed sailor' ? n : tr`Unnamed sailor`)(tidy(d.name, 40)), nat: tidy(d.nat, 3), num: tidy(d.num, 6), club: c, clubId: clubId(c), motto: tidy(d.motto, 120), rig: ['4', '6', '7'].includes(d.rig) ? d.rig : '6', races: int(d.races), wins: int(d.wins), seconds: int(d.seconds), thirds: int(d.thirds), points: int(d.points), stars: int(d.stars),
-      bests: Object.fromEntries(Object.entries(obj(d.bests)).filter(([, t]) => +t > 0).map(([k, t]) => [k, +t])), last: (Array.isArray(d.last) ? d.last : []).slice(0, 5).map(obj).filter(L => window.RACES.some(R => R.id === L.r)).map(L => ({ r: L.r, c: ['4', '6', '7'].includes(L.c) ? L.c : '7', d: int(L.d), t: int(L.t), k: int(L.k), p: Math.min(4, Math.max(1, int(L.p))) })) };
+      bests: Object.fromEntries(Object.entries(obj(d.bests)).filter(([, t]) => +t > 0).map(([k, t]) => [k, +t])), last: (Array.isArray(d.last) ? d.last : []).slice(0, 5).map(obj).filter(L => window.RACES.some(R => R.id === L.r)).map(L => ({ r: L.r, c: ['4', '6', '7'].includes(L.c) ? L.c : '7', d: int(L.d), t: int(L.t), k: int(L.k), p: Math.min(10, Math.max(1, int(L.p))) })) };
   }
   const rank = rows => [...rows].sort((a, b) => b.points - a.points || b.wins - a.wins || a.races - b.races || a.name.localeCompare(b.name)).map((r, i) => ({ ...r, rank: i + 1 }));
   /** Clubs by the points of their best five sailors. */

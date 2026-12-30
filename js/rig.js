@@ -15,9 +15,10 @@
     for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${i % 2 ? '255,255,255' : '90,100,110'},${.03 * Math.random()})`; g.fillRect(Math.random() * CW, Math.random() * CH, 2 + Math.random() * 50, 1); }
     return weave;
   }
-  function sailTexture(number, accent, mirror, nat, trim) {
-    const W = CW, H = CH, c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = c.getContext('2d');
+  /** size: 1, or less for a sail that is never seen close up. */
+  function sailTexture(number, accent, mirror, nat, trim, size = 1) {
+    const W = CW, H = CH, c = document.createElement('canvas'); c.width = W * size; c.height = H * size;
+    const g = c.getContext('2d'); g.scale(size, size);
     if (mirror) { g.translate(W, 0); g.scale(-1, 1); }              // drawn as seen from this side, so numbers always read
     g.drawImage(cloth(), 0, 0);
     const X = u => (mirror ? 1 - u : u) * W, Y = h => (1 - h) * H;
@@ -313,15 +314,38 @@
   const TAIL = [[0.632, 0.3595, 0.025], [0.6, 0.3384, 0.03], [0.555, 0.337, 0.046], [0.515, 0.3356, 0.062], [0.475, 0.3345, 0.076], [0.44, 0.3315, 0.083], [0.4, 0.3105, 0.088], [0.35, 0.3008, 0.096], [0.3, 0.2926, 0.112], [0.262, 0.2864, 0.138], [0.268, 0.2874, 0.168], [0.305, 0.308, 0.17], [0.338, 0.3003, 0.14], [0.34, 0.3035, 0.1]];
 
   /* ---------- one complete boat ---------- */
+  /* ---------- a boat seen from far off ---------- */
+  /** The triangles in js/light.js: differences from the number before, seven bits a byte. */
+  function triangles(text) {
+    const b = atob(text), out = []; let last = 0, z = 0, k = 0;
+    for (let i = 0; i < b.length; i++) { const c = b.charCodeAt(i); z |= (c & 127) << k; if (c > 127) { k += 7; continue; } last += z & 1 ? -(z + 1) / 2 : z / 2; out.push(last); z = k = 0; }
+    return out;
+  }
+  const PLAIN = {}, INKS = ['Gelcoat', 'Deck', 'Stripe', 'Nonskid', 'Cockpit', 'Trunk', 'RailGrey', 'BlackPlastic', 'Foil', 'Aluminium', 'Carbon'];
+  /** The same points with fewer triangles. part: name in js/light.js. */
+  function fewer(geometry, part, mat) {
+    const g = new THREE.BufferGeometry(); for (const k in geometry.attributes) g.setAttribute(k, geometry.attributes[k]);
+    const key = part + mat; g.setIndex((PLAIN[key] ||= new THREE.BufferAttribute(new Uint16Array(triangles(window.LIGHT[part][mat])), 1))); return g;
+  }
+  /** All materials of a part in one mesh. Where the picture is read says which colour it has. */
+  function whole(node, part) {
+    if (PLAIN[part]) return PLAIN[part]; const P0 = [], N0 = [], U0 = [];
+    node.traverse(o => {
+      const t = o.isMesh && window.LIGHT[part][o.material.name]; if (!t) return; const p = o.geometry.attributes.position, n = o.geometry.attributes.normal, u = (INKS.indexOf(o.material.name) + .5) / 16;
+      for (const i of triangles(t)) { P0.push(p.getX(i), p.getY(i), p.getZ(i)); N0.push(n.getX(i), n.getY(i), n.getZ(i)); U0.push(u, .5); }
+    });
+    const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', P0, 3], ['normal', N0, 3], ['uv', U0, 2]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), n)); return PLAIN[part] = g;
+  }
+
   class BoatView {
     /** New letters and number on the sail. */
     setNumber(number, nat) { const o = this.opt; if (o.number === number && (o.nat || '') === (nat || '')) return; o.number = number; o.nat = nat; this.paint(); }
     /** Draws the cloth again: number, letters and the colour of the class. */
     paint() {
-      const o = this.opt, trim = TRIM[o.rig]; for (const [m, mirror] of this.cloth) { m.map.dispose(); m.map = sailTexture(o.number, o.sailMark || o.accentCss, mirror, o.nat, trim); }
+      const o = this.opt, trim = TRIM[o.rig]; for (const [m, mirror] of this.cloth) { m.map.dispose(); m.map = sailTexture(o.number, o.sailMark || o.accentCss, mirror, o.nat, trim, this.size); }
     }
     constructor(world, models, opt) {
-      this.opt = opt;
+      this.opt = opt; this.size = opt.mate && !opt.fine ? .5 : 1;
       this.world = world; this.g = new THREE.Group(); this.g.rotation.order = 'YZX'; world.scene.add(this.g);
       const hull = models.Boat.clone(true), man = models.cloneSkinned(models.Sailor); this.g.add(hull, man);
       const recolor = new Map(), tint = { Stripe: opt.accent, Sailor: 1 };
@@ -340,15 +364,15 @@
       const hw = (id, n, big) => { const o = kit[n].clone(true); o.traverse(m => { m.castShadow = false; }); (big ? this.g : this.small).add(o); this.hw[id] = o; };
       hw('aft', 'BlockBecket', 1); hw('fwd', 'BlockMain', 1); hw('ratchet', 'Ratchet', 1); hw('trav', 'BlockSmall', 1); hw('trav2', 'BlockMain', 1); hw('vfit', 'VangFitting'); hw('key', 'BlockMicroBecket'); hw('casc', 'BlockDouble');
       hw('cunUp', 'BlockMicroBecket'); hw('cunLow', 'BlockMicro'); hw('out1', 'BlockMicroBecket'); hw('out2', 'BlockMicro'); hw('out3', 'BlockMicro');
-      this.mastParts = []; this.mast.traverse(o => { if (o.isMesh) { o.geometry = o.geometry.clone(); this.mastParts.push({ g: o.geometry, p0: o.geometry.attributes.position.array.slice() }); } });
-      this.boomParts = []; this.boom.traverse(o => { if (o.isMesh) { o.geometry = o.geometry.clone(); this.boomParts.push({ g: o.geometry, p0: o.geometry.attributes.position.array.slice() }); } });
+      this.mastParts = []; this.mast.traverse(o => { if (o.isMesh) { o.geometry = o.geometry.clone(); this.mastParts.push({ plain: o.material.name === 'Aluminium', g: o.geometry, p0: o.geometry.attributes.position.array.slice() }); } });
+      this.boomParts = []; this.boom.traverse(o => { if (o.isMesh) { o.geometry = o.geometry.clone(); this.boomParts.push({ plain: o.material.name === 'Aluminium', g: o.geometry, p0: o.geometry.attributes.position.array.slice() }); } });
       this.trav = this.hw.trav; this.down = 0; this.lines = {};
       { const m = new THREE.MeshStandardMaterial({ color: 0xc3c8ca, roughness: .3, metalness: .8 }), g = new THREE.TorusGeometry(.0115, .0034, 6, 18); this.rings = [0, 1].map(() => { const o = new THREE.Mesh(g, m); this.small.add(o); return o; }); }
       this.sailor = new Sailor(man);
       this.geo = sailGeometry(); this.sail = new THREE.Group(); this.g.add(this.sail);
       this.uni = { uSunV: { value: V() }, uWrinkle: { value: 0 } };
       for (const mirror of [false, true]) {
-        const m = new THREE.MeshStandardMaterial({ map: sailTexture(opt.number, opt.sailMark || opt.accentCss, mirror, opt.nat, TRIM[opt.rig]), roughness: .62, transparent: true, side: mirror ? THREE.BackSide : THREE.FrontSide, shadowSide: THREE.DoubleSide });
+        const m = new THREE.MeshStandardMaterial({ map: sailTexture(opt.number, opt.sailMark || opt.accentCss, mirror, opt.nat, TRIM[opt.rig], this.size), roughness: .62, transparent: true, side: mirror ? THREE.BackSide : THREE.FrontSide, shadowSide: THREE.DoubleSide });
         m.onBeforeCompile = sh => {
           Object.assign(sh.uniforms, this.uni);
           sh.fragmentShader = 'uniform vec3 uSunV; uniform float uWrinkle;\n' + sh.fragmentShader
@@ -378,7 +402,22 @@
       }
       this.shake = 0; this.belly = Array(NV + 1).fill(-1); this.flut = Array(NV + 1).fill(0); this.wake = new Wake(world); this.t = Math.random() * 9;
       const A = this.arr = this.geo.attributes.position.array; this.at = (i, j) => { const k = (j * (NU + 1) + i) * 3; return V(A[k], A[k + 1], A[k + 2]); };
+      if (opt.mate) this.plainly();
       if (opt.kit) this.wear(opt.kit);
+    }
+    /** What stands in for this boat when she is far off or one of many: a tenth of the triangles, a sixth of the drawing jobs, and no ropes that nobody could see. */
+    plainly() {
+      const ink = new Uint8Array(64), map = new THREE.DataTexture(ink, 16, 1), mat = new THREE.MeshStandardMaterial({ map, roughness: .32 }), find = n => this.g.getObjectByName(n); map.colorSpace = THREE.SRGBColorSpace; const c = new THREE.Color();
+      const dye = () => { const by = {}; this.g.traverse(o => { if (o.isMesh && o.material.name) by[o.material.name] ||= o.material; }); INKS.forEach((n, i) => { if (by[n]) { c.copy(by[n].color).convertLinearToSRGB(); ink.set([c.r * 255, c.g * 255, c.b * 255, 255], i * 4); } }); ink.set([128, 128, 128, 255], 60); map.needsUpdate = true; };
+      const swaps = [], hide = [], parts = [['HullMesh', find('HullMesh')], ['Rudder', this.rudder], ['Daggerboard', this.board]].map(([n, node]) => { const m = new THREE.Mesh(whole(node, n), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.visible = false; m.position.copy(node.position); m.name = 'plain'; this.g.add(m); hide.push(node); return [m, node]; });
+      for (const [n, node] of [['Mast', this.mast], ['Boom', this.boom]]) node.traverse(o => { if (!o.isMesh) return; if (window.LIGHT[n][o.material.name]) swaps.push([o, o.geometry, fewer(o.geometry, n, o.material.name)]); else hide.push(o); });
+      this.g.traverse(o => { if (!o.isSkinnedMesh) return; if (window.LIGHT.SailorBody[o.material.name]) swaps.push([o, o.geometry, fewer(o.geometry, 'SailorBody', o.material.name)]); else hide.push(o); });
+      hide.push(this.small, this.vane, this.vaneMount, ...Object.values(this.hw).filter(o => o.parent !== this.small), ...Object.entries(this.rope).filter(([k, o]) => k !== 'sheet' && k !== 'leech' && o.mesh.parent !== this.small).map(e => e[1].mesh), ...this.tales.flatMap(q => [q.m, q.thru]));
+      this.few = { on: false, dye, parts, swaps, hide }; dye();
+    }
+    /** on: draw her simply from now on. */
+    simple(on) {
+      const F = this.few; if (!F || F.on === on) return; F.on = on; for (const [m] of F.parts) m.visible = on; for (const o of F.hide) o.visible = !on; for (const [o, full, few] of F.swaps) o.geometry = on ? few : full;
     }
     /** Gear from the chandlery (js/shop.js): one colour for each kind. Whatever is not named is the gear the boat came with. */
     wear(kit) {
@@ -389,6 +428,7 @@
       for (const n in this.gear) { const [m, was] = this.gear[n]; if (k[n] === undefined) m.color.copy(was); else m.color.set(k[n]); }
       this.skin(k.vest ?? (o.vest || o.accent), k.suit ?? (o.panel || 0x1d5a6b), k.cap); this.rope.sheet.mesh.material.color.set(k.sheet ?? LINES.sheet);
       if (k.compass !== undefined && !this.compass) { this.compass = new Compass(this.g); this.compassAt = this.compass.g.position.set(COMPASS[0], COMPASS[1], 0); } if (this.compass) this.compass.g.visible = k.compass !== undefined;
+      this.few?.dye();
     }
     /** From now on some of its materials are its own. */
     gearUp() {
@@ -407,10 +447,11 @@
       this.wake.update(dt, b);
       if (!full) { this.lag = (this.lag || 0) + dt; return; } dt += this.lag || 0; this.lag = 0;      // a boat far away is drawn every third time
       if (this.opt.rig !== b.rig.id) { this.opt.rig = b.rig.id; this.paint(); }
+      const few = !!this.few && this.few.on;
       /* spars */
       const p = V(), cut = 6.12 - b.rig.mast, tall = y => y > 2.8 ? y - cut : y > 1.2 ? 1.2 + (y - 1.2) * (1 - cut / 1.6) : y;   // a smaller rig has a shorter lower mast
       const mc = Math.cos(b.boom), ms = Math.sin(b.boom);            // nothing stays the mast, so it turns in its step with the boom
-      for (const { g, p0 } of this.mastParts) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) { const y = tall(p0[i + 1]); this.mastAt(y, b, p); a[i] = p0[i] * mc + p0[i + 2] * ms + p.x - 1.12; a[i + 1] = y; a[i + 2] = p0[i + 2] * mc - p0[i] * ms + p.z; } g.attributes.position.needsUpdate = true; }
+      for (const { g, p0, plain } of this.mastParts) { if (few && !plain) continue; const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) { const y = tall(p0[i + 1]); this.mastAt(y, b, p); a[i] = p0[i] * mc + p0[i + 2] * ms + p.x - 1.12; a[i + 1] = y; a[i + 2] = p0[i + 2] * mc - p0[i] * ms + p.z; } g.attributes.position.needsUpdate = true; }
       /* the boom turns with the mast, about its middle. d: metres aft of that, y above the boom's middle, s to starboard of it */
       const sb = ms, cb = mc, dir = V(-cb, 0, sb), side = V(sb, 0, cb), bs = b.boom >= 0 ? 1 : -1, M = this.mastAt(GOOSE, b);
       this.down += (sh.down * (1 - smooth(11 * D, 20 * D, Math.abs(b.boom))) * (1 - .9 * this.sailor.duck) - this.down) * (1 - Math.exp(-dt * 10));
@@ -431,15 +472,16 @@
       /* sheet hard in: the boom is hauled down and bends until its end block meets the traveller block */
       let T = chain(0); if (dn > .004) { let lo = .02, hi = .36; for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (chain(m).gap > .056 && chain(m).P1.y > .3) lo = m; else hi = m; } T = chain(lo * dn); }
       const bow = this.bow;
-      for (const { g, p0 } of this.boomParts) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) a[i + 1] = p0[i + 1] - bow * (p0[i] / 2.6) ** 2; g.attributes.position.needsUpdate = true; }
+      for (const { g, p0, plain } of this.boomParts) { if (few && !plain) continue; const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) a[i + 1] = p0[i + 1] - bow * (p0[i] / 2.6) ** 2; g.attributes.position.needsUpdate = true; }
       this.boom.position.copy(M); this.boom.rotation.set(0, b.boom, -rise);
-      this.turnVane(b, dt, t); if (this.compass && this.compass.g.visible) this.compass.show(b.heading, dt);
+      if (few) this.vaneAt = null; else this.turnVane(b, dt, t); if (this.compass && this.compass.g.visible) this.compass.show(b.heading, dt);
       this.rudder.rotation.y = b.rudder; { const k = LIFT * (1 - b.ctl.board); this.board.position.set(Math.sin(RAKE) * k, Math.cos(RAKE) * k, 0); }
+      if (few) for (const [m, node] of this.few.parts) { m.position.copy(node.position); m.rotation.copy(node.rotation); }
       const tl = .985, te = V(-2.145 + Math.cos(b.rudder) * tl, TILL + .043, -Math.sin(b.rudder) * tl), rat = V(-.03, .315, 0);
       this.sailor.pose(b, te, rat, dt, { M, dir, side, under: d => onBoom(d, -.045).y });
       this.ext.position.copy(te); this.ext.quaternion.setFromUnitVectors(V(1, 0, 0), this.sailor.handA.clone().sub(te).normalize());
       this.shapeSail(b, dt, t, bs, rise);
-      this.rigging(b, { M, dir, side, onBoom, T, over, tw });
+      if (few) this.lead(b, onBoom, T); else this.rigging(b, { M, dir, side, onBoom, T, over, tw });
       this.uni.uSunV.value.copy(this.world.sun).transformDirection(this.world.cam.matrixWorldInverse);
       this.uni.uWrinkle.value = clamp(.10 + .55 * sh.bend + .25 * Math.min(1, b.load) - .95 * b.ctl.cunningham, 0, .5);
     }
@@ -451,6 +493,11 @@
       if (!Number.isFinite(v.a) || Math.abs(v.r) > 60) { v.a = b.awa; v.r = 0; }
       const cam = this.world.cam, far = this.close || !cam ? 0 : cam.getWorldPosition(V()).distanceTo(this.g.position); this.vane.scale.setScalar(clamp(far / 4.5, 1, 2.2));      // drawn larger from far off, or it could not be read while sailing
       this.vane.rotation.y = -(v.a + Math.sin(t * 9) * Math.sin(t * 5.3) * .05 * Math.min(1, b.aws / 6));
+    }
+    /** Of all the ropes only the mainsheet is seen from far off, as a thin line. */
+    lead(b, onBoom, { P1, hook }) {
+      const cam = this.world.cam, far = cam ? cam.getWorldPosition(V()).distanceTo(this.g.position) : 5, px = cam && cam.isPerspectiveCamera ? 2 * Math.tan(cam.fov * D / 2) * far / (innerHeight || 800) : .004, S = this.rope.sheet;
+      S.thin = Math.min(.0085, px * .55); S.set([P1, hook, P1, onBoom(1.765, -.0415), onBoom(1.159, -.0405), AT.eye, this.sailor.off ? AT.eye : this.sailor.handF]);
     }
     /** Every rope and every loose block, in the order the rigging guide leads them. */
     rigging(b, { M, dir, side, onBoom, T, over, tw }) {
@@ -542,7 +589,7 @@
       this.geo.attributes.position.needsUpdate = true; this.geo.computeVertexNormals();
       this.sleeve.set(Array.from({ length: 24 }, (_, i) => this.mastAt(SAIL - .030 * b.ctl.cunningham * (1 - i / 23) ** 6 + (b.rig.luff - .006) * i / 23, b)));
       /* telltales: stream aft when attached, and forward to the mast by the lee; lift on the windward side when luffing, droop to leeward when stalled */
-      for (const q of this.tales) {
+      if (!this.few?.on) for (const q of this.tales) {
         const u0 = Math.round(.27 * NU) / NU, h0 = q.h + q.e * .045 / b.rig.luff, nx = this.onSail(u0, h0).n; if (nx.z * q.e < 0) nx.negate();      // the green one sits 9 cm above the red one, so neither hides the other
         const st = b.st[clamp(Math.round(q.h * n - .5), 0, n - 1)], leeward = Math.sign(nx.z || 1) === (st.dir || bs), bad = leeward ? st.sep : clamp((1 - st.fill) * 1.6, 0, 1);
         q.lift += (bad - q.lift) * k; q.way += ((st.rev > .4 ? -1 : 1) - q.way) * k; const a = q.m.geometry.attributes.position.array, up = leeward ? -.7 : .9, L = q.lift, chord = b.rig.chordAt(q.h);

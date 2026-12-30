@@ -76,6 +76,12 @@ Anyone who has raced at a place before keeps it open. Rooms for online races can
 
 At a place you sail between its real shores: the land around the boat is made from the same heights and pictures, everything stands where it does in reality, and the course is laid so that the usual wind of the place comes from the top. The two smallest waters, Senec and the Toruń canal, are drawn about one and a half times larger so that a course fits in. Trees, houses and the towers of Miami and Sydney are placed by the picture, not by survey. The shore can be reached, and the boat then touches ground gently. Without a connection the usual coast is there instead.
 
+## Rivals and championships
+
+Before a race you choose how strong the others are (easy, medium or strong), how many boats start (4, 7 or 10) and whether it is a single race or a championship of three or five. A newcomer meets easy rivals; every regatta suggests a fleet, and the big ones send stronger sailors. Easy rivals start late, steer less exactly, read the wind badly and sail old boats; strong ones do hardly anything wrong. All of them sail with the same physics as you, and keep the same rules.
+
+A championship is scored as in the racing rules: the place is the number of points, whoever does not finish a race properly gets one more than there are boats, the fewest points win, and from four races on everybody's worst one is crossed out. Every race has its own wind. You can stop after any race and go on another day. Finished championships are listed in the results.
+
 ## Penalties, wind and the replay
 
 An umpire watches every race. Breaking a right-of-way rule costs two penalty turns and touching a mark costs one; a turn is a tack and a gybe, both turning the same way. A boat that finishes with turns still to do is disqualified, unless it does them within 45 seconds and crosses the line again. Settings can switch the penalties off, except online, where every player's game judges that player's own boat.
@@ -102,7 +108,7 @@ Boats take each other's wind everywhere, in races too. The shadow lies opposite 
 
 ## Coins and the shop
 
-Sailing pays in coins. A regatta gives 60, 40, 25 or 10 for first to fourth place and 60 more for the first win there; the club race gives half; every star in training gives 10; an online race gives 10 for finishing and 20 for every boat beaten. Results from before there were coins count too. The race and level results say what was won.
+Sailing pays in coins. A regatta gives 60, 40, 25 or 10 for first to fourth place and 60 more for the first win there, and with more than four boats every place is paid, from 60 down to 5; easy rivals and the club race give half, strong rivals half as much again; a championship of five races gives 150, 100, 70, 40 or 20 on top, one of three gives three fifths of that; every star in training gives 10; an online race gives 10 for finishing and 20 for every boat beaten. Results from before there were coins count too. The race and level results say what was won.
 
 They are spent in the chandlery: life jackets, wetsuits, caps, sunglasses, mainsheets, hull colours, wind vanes, tiller extensions, a digital compass, and everything to look after the boat with. Everything can be tried on before it is bought, and is seen on the boat in the game, in the club and by the others in an online race. Nothing in the shop makes the boat faster than new, because the class is a strict one-design. The compass is the one thing that does something: it shows the heading, on the deck and beside the speed, and a heading that changes on a beat is a wind shift. The class rules have allowed digital compasses [since 2018](https://ilcasailing.org/new-class-rules-for-2018/), if they work by magnetism only.
 
@@ -155,6 +161,8 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - Nothing may stutter when a scene opens. `ready()` in `js/game.js` makes shaders (the mirror image in the water needs its own, and so does a picture without shadows), sends pictures to the graphics card and draws each thing once out of sight, a few milliseconds at a time: the water while the player is at the club, the rivals and the shores of a race while its preview is read. If the player is faster, a curtain with the name of the game covers the wait and the clock stands still. New things that are first drawn while sailing should go through it. Background work at the club stops while the player sails.
 - Graphics on Auto (`listen()` and `tuneGfx()` in `js/game.js`) measures the time between pictures every half second when a scene opens and takes detail away within a second or two if the phone is too slow. It takes a step back if it gained nothing, tries to get sharper again after a while of smooth running, and remembers what it found for the club, the map, the water and a race in `localStorage` (`catspaw-detail`), so the next visit starts there.
 - `js/game.js`: input, instruments, trim coach, race flow and rivals.
+- `js/fleet.js`: the nine rivals, how well they sail at each level, and the points of a series.
+- `js/season.js`: the choice before a race, and championships from the first race to the table.
 - `js/helm.js`: the steering dial of phones and tablets.
 - `js/arrange.js`: the player's own layout and its editor. Until something is moved the style sheet places everything (`body` without the class `laid`); after that each piece is fixed at its distance from the nearest edges. A new piece of the sailing screen needs a line in the list at the top and a place in the `.laid` rules of `index.html`.
 - `js/i18n.js`: the two languages. Any text shown to the player is written as ``tr`Gust in ${n}` `` and looked up in `js/sk.js`; a word that needs two translations carries a note, as in ``tr`Tack#corner` ``. EN / SK on the main menu switches, and the choice is remembered in the browser.
@@ -178,6 +186,7 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - `js/shop.js`: coins and the shop. The balance is not stored but counted from the race log and the stars (`earned`) less what was paid (`have`), so two devices can be merged without losing or doubling anything; only the coins of online races, which are not in the log, are kept as one total per device (`gain`). `SHELF` lists what is for sale, and `wear` in `js/rig.js` puts it on a boat.
 - `js/care.js`: the condition of the player's boat: how each kind of water wears it (`WATER`, `LIFE`), what that does to the physics (`wear`, read by `js/physics.js`), what is on the shelf (`GOODS`), the jobs and their order (`JOBS`), the logbook, and merging two devices.
 - `js/bench.js`: the workbench: the hull, the foils and the lines laid out, the tools, the hands, the logbook. Every hand's breadth of a surface has its own dirt in a small map, which the tools wipe. `js/grime.js` draws dirt and wear on the hull and the foils, on the water as well.
+- `js/light.js`: which triangles are left of a boat that is far off or one of many. Written by `blender/light.mjs` over the points of `js/models.bin`: a tenth of the triangles, at most 10 mm off. Only the nearest three boats are drawn in full, so ten cost little more than four did.
 - `js/files.js`: fetches the big files (the boats, `club/`, `atlas/`) and keeps them. The first ones are on their way before the rest of the game is there, and the club is unpacked, its pictures are put on the graphics card and its shaders are made while the last of them arrive. Every file has a mark made from its contents, so after an update only what has changed is fetched again. The list of marks is written by `node tests/files.js`; run it whenever one of these files changes.
 - `js/unpack.js`: opens the squeezed geometry, in a worker. `blender/squeeze.mjs` is the other direction. Every point is stored as the difference from what its neighbours suggest, which makes the club a third smaller without losing anything; the boats are rounded to 0.03 mm.
 - `js/models.bin`: the boats and the sailor. `js/models.js` is the same for a page opened straight from disk.
@@ -219,6 +228,8 @@ node tests/real.js               # the boat against a real one: speeds, what eac
 node tests/lee.js                # by the lee against a dead run and a broad reach
 node tests/school.js              # sails every training level
 node tests/race.js garda         # one regatta: three rivals, and a boat that only follows the arrows (no name runs all)
+BOATS=10 LEVEL=2 node tests/race.js garda   # the same with a bigger fleet and strong rivals (0 easy, 1 medium)
+node tests/cup.js                # rivals and championships: levels, points, the race left out, ties, coins
 RIG=7 node tests/helm.js         # the same with another sail: 4, 6 (default) or 7; works for every test above
 node tests/replay.js             # a recorded race: the gains and losses add up to the gap at the finish
 node tests/steer.js 8123 en      # steering with a thumb: real touches on a phone and a tablet, and that nothing covers the dial (needs Playwright, and a web server on that port)
@@ -246,6 +257,7 @@ To rebuild the models:
 ```
 blender --background --factory-startup --python blender/build_models.py -- blender   # or, after `pip install bpy pillow`: python3 blender/build_models.py -- blender
 node blender/squeeze.mjs
+node blender/light.mjs               # the light boats; needs meshoptimizer, see the top of the file
 node tests/files.js
 node tests/make_targets.js > js/targets.js
 ```

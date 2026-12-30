@@ -253,6 +253,11 @@ body.lesson :is(#air,#right,#say,#top){visibility:hidden}
 #lift{font-weight:600;white-space:nowrap}#lift.up{color:#0a5f82}#lift.down{color:#a8330c}#lift.up::before{content:"▲ "}#lift.down::before{content:"▼ "}
 #veer{display:block;width:100%;height:58px;margin-top:4px}
 #bfacts small{display:block;font-size:14px;font-weight:500;margin-top:2px;opacity:.86}
+#bfleet{display:grid;gap:8px;margin:0 0 18px;max-width:430px}#bfleet p{margin:0;font-size:15px;line-height:1.4;color:#dbe8e8}#regattas #bfleet .seg>div{background:rgba(255,255,255,.14)}#regattas #bfleet .seg button{color:#fff;background:none;min-height:42px;min-width:52px;font-size:16px}#regattas #bfleet .seg button[aria-checked=true]{background:#fff;color:var(--ink)}#regattas #bfleet>button{justify-self:start;min-height:40px;font-size:15px;padding:0 14px}
+#regattas #cupgo{display:block;width:100%;text-align:left;background:var(--red);color:#fff;font:600 18px/1.25 var(--head);padding:14px 18px;margin:0 0 14px;border-radius:8px}#regattas #cupgo[hidden]{display:none}
+.cup{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums;margin:0 0 6px}.cup th{font-weight:600;font-size:13px;opacity:.75;padding:2px 4px}.cup td{padding:5px 4px;text-align:center}.cup :is(td,th):nth-child(2){text-align:left}.cup s{opacity:.55}.cup .me td{background:var(--sea);color:#fff;font-weight:600}.cup .me td:first-child{border-radius:4px 0 0 4px}.cup .me td:last-child{border-radius:0 4px 4px 0}#over .cupn,#bfleet .cupn{font-size:14px;margin:0 0 12px;opacity:.8}#over #overs{display:block;margin:0}#over #overs[hidden]{display:none}#over #overcup{white-space:normal;line-height:1.2;font-size:16px;padding:8px 10px;margin-bottom:8px}#over{max-height:calc(100dvh - 16px);overflow:auto}
+/* a big fleet: the list beside the buttons, or a list that scrolls on its own */
+#over.many li{padding:5px 10px}@media(min-width:660px){#over.many{width:min(720px,calc(100vw - 32px));display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0 26px;align-items:end}#over.many[hidden]{display:none}#over.many #overl{margin-bottom:8px}#over.many #overcup{margin-bottom:0}}@media(max-width:659px){#over.many :is(#overl,#overs){max-height:34dvh;overflow:auto;overscroll-behavior:contain;margin-bottom:10px}#over.many{padding:18px}}@media(min-width:660px) and (max-height:560px){#over.many{align-items:start;padding:14px 18px}#over.many h2{font-size:22px}#over.many :is(#overl,#overs){max-height:calc(100dvh - 176px);overflow:auto;overscroll-behavior:contain}#over.many button{min-height:42px}}
 #over #toreplay{white-space:normal;line-height:1.15;padding:6px 10px;background:var(--sea);color:#fff;font-size:17px;margin-bottom:8px}#over #toreplay:hover{background:#0b4855}
 #replay{position:fixed;inset:0;z-index:7;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) minmax(330px,390px);background:var(--cloth);font-size:15px}
 #replay header{grid-column:1/-1;display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:max(10px,env(safe-area-inset-top)) var(--r) 10px var(--l);background:var(--sea);color:#fff}#replay header h2{font-size:28px;margin:0}#replay header p{margin:0 auto 0 0;font-size:16px}#replay header label{display:flex;gap:8px;align-items:center}
@@ -594,7 +599,7 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
 <canvas id="averil" hidden aria-hidden="true"></canvas>
 
 <main id="regattas" hidden aria-label="Races">
-  <div id="racepick"><header><h2>Races</h2><p>Pick a regatta. You see the course before you start.</p><button id="tomap">Map</button><button id="racehome">Main menu</button></header><button id="toroom"><svg viewBox="0 0 120 92" aria-hidden="true"><path class="s" d="M45 8C32 24 19 43 13 62l32-2zM103 24C94 36 85 50 81 64l22-2z"/><path class="m" d="M46 6v64M104 22v48"/><path class="h" d="M4 70h62c-4 6-9 9-17 9H9c-4 0-5-3-5-9zM74 70h43c-3 5-7 7-12 7H78c-3 0-4-3-4-7z"/></svg><span><b>Race online</b><small>Make a room, send your friends the code and race each other.</small></span></button><div id="racelist"></div></div>
+  <div id="racepick"><header><h2>Races</h2><p>Pick a regatta. You see the course before you start.</p><button id="tomap">Map</button><button id="racehome">Main menu</button></header><button id="cupgo" hidden></button><button id="toroom"><svg viewBox="0 0 120 92" aria-hidden="true"><path class="s" d="M45 8C32 24 19 43 13 62l32-2zM103 24C94 36 85 50 81 64l22-2z"/><path class="m" d="M46 6v64M104 22v48"/><path class="h" d="M4 70h62c-4 6-9 9-17 9H9c-4 0-5-3-5-9zM74 70h43c-3 5-7 7-12 7H78c-3 0-4-3-4-7z"/></svg><span><b>Race online</b><small>Make a room, send your friends the code and race each other.</small></span></button><div id="racelist"></div></div>
   <div id="room" hidden><header><h2>Race online</h2><p id="rsay">Sail against friends, everyone on their own device.</p><button id="rback">All races</button></header>
     <p id="rerr" role="alert" hidden></p>
     <form id="rdoor" autocomplete="off"><label>Your name<input id="rname" maxlength="24"></label>
@@ -606,7 +611,7 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
       <footer><button id="rgo">Start race</button><span id="rnote" aria-live="polite"></span></footer></div></div>
   <div id="brief" hidden><header><h2></h2><p id="bplace"></p><button id="bback">All races</button></header>
     <div id="bbody"><canvas id="bmap" aria-label="Map of the course. Wind blows from the top."></canvas>
-      <div id="binfo"><p id="babout"></p><dl id="bfacts"></dl><h3 id="border"></h3><ol id="blegs"></ol></div></div>
+      <div id="binfo"><p id="babout"></p><dl id="bfacts"></dl><div id="bfleet"></div><h3 id="border"></h3><ol id="blegs"></ol></div></div>
     <footer><button id="bgo">Start race</button></footer></div>
 </main>
 
@@ -639,7 +644,7 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
   <p id="kios">On an iPhone or iPad, Safari can clear them by itself after a week without a visit. The game on the Home Screen keeps its own progress: log in there to bring yours along.</p>
   <div><button id="kjoin">Create an account</button><button id="klater">Not now</button></div></section>
 
-<section id="over" class="pan" hidden role="dialog" aria-label="Race result"><h2></h2><p id="overt"></p><ol id="overl"></ol><p id="overc" class="won" hidden></p><button id="overk" class="keepit" hidden></button><button id="overn" class="newp" hidden></button><button id="toreplay">Replay: where you gained and lost</button><button id="again">Race again</button><div><button id="others">All races</button><button id="sailon">Keep sailing</button></div></section>
+<section id="over" class="pan" hidden role="dialog" aria-label="Race result"><section><h2></h2><p id="overt"></p><ol id="overl"></ol><div id="overs" hidden></div><button id="overcup" hidden></button></section><section><p id="overc" class="won" hidden></p><button id="overk" class="keepit" hidden></button><button id="overn" class="newp" hidden></button><button id="toreplay">Replay: where you gained and lost</button><button id="again">Race again</button><div><button id="others">All races</button><button id="sailon">Keep sailing</button></div></section></section>
 
 <section id="lesson" class="pan" hidden aria-label="Lesson"><header><h2></h2><button id="lessonx">All levels</button></header>
   <div id="lbody"><p id="why"></p><canvas id="plan" aria-label="The manoeuvre seen from above. Wind blows from the top."></canvas><ol id="steps"></ol></div>
@@ -660,6 +665,7 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
 <script src="js/care.js"></script>
 <script src="js/world.js"></script>
 <script src="js/grime.js"></script>
+<script src="js/light.js"></script>
 <script src="js/rig.js"></script>
 <script src="js/races.js"></script>
 <script src="js/tactics.js"></script>
@@ -667,6 +673,7 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
 <script src="js/replay.js"></script>
 <script src="js/helm.js"></script>
 <script src="js/arrange.js"></script>
+<script src="js/fleet.js"></script>
 <script src="js/game.js"></script>
 <script src="js/school.js"></script>
 <script src="js/hello.js"></script>
@@ -675,6 +682,7 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
 <script src="js/online.js"></script>
 <script src="js/club.js"></script>
 <script src="js/rooms.js"></script>
+<script src="js/season.js"></script>
 <script src="js/shop.js"></script>
 <script src="js/bench.js"></script>
 <script src="js/marina.js"></script>

@@ -1,7 +1,7 @@
 // node tests/register.js   Accounts: merging two devices, points, club ranking. With the Firebase emulator running it also attacks firestore.rules:
 // npx firebase-tools emulators:exec --project demo-catspaw "node tests/register.js"
 const P = require('../js/physics.js'); globalThis.window = globalThis; window.Phys = P; globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {};
-require('../js/i18n.js'); require('../js/targets.js'); require('../js/races.js'); window.LEVELS = [{ id: 'tack' }, { id: 'gybe' }]; window.Care = require('../js/care.js'); require('../js/online.js');
+require('../js/i18n.js'); require('../js/targets.js'); require('../js/races.js'); window.LEVELS = [{ id: 'tack' }, { id: 'gybe' }]; window.Care = require('../js/care.js'); require('../js/fleet.js'); require('../js/season.js'); require('../js/online.js');
 const O = window.Online; let bad = 0; const ok = (what, v) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', what); }, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const win = ['You', 'Tern', 'Dunlin', 'Plover'], third = ['Tern', 'Dunlin', 'You', 'Plover'], L = (r, d, o = win, t = 400) => ({ r, c: '6', d, t, k: 12, o, b: 0 });
 const phone = { profile: { name: 'Old', at: 5, photo: 'x', rig: '6' }, log: [L('garda', 1), L('kiel', 3, third)], stars: { tack: 2, gybe: 1 }, bests: { 'garda/6': 400, kiel: 500 } }, pc = { profile: { name: 'New', at: 9, club: 'JK Tatran Senec' }, log: [L('garda', 1), L('balnea', 2)], stars: { tack: 1, gybe: 3 }, bests: { 'garda/6': 390 } }, m = O.merge(phone, pc);
@@ -11,7 +11,7 @@ ok('points: best place per regatta, club race left out', O.points([L('garda', 1,
 ok('club names that mean the same', new Set(['JK Tatran Senec', ' jk  tatrán senec', 'JK-TATRAN SENEC'].map(O.clubId)).size === 1 && O.clubId('Яхт клуб') && !O.clubId(' -- '));
 const row = (uid, club, points, wins = 0) => O.read(uid, { name: uid, club, points, wins, races: 20 }), rows = [...[90, 80, 70, 60, 50, 40].map((p, i) => row('a' + i, 'Alfa', p)), ...[100, 95, 90, 85].map((p, i) => row('b' + i, 'Beta', p)), row('c', '', 120)], C = O.clubs(rows);
 ok('a club counts its best five', C[0].name === 'Beta' && C[0].points === 370 && C[1].points === 350 && C.length === 2); ok('overall ranks', O.rank(rows)[0].uid === 'c' && O.rank(rows)[1].rank === 2);
-const evil = O.read('x', { name: 5, points: 'a', races: -3, bests: { garda: '<b>', kiel: 9 }, last: [{ r: '__proto__' }, null, { r: 'garda', p: 99, t: '<i>' }], rig: '<script>' }); ok("strangers' data is cleaned", evil.points === 0 && evil.races === 0 && same(evil.bests, { kiel: 9 }) && evil.last.length === 1 && evil.last[0].p === 4 && evil.last[0].t === 0 && evil.rig === '6');
+const evil = O.read('x', { name: 5, points: 'a', races: -3, bests: { garda: '<b>', kiel: 9 }, last: [{ r: '__proto__' }, null, { r: 'garda', p: 99, t: '<i>' }], rig: '<script>' }); ok("strangers' data is cleaned", evil.points === 0 && evil.races === 0 && same(evil.bests, { kiel: 9 }) && evil.last.length === 1 && evil.last[0].p === 10 && evil.last[0].t === 0 && evil.rig === '6');
 
 async function rules() {
   const host = process.env.FIRESTORE_EMULATOR_HOST, auth = process.env.FIREBASE_AUTH_EMULATOR_HOST; if (!host || !auth) return console.log('     rules not tested: no emulator');

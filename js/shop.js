@@ -6,13 +6,13 @@
   const $ = id => document.getElementById(id), RM = matchMedia('(prefers-reduced-motion: reduce)').matches, own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k), hex = c => '#' + c.toString(16).padStart(6, '0');
 
   /* ---------- what sailing pays ---------- */
-  const PLACE = [60, 40, 25, 10], FIRST = 60, STAR = 10, NET = { done: 10, beat: 20 };
-  /** One race of the log. The club race pays half; a disqualified boat gets nothing. */
-  const pays = L => { const n = L.q ? 0 : PLACE[L.o.indexOf('You')] || 0; return L.r === 'club' ? Math.floor(n / 2) : n; };
+  const PLACE = [60, 40, 25, 10], MANY = [60, 45, 35, 25, 20, 15, 10, 5, 5, 5], HARD = [.5, 1, 1.5], FIRST = 60, STAR = 10, NET = { done: 10, beat: 20 };
+  /** One race of the log. MANY: with more than four boats. The club race and easy rivals pay half, strong ones half as much again (L.l: 0 easy, 2 strong); a disqualified boat gets nothing. */
+  const pays = L => { const n = L.q ? 0 : ((L.o.length > 4 ? MANY : PLACE)[L.o.indexOf('You')] || 0) * HARD[L.l ?? 1]; return Math.floor(L.r === 'club' ? n / 2 : n); };
   const wins = L => !L.q && L.o[0] === 'You';
   function earned(g) {
     let n = 0; const seen = new Set(); for (const L of g.log || []) { n += pays(L); if (wins(L) && !seen.has(L.r)) { seen.add(L.r); n += FIRST; } }
-    for (const k in g.stars) n += STAR * Math.min(3, +g.stars[k] || 0); for (const k in g.gain) n += +g.gain[k] || 0; return n;
+    for (const q of g.cups || []) n += window.Season.pays(q); for (const k in g.stars) n += STAR * Math.min(3, +g.stars[k] || 0); for (const k in g.gain) n += +g.gain[k] || 0; return n;
   }
   const spent = g => Object.values(g.have || {}).reduce((a, b) => a + (+b || 0), 0), purse = g => Math.max(0, earned(g) - spent(g));
   /** Coins that nothing else remembers. */
@@ -69,7 +69,7 @@
     $('ktabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) go(t.dataset.tab); }; $('klist').onclick = e => { const t = e.target.closest('[data-item]'); if (t) choose(tab === 'care' ? window.Care.GOODS[t.dataset.item] : ITEM[t.dataset.item]); };
     $('ktabs').addEventListener('keydown', e => { const B = [...$('ktabs').children], i = B.indexOf(e.target), n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: B.length - 1 }[e.key]; if (i < 0 || n === undefined) return; e.preventDefault(); const t = B[(n + B.length) % B.length]; go(t.dataset.tab); t.focus(); });
     $('kbuy').onclick = () => buy(); $('kback').onclick = () => close(); $('khow').onclick = () => { const b = $('khow'), n = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', n); $('khows').hidden = !n; };
-    $('khows').innerHTML = [[tr`Regatta: 1st, 2nd, 3rd, 4th`, PLACE.join(', ')], [tr`Club race: 1st, 2nd, 3rd, 4th`, PLACE.map(n => Math.floor(n / 2)).join(', ')], [tr`Your first win in each race`, '+' + FIRST], [tr`Each star in training`, STAR], [tr`Finishing an online race`, NET.done], [tr`Each boat you beat online`, NET.beat]].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+    $('khows').innerHTML = [[tr`Regatta: 1st, 2nd, 3rd, 4th`, PLACE.join(', ')], [tr`With more boats: from 1st to 10th`, MANY.join(', ')], [tr`Club race, or easy rivals`, tr`half`], [tr`Strong rivals`, tr`half as much again`], [tr`Championship of five races: the first five`, window.Season.PAYS.join(', ')], [tr`Your first win in each race`, '+' + FIRST], [tr`Each star in training`, STAR], [tr`Finishing an online race`, NET.done], [tr`Each boat you beat online`, NET.beat]].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
     $('ktabs').innerHTML = TABS.map(K => `<button role="tab" id="kt-${K.id}" data-tab="${K.id}" aria-controls="klist">${K.name}</button>`).join('');
   }
   const zoom = k => { cam.wide = Math.max(.35, Math.min(2.2, cam.wide * k)); };
@@ -117,5 +117,5 @@
   function close() { on = false; $('shop').hidden = true; show(G); if (window.Bench.on) { window.Bench.draw(); $('hbuy').focus({ preventScroll: true }); } }
   function frame(dt) { S.view.update(S.b, dt, true); look3(dt); const r = G.renderer; r.shadowMap.needsUpdate = true; r.render(S.scene, S.eye); }
 
-  window.Shop = { SHELF, ITEM, PLACE, FIRST, STAR, NET, COIN, earned, spent, purse, pays, wins, add, trim, net, look, kit, clean, coins, show, open, close, frame, get on() { return on; }, key(e) { if (e.code === 'Escape') close(); }, state: () => ({ S, cam, tab, pick }) };
+  window.Shop = { SHELF, ITEM, PLACE, HARD, FIRST, STAR, NET, COIN, earned, spent, purse, pays, wins, add, trim, net, look, kit, clean, coins, show, open, close, frame, get on() { return on; }, key(e) { if (e.code === 'Escape') close(); }, state: () => ({ S, cam, tab, pick }) };
 })();
