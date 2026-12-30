@@ -5,7 +5,7 @@
  * Remote: somebody else's boat. Room: who is in it, the shared clock, the messages. Nothing that arrives is trusted: numbers are checked, names escaped. */
 (function () {
   'use strict';
-  const VERSION = 5, MOST = 6, LETTERS = 'BCDFGHJKLMNPQRSTVWXZ23456789', LONG = 5, LEAD = 40.5;   // VERSION: raise it when boats sail differently, so that nobody races an older game. LEAD: seconds from the button to the gun
+  const VERSION = 6, MOST = 6, LETTERS = 'BCDFGHJKLMNPQRSTVWXZ23456789', LONG = 5, LEAD = 40.5;   // VERSION: raise it when boats sail differently, so that nobody races an older game. LEAD: seconds from the button to the gun
   const GRACE = 4e3, KEEP = 60e3, KEEP_ASHORE = 150e3;                // how long a broken connection goes unmentioned, and how long the seat is kept in a race and before one
   const QUIET = 9e3, QUIET_ASHORE = 90e3;                             // silence that counts as a broken connection. Ashore a phone may be away to send the code
   const P = window.Phys, { clamp, wrap } = P, KINDS = ['4', '6', '7'];
@@ -33,7 +33,7 @@
   function unpack(a) {
     if (!Array.isArray(a) || a.length !== SIZE || !a.every(v => typeof v === 'number' && isFinite(v))) return null;
     const s = { t: a[0], b: {}, ctl: {} }; let i = 1; for (const k of BODY) s.b[k] = clamp(a[i++], -LIMIT[k], LIMIT[k]); for (const k of CTL) s.ctl[k] = clamp(a[i++], k === 'tiller' ? -1 : 0, 1);
-    s.b.capsized = Math.max(0, s.b.capsized); s.b.righting = Math.max(0, s.b.righting); s.b.body = Math.max(0, Math.round(s.b.body)); s.b.assist = Math.max(0, s.b.assist);
+    s.b.capsized = Math.max(0, s.b.capsized); s.b.body = Math.max(0, Math.round(s.b.body)); s.b.assist = Math.max(0, s.b.assist);
     s.ctl.autoHike = !!(a[i] & 1); s.ctl.autoSheet = !!(a[i++] & 2); s.leg = Math.max(0, Math.floor(a[i++])); s.ok = a[i++] === 1; s.thru = a[i++]; const w = Math.max(0, Math.floor(a[i++])); s.owe = Math.min(4, w & 7); s.dsq = !!(w & 8); s.dnf = !!(w & 16); s.hail = !!(w & 32); s.you = !!(w & 64); s.done = Math.max(0, a[i]); return s;
   }
 

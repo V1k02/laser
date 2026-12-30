@@ -116,6 +116,9 @@
   const curve = (P, n) => new THREE.CatmullRomCurve3(P, false, 'centripetal').getPoints(n);
   const unit = (a, b) => b.clone().sub(a).normalize();
 
+  /** How much higher the hull floats on her side and upside down, when only the air inside carries her. */
+  const afloat = heel => .10 * Math.abs(Math.sin(heel)) + .30 * smooth(1.8, 3.05, Math.abs(heel));
+
   /* ---------- sailor: bones are aimed in boat space, then converted to local rotations ---------- */
   const basis = (dir, pole) => {
     const y = dir.clone().normalize(), z = new THREE.Vector3().crossVectors(pole, y).normalize(), x = new THREE.Vector3().crossVectors(y, z);
@@ -168,7 +171,7 @@
       turnY(T.bone.quaternion, a / 2).multiply(T.rest); return off.clone().applyQuaternion(H.Q).add(H.P);
     }
     /** Capsized: crouch on the daggerboard close to the hull, arms straight on the gunwale, weight hung out behind. World up is sideways in boat space. */
-    standOnBoard(boat) {
+    board(boat) {
       const d = boat.heel > 0 ? 1 : -1, a = Math.abs(boat.heel), up = V(0, Math.cos(a), -d * Math.sin(a)), away = V(0, -Math.sin(a), -d * Math.cos(a)), F = away.clone().negate(), lean = (q, p = 0) => up.clone().addScaledVector(away, q).addScaledVector(F, p).normalize();
       const y = Math.max(-.32, -.65 + LIFT * Math.cos(RAKE) * (1 - boat.ctl.board)), x = -.08 + (y + .56) * Math.tan(RAKE);      // on the blade, wherever it has been pulled up to
       const root = V(x, y, -d * .09).addScaledVector(up, .56).addScaledVector(away, .24);
@@ -176,6 +179,28 @@
       for (const c of 'LR') { const e = c === 'L' ? d : -d; this.limb('Thigh' + c, 'Shin' + c, 'Foot' + c, V(x + e * .11, y, -d * .09), V(e * .25, 0, 0).add(F), 1, V(e * .25, 1, 0), V(0, 0, -d)); }
       for (const c of 'LR') { const e = c === 'L' ? d : -d, at = V(x + e * .21, .24, -d * .70); this.hold(c, at, at.clone().add(V(e, 0, 0)), V(e * .8, 0, 0).addScaledVector(up, -.5)); }
       this.head.copy(this.b.Head.P); this.handA.set(-1.0, .42, -d * .05); this.handF.set(-.1, .30, 0);
+    }
+    /** In the water beside the hull: on her side he holds on to the daggerboard, upside down to the edge of the deck. */
+    swim(boat) {
+      const d = boat.heel > 0 ? 1 : -1, a = Math.abs(boat.heel), up = V(0, Math.cos(a), -d * Math.sin(a)), away = V(0, -Math.sin(a), -d * Math.cos(a)), k = smooth(2, 2.9, a), at = (x, u, w) => V(x, 0, 0).addScaledVector(up, u).addScaledVector(away, w);
+      const F = V(1 - k, 0, 0).addScaledVector(away, -.25 - .75 * k).normalize(), side = F.clone().cross(up), sea = -afloat(a), t = boat.capsized, lean = q => up.clone().addScaledVector(F, q).normalize();
+      const root = at(lerp(-.62, -.10, k), sea - .46 + .02 * Math.sin(t * 2.1), lerp(.52, 1.04, k)); this.aim('Hips', lean(.05), F, root); this.aim('Spine', lean(.12), F); this.aim('Chest', lean(.16), F); this.aim('Neck', lean(.05), F); this.aim('Head', lean(-.02), F);
+      for (const c of 'LR') {
+        const e = c === 'L' ? -1 : 1, kick = Math.sin(t * 4.4 + e * 1.57); this.limb('Thigh' + c, 'Shin' + c, 'Foot' + c, root.clone().addScaledVector(side, e * .15).addScaledVector(up, -.74).addScaledVector(F, .20 * kick - .12), F, 1, lean(-1.4).negate());
+        const on = at(-.25, .025, .36 + e * d * .13).lerp(at(-.10 - e * d * .20, -.215, .68), k); this.hold(c, on, on.clone().addScaledVector(side, -e * .2), side.clone().multiplyScalar(e).addScaledVector(up, -.4));
+      }
+      this.head.copy(this.b.Head.P); this.handA.set(-1.0, .42, -d * .05); this.handF.set(-.1, .30, 0);
+    }
+    /** Upside down: his feet on the edge of the deck, the daggerboard in both hands, his weight out behind him, until she lies on her side. */
+    edge(boat) {
+      const d = boat.heel > 0 ? 1 : -1, a = Math.abs(boat.heel), up = V(0, Math.cos(a), -d * Math.sin(a)), away = V(0, -Math.sin(a), -d * Math.cos(a)), F = away.clone().negate(), lean = q => up.clone().addScaledVector(away, q).normalize();
+      const x = -.10, root = V(x, .26, d * .64).addScaledVector(up, .64).addScaledVector(away, .42);
+      this.aim('Hips', lean(-.35), F, root); this.aim('Spine', lean(-.55), F); this.aim('Chest', lean(-.70), F); this.aim('Neck', lean(-.25), F); this.aim('Head', lean(-.02), F);
+      for (const c of 'LR') {
+        const e = c === 'L' ? d : -d; this.limb('Thigh' + c, 'Shin' + c, 'Foot' + c, V(x + e * .13, .26, d * .64), V(e * .2, 0, 0).add(F), 1, F.clone().add(V(e * .2, 0, 0)));
+        const on = V(x + e * .05, -.60 + LIFT * Math.cos(RAKE) * (1 - boat.ctl.board) + (e > 0 ? .10 : 0), d * .03); this.hold(c, on, on.clone().add(V(e * .2, 0, 0)), V(e, 0, 0).addScaledVector(up, -.5));
+      }
+      this.head.copy(this.b.Head.P); this.handA.set(-1.0, .42, d * .05); this.handF.set(-.1, .30, 0);
     }
     /** A value that follows its target without a jolt, however long the frame: critically damped, w is its quickness. */
     ease(k, to, w, dt) {
@@ -207,9 +232,9 @@
     /* The order of the movements follows the Laser training manual (chapter 8), ilcasailing.org/tacking-a-laser and lasersailingtips.com: weight aft and in, the back foot over the strap and across,
      * turn facing forward, duck under the boom, sit down, feet under the strap, and only then change hands, the tiller hand having come round behind the back. On a run he sits forward, the front foot against the end of the cockpit. */
     pose(boat, tillerEnd, ratchet, dt, boom) {
-      const off = boat.capsized > 0 && Math.abs(boat.heel) > .85, far = !this.at || Math.hypot(boat.x - this.at[0], boat.z - this.at[1]) > 4; this.at = [boat.x, boat.z];
+      const lies = Math.abs(boat.heel), off = boat.capsized > 0 && lies > .85 ? !boat.righting ? 'swim' : lies > 2.52 ? 'edge' : 'board' : '', far = !this.at || Math.hypot(boat.x - this.at[0], boat.z - this.at[1]) > 4; this.at = [boat.x, boat.z];
       if (off !== this.off || far) { if (!far) { this.old = Object.values(this.b).map(b => [b.bone, b.bone.quaternion.clone(), b.bone.position.clone()]); this.fade = 0; } this.fresh = !off; } this.off = off;
-      if (off) { this.standOnBoard(boat); this.blend(dt); return; }      // off the boat: the mainsheet has been let go
+      if (off) { this[off](boat); this.blend(dt); return; }      // off the boat: the mainsheet has been let go
       this.move(boat, dt);
       const { a, q, w } = this, sm = smooth, mix = (A, B, k) => A.clone().lerp(B, k), up = V(0, 1, 0), bez = (A, B, C, E, t) => { const u = 1 - t; return A.clone().multiplyScalar(u * u * u).addScaledVector(B, 3 * u * u * t).addScaledVector(C, 3 * u * t * t).addScaledVector(E, t * t * t); };
       const cross = sm(.06, .34, q) * (1 - sm(.66, .94, q)), run = this.ease('run', sm(.65, 1.15, Math.abs(boat.boom)), 2.5, dt), aft = this.ease('aft', sm(3, 5.2, boat.u), 1.5, dt);
@@ -458,7 +483,7 @@
     }
     update(b, dt, full) {
       this.t += dt; const t = this.t, sh = b.shape;
-      this.g.position.set(b.x, b.y + .10 * Math.abs(Math.sin(b.heel)), b.z); this.g.rotation.set(b.heel, Math.PI / 2 - b.heading, b.pitch); this.g.updateMatrixWorld(true);
+      this.g.position.set(b.x, b.y + afloat(b.heel), b.z); this.g.rotation.set(b.heel, Math.PI / 2 - b.heading, b.pitch); this.g.updateMatrixWorld(true);
       this.wake.update(dt, b);
       if (!full) { this.lag = (this.lag || 0) + dt; return; } dt += this.lag || 0; this.lag = 0;      // a boat far away is drawn every third time
       if (this.opt.rig !== b.rig.id) { this.opt.rig = b.rig.id; this.paint(); }

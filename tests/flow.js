@@ -1,0 +1,29 @@
+// node tests/flow.js   Water that moves and wind that builds: what a current does to a boat, that the way round the course allows for it, and that everybody gets the same from the same number.
+const P = require('../js/physics.js'), { D, KN } = P; globalThis.window = globalThis; window.Phys = P; globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {}; let bad = 0;
+for (const f of ['i18n', 'keys', 'targets', 'races', 'tactics', 'rules', 'fleet', 'game']) require(`../js/${f}.js`);
+const ok = (what, v, ...x) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', what, ...(v ? [] : x)); }, near = (a, b, e) => Math.abs(a - b) < e;
+
+/* the boat sails through the water as always, and the water takes her along */
+const sail = flow => { const w = new P.Wind(12, 0); w.gust = 0; w.flow = flow; const sea = new P.Sea(w), b = new P.Boat({ rig: '6', heading: -46 * D }); if (flow) { sea.build({ ...w, mean: w.mean, from: w.from, flow: null }); sea.flow = flow; } b.settle(0); b.u = 2; b.ctl.autoSheet = b.ctl.autoHike = true; Object.assign(b.ctl, P.rigGuide(12, 46 * D, b.rig)); for (let t = 0; t < 30; t += 1 / 120) { w.step(1 / 120); sea.step(1 / 120); P.helm(b, -46 * D); b.step(1 / 120, w, sea); } return b; };
+{ const a = sail(null), b = sail({ x: .4, z: .1, side: 0 }); ok('a current of 0.4 m/s moves her 12 m in half a minute', near(b.x - a.x, 12, .1) && near(b.z - a.z, 3, .1), b.x - a.x, b.z - a.z); ok('and changes nothing of how she sails', near(a.u, b.u, .002) && near(a.heel, b.heel, .002), a.u, b.u); }
+{ const w = new P.Wind(12, 0); w.flow = { x: .4, z: 0, side: .4 }; ok('it runs harder on one side', w.stream(120)[0] > .5 && w.stream(-120)[0] < .3); }
+{ const w = new P.Wind(12, 0), hs = f => { w.flow = f; return new P.Sea(w).hs; }; ok('against the wind it raises the waves, with it they are lower', hs({ x: 0, z: -.4 }) > 1.15 * hs(null) && hs({ x: 0, z: .4 }) < .87 * hs(null)); }
+
+/* the way to the mark */
+const C = COURSES.enoshima, still = { x: 0, z: 0, v: 2.2 }, at = { x: 20, z: 5, heading: -46 * D }, o = { ok: true, leg: 0 };
+{ const a = Course.route(C, o, at, 0, false), b = Course.route(C, o, at, 0, false, undefined, 0, false, still); ok('in still water both ways of counting agree', a.length === b.length && a.every((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) < .5), a, b); }
+const legs = T => { const way = Course.route(C, o, at, 0, false, 400, 0, false, T); return way.findIndex((p, i) => i && p[2]) > 0 ? way[1] : null; };
+{ const a = legs(still), up = legs({ x: 0, z: -.4, v: 2.2 }), down = legs({ x: 0, z: .4, v: 2.2 }), right = legs({ x: .4, z: 0, v: 2.2 }), left = legs({ x: -.4, z: 0, v: 2.2 }); ok('the turning point for the mark comes sooner with a current up the course, later with one down it', up[0] > a[0] + 4 && down[0] < a[0] - 4, a, up, down); ok('and on starboard tack later when the water carries her back to the right', right[1] < a[1] - 4 && left[1] > a[1] + 4, a, left, right); }
+{ const T = { x: .4, z: .2 }, h = Course.steer(1.1, 2, T), x = Math.sin(h) * 2 + T.x, z = -Math.cos(h) * 2 + T.z; ok('steered as told she goes where she wants', near(Math.atan2(x, -z), 1.1, 1e-6), Math.atan2(x, -z)); }
+
+/* the forecast */
+const plans = V => Array.from({ length: 300 }, (_, i) => Tactics.plan(V, i * 2)), R = id => RACES.find(r => r.id === id);
+{ const G = plans(R('kiel')), up = G.filter(q => q.grow > 0).length, down = G.filter(q => q.grow < 0).length; ok('about half of the races have a wind that changes', up > 60 && up < 120 && down > 35 && down < 90 && G.every(q => Math.abs(q.grow || 0) <= .24), up, down); ok('no current in the Baltic', G.every(q => !q.flow)); }
+{ const S = plans(R('sydney')), v = S.map(q => Math.hypot(q.flow.x, q.flow.z) * KN), up = S.filter(q => q.flow.z < 0).length; ok('the tide of Sydney runs in or out', up > 110 && up < 190 && Math.min(...v) > .44 && Math.max(...v) < .71, up); ok('the current of Enoshima always goes to the left', plans(R('enoshima')).every(q => q.flow.x < -.2 && Math.abs(q.flow.z) < .01)); }
+ok('the same number, the same race', JSON.stringify(Tactics.plan(R('miami'), 33.25)) === JSON.stringify(Tactics.plan(R('miami'), 33.25))); ok('a race against an older best is as it was then', !Tactics.plan(R('miami'), 6, true).flow && !Tactics.plan(R('miami'), 6, true).grow && Tactics.plan(R('miami'), 6, true).kind === Tactics.plan(R('miami'), 6).kind);
+{ const words = { x: 0, z: -.3 }; ok('the words fit the direction', /up the course/.test(Tactics.tide(words)) && /down the course/.test(Tactics.tide({ x: .05, z: .3 })) && /left to right/.test(Tactics.tide({ x: .3, z: 0 })) && /right to left/.test(Tactics.tide({ x: -.3, z: .1 })) && Tactics.tide(null) === '', Tactics.tide(words)); }
+
+/* the wind grows */
+{ const w = new P.Wind(10, 0); w.gust = 0; w.t = 100; w.plan = { gun: 100, osc: 0, per: 60, ph: 0, turn: 0, t0: 0, t1: 1, side: 0, bend: 0, grow: .2, t2: 10, t3: 100 }; const sea = new P.Sea(w), h0 = sea.hs, v0 = w.at(0, 0).speed; for (let i = 0; i < 160; i++) { w.step(1); sea.step(1, w); } ok('the wind builds by a fifth, and the waves follow', near(w.at(0, 0).speed / v0, 1.2, .001) && near(w.now / w.mean, 1.2, .001) && sea.hs > 1.2 * h0 && sea.hs < 1.4 * h0, sea.hs / h0); const y = sea.height(3, 4), g = sea.grown; sea.grown = 0; ok('without waves the water is flat', Math.abs(sea.height(3, 4)) < 1e-9 && y !== 0); sea.grown = g; }
+{ const w = new P.Wind(10, 0); ok('nothing changes unless somebody sails freely', w.pace(500) === 1); w.alive = 40; const all = Array.from({ length: 900 }, (_, i) => w.pace(40 + i)); ok('then it comes and goes, and begins as chosen', all[0] === 1 && Math.max(...all) > 1.12 && Math.min(...all) < .88 && Math.max(...all) < 1.21 && all.every((v, i) => !i || Math.abs(v - all[i - 1]) < .004)); }
+console.log(bad ? `${bad} FAILED` : 'all ok'); process.exitCode = bad ? 1 : 0;

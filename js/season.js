@@ -57,12 +57,12 @@
   /** What the race in the preview is sailed with: the next one of a championship, the race of the week, the one the ghost sailed, or a new one. */
   function plan(g, V, week) {
     const C = !week && cupOf(g, V.id); if (C) return next(C); if (week) return week.how;
-    const q = ghost && window.Ghost.get(g.bestKey(V.id)); if (q) return { level: q.l, boats: q.b, start: fleet(g, V).start, kn: q.kn, seed: q.seed, ghost: 1, fixed: true };
+    const q = ghost && window.Ghost.get(g.bestKey(V.id)); if (q) return { level: q.l, boats: q.b, start: fleet(g, V).start, kn: q.kn, seed: q.seed, ghost: 1, plain: !q.v, fixed: true };
     return { ...fleet(g, V), kn: V.kn || Math.round(g.wind.mean * KN), seed: g.seedOf(V) };
   }
   /** Draws it for regatta V. When a championship is under way here, it says where the player is in it instead. */
   function choice(g, V, week) {
-    const C = !week && cupOf(g, V.id), F = C || fleet(g, V), L = window.Fleet.LEVELS, other = cupOf(g), q = window.Ghost.get(week ? window.Week.key(week.n) : g.bestKey(V.id)), crew = H => tr`${H.boats} boats, rivals: ${L[H.level].name.toLowerCase()}`;
+    const C = !week && cupOf(g, V.id), F = C || fleet(g, V), L = window.Fleet.LEVELS, other = cupOf(g), q = window.Ghost.get(week ? window.Week.key(week.n) : g.bestKey(V.id), !!week), crew = H => tr`${H.boats} boats, rivals: ${L[H.level].name.toLowerCase()}`;
     const pale = `<div class="seg" role="radiogroup" aria-label="${tr`Ghost of your best race`}"><span>${tr`Ghost of your best race`}</span><div>${[[0, tr`Off`], [1, tr`On`]].map(([v, n]) => `<button role="radio" data-k="ghost" data-v="${v}" aria-checked="${v === ghost}">${n}</button>`).join('')}</div></div>`;
     if (week) { $('bfleet').innerHTML = `<p><b>${tr`Race of the week`}, ${window.Week.span(week.n)}</b></p><p>${tr`Everybody sails it in the same wind, in the ILCA 6 and with the same rivals. Try as often as you like: your best time counts.`} ${crew(week.how)}. ${q ? tr`Your boat from your best try, ${mmss(q.t)}, sails along as a ghost.` : ''}</p>`; $('bgo').textContent = tr`Start race`; return; }
     if (!C && q && ghost && many === 1) { $('bfleet').innerHTML = `${pale}<p>${tr`The race of ${new Date(q.d).toLocaleDateString(window.LANG?.now === 'sk' ? 'sk-SK' : 'en-GB')} once more, with the same wind and the same rivals. The half see-through boat is you: ${mmss(q.t)}.`} ${crew({ level: q.l, boats: q.b })}.</p>`; $('bgo').textContent = tr`Start race`; return; }

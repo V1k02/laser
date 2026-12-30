@@ -82,7 +82,7 @@
       this.u = {
         uSun: { value: this.sun }, uDetail: { value: detail }, uGust: { value: gust }, uCloud: { value: new THREE.Vector2(.1, .3) }, uOvercast: { value: 0 },
         uWave: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWave2: { value: Array.from({ length: 8 }, () => new THREE.Vector2()) },
-        uT: { value: 0 }, uCenter: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() }, uWindDir: { value: new THREE.Vector2(0, 1) },
+        uT: { value: 0 }, uCenter: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() }, uFlow: { value: new THREE.Vector2() }, uWindDir: { value: new THREE.Vector2(0, 1) },
         uWind: { value: 6 }, uHs: { value: .2 }, uRefl: { value: null }, uMirror: { value: 1 }, uReflM: { value: new THREE.Matrix4() }, uGustAmt: { value: 1 }, uSide: { value: 0 }, uEdge: { value: 65 }, uBody: { value: new THREE.Vector3(1, 1, 1) }, uTell: { value: 0 }, uGustAt: { value: new THREE.Vector4() },
         uBoat: { value: Array.from({ length: 5 }, () => new THREE.Vector4(1e5, 1e5, 0, 1)) }, uBoatS: { value: [0, 0, 0, 0, 0] }
       };
@@ -148,7 +148,7 @@
           }`,
         fragmentShader: SKY + /* glsl */`
           uniform vec4 uWave[8]; uniform vec2 uWave2[8]; uniform float uMirror; uniform sampler2D uGust, uRefl; uniform mat4 uReflM;
-          uniform vec2 uDrift, uWindDir; uniform float uT, uWind, uHs, uGustAmt; uniform vec4 uBoat[5]; uniform float uBoatS[5];
+          uniform vec2 uDrift, uWindDir, uFlow; uniform float uT, uWind, uHs, uGustAmt; uniform vec4 uBoat[5]; uniform float uBoatS[5];
           varying vec2 vP; varying vec3 vW; varying float vH;
           uniform float uSide, uEdge, uTell; uniform vec3 uBody; uniform vec4 uGustAt;
           float puffAt(vec2 p) { float side = uSide * tanh(p.x / uEdge); p -= uDrift; return side + clamp((.68 * texture2D(uGust, p / 420.0).r + .32 * texture2D(uGust, p / 150.0 + vec2(.37, .11)).r - .5) * 2.6, -1.0, 1.0) * uGustAmt; }
@@ -167,7 +167,7 @@
                 hullFoam = max(hullFoam, (1.0 - smoothstep(.0, .10 + .11 * sp * (1.0 - t * .6), sd)) * smoothstep(.8, 3.5, sp));
               }
             }
-            float puff = puffAt(vP);
+            float puff = puffAt(vP); vec2 wP = vP - uFlow;      // wP: a place on the water that moves with the current
             /* cat's paws. A gust shows as dark water, because its small steep ripples face the darker sky overhead instead of mirroring the bright horizon. Its edges run out in streaks along the wind; between gusts the water is smoother and paler */
             vec2 cross = vec2(-uWindDir.y, uWindDir.x), q = vP - uDrift, wq = vec2(dot(q, cross), dot(q, uWindDir)), gp = vP - uGustAt.xy, gw = vec2(dot(gp, cross), -dot(gp, uWindDir));
             float torn = texture2D(uDetail, wq / vec2(47.0, 138.0)).r * .62 + texture2D(uDetail, wq / vec2(13.0, 31.0) + .37).a * .38 - .5;
@@ -181,8 +181,8 @@
             }
             float chop = (.16 + .055 * uWind) * (1.0 + .25 * paw - .5 * calm);
             vec2 t1 = uWindDir * uT, side = vec2(-uWindDir.y, uWindDir.x) * uT;
-            vec2 d1 = texture2D(uDetail, vP / 3.4 - t1 * .16 + side * .02).gb - .5, d2 = texture2D(uDetail, vP / 1.45 - t1 * .34 - side * .05).gb - .5;
-            vec2 d3 = texture2D(uDetail, vP / 13.0 - t1 * .05).gb - .5;
+            vec2 d1 = texture2D(uDetail, wP / 3.4 - t1 * .16 + side * .02).gb - .5, d2 = texture2D(uDetail, wP / 1.45 - t1 * .34 - side * .05).gb - .5;
+            vec2 d3 = texture2D(uDetail, wP / 13.0 - t1 * .05).gb - .5;
             N.xz -= chop * (d1 * .95 + d2 * .62 * fine + d3 * .9) * mix(1.0, .32, far);
             /* the ripples themselves: a hand's breadth to half a metre, their crests across the wind, running before it */
             float near = 1.0 - smoothstep(25.0, 130.0, dist);
@@ -204,7 +204,7 @@
             float gl = max(dot(R, uSun), 0.0), sharp = mix(900.0, 90.0, smoothstep(0.0, 160.0, dist));
             col += vec3(1.0, .86, .62) * (pow(gl, mix(sharp, 70.0, paw * .7)) * mix(7.0, .35, far) * (1.0 - .55 * paw) + pow(gl, 40.0) * .10) * (1.0 - uOvercast) * (1.0 - pr.a);
             /* foam: breaking crests, wind streaks, hull */
-            vec4 fx = texture2D(uDetail, vP / 2.3 - t1 * .03), fy = texture2D(uDetail, vP / .74);
+            vec4 fx = texture2D(uDetail, wP / 2.3 - t1 * .03), fy = texture2D(uDetail, wP / .74);
             float cells = smoothstep(.36, .74, fx.a * .6 + fy.a * .55);
             float cap = (1.0 - smoothstep(90.0, 420.0, dist)) * smoothstep(.36, .74, fold + (paw * .10) + (uWind - 8.5) * .045 + (fx.r - .5) * .55) * smoothstep(4.4, 8.0, uWind + paw * 1.5);
             float foam = clamp(cap * (.35 + cells) + hullFoam * (.30 + cells * 1.1), 0.0, 1.0) * mix(1.0, .55, far);
@@ -265,9 +265,9 @@
     sync(dt, wind, sea, focus, boats) {
       const u = this.u;
       u.uT.value = (u.uT.value + dt) % 3600; u.uCenter.value.set(focus.x, focus.z); u.uDrift.value.set(wind.drift[0] % 63000, wind.drift[1] % 63000);
-      u.uWindDir.value.set(-Math.sin(wind.from), Math.cos(wind.from)); u.uWind.value = wind.mean; u.uHs.value = sea.hs; u.uGustAmt.value = .35 + .65 * wind.gust; u.uSide.value = wind.plan ? wind.plan.side : 0; const sent = wind.sent; if (sent) u.uGustAt.value.set(sent[0], sent[1], sent[2], sent[3]); else u.uGustAt.value.w = 0; u.uEdge.value = wind.plan && wind.plan.edge || 65; u.uTell.value = wind.plan && wind.plan.tell || 0;                // tell: a training level shows the windy side more plainly than real water does
+      u.uWindDir.value.set(-Math.sin(wind.from), Math.cos(wind.from)); u.uWind.value = wind.now; if (wind.flow) { u.uFlow.value.x = (u.uFlow.value.x + wind.flow.x * dt) % 63000; u.uFlow.value.y = (u.uFlow.value.y + wind.flow.z * dt) % 63000; } this.flow = wind.flow; u.uHs.value = sea.hs; u.uGustAmt.value = .35 + .65 * wind.gust; u.uSide.value = wind.plan ? wind.plan.side : 0; const sent = wind.sent; if (sent) u.uGustAt.value.set(sent[0], sent[1], sent[2], sent[3]); else u.uGustAt.value.w = 0; u.uEdge.value = wind.plan && wind.plan.edge || 65; u.uTell.value = wind.plan && wind.plan.tell || 0;                // tell: a training level shows the windy side more plainly than real water does
       u.uCloud.value.x += dt * .00035; u.uCloud.value.y += dt * .0006;
-      sea.c.forEach((c, i) => { u.uWave.value[i].set(c.dx, c.dz, c.k, c.a); u.uWave2.value[i].set(c.ph, c.q); });
+      sea.c.forEach((c, i) => { u.uWave.value[i].set(c.dx, c.dz, c.k, c.a * sea.grown); u.uWave2.value[i].set(c.ph, c.q / sea.grown); });
       for (let i = 0; i < 5; i++) {
         const b = boats[i];
         if (b) { u.uBoat.value[i].set(b.x + Math.cos(b.heading) * Math.sin(b.heel) * -.06, b.z + Math.sin(b.heading) * Math.sin(b.heel) * -.06, Math.sin(b.heading), -Math.cos(b.heading)); u.uBoatS.value[i] = b.capsized ? -1 : Math.abs(b.u); }
@@ -353,9 +353,9 @@
       this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
         uniforms: world.u, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
         vertexShader: WAVES + 'attribute vec3 d; varying vec3 vD; varying vec2 vP; void main(){ vD = d; vP = position.xz; vec3 o = waveOffset(position.xz, .3); gl_Position = projectionMatrix * viewMatrix * vec4(position.x + o.x, o.y + .025, position.z + o.z, 1.0); }',
-        fragmentShader: `uniform sampler2D uDetail; varying vec3 vD; varying vec2 vP;
-          void main(){ float x = abs(vD.x), age = vD.y, str = vD.z;
-            float n = texture2D(uDetail, vP / 1.9).a * .6 + texture2D(uDetail, vP / .62).a * .5;
+        fragmentShader: `uniform sampler2D uDetail; uniform vec2 uFlow; varying vec3 vD; varying vec2 vP;
+          void main(){ float x = abs(vD.x), age = vD.y, str = vD.z; vec2 q = vP - uFlow;
+            float n = texture2D(uDetail, q / 1.9).a * .6 + texture2D(uDetail, q / .62).a * .5;
             float mid = (1.0 - smoothstep(.10, .55, x)) * exp(-age * .32), arm = smoothstep(.70, .90, x) * (1.0 - smoothstep(.93, 1.0, x)) * exp(-age * .22) * .75;
             float a = clamp((mid + arm) * smoothstep(.34, .80, n + (mid + arm) * .30) * str, 0.0, 1.0);
             gl_FragColor = vec4(vec3(.80, .88, .90), a * .85);
@@ -368,7 +368,7 @@
     clear() { this.s.length = 0; }
     update(dt, b) {
       const sh = Math.sin(b.heading), ch = Math.cos(b.heading), x = b.x - sh * 1.95, z = b.z + ch * 1.95, L = this.s;
-      for (const p of L) p.age += dt;
+      const f = this.world.flow; for (const p of L) { p.age += dt; if (f) { p.x += f.x * dt; p.z += f.z * dt; } }      // a wake lies in the water and goes where it goes
       const now = { x, z, nx: ch, nz: sh, age: 0, str: smooth(.7, 3.2, b.u) * (b.capsized ? 0 : 1), sp: Math.abs(b.u) };
       if (L.length < 2 || Math.hypot(L[1].x - x, L[1].z - z) > .55) L.unshift(now); else L[0] = now;
       if (L.length > this.n) L.length = this.n;
@@ -380,5 +380,39 @@
       this.g.attributes.position.needsUpdate = this.g.attributes.d.needsUpdate = true;
     }
   }
-  window.World = World; window.Wake = Wake;
+  /** What a current does at everything that is anchored: a small bow wave and a tail of broken water down the stream. That is how one sees from a boat which way the water goes. One mesh for all buoys, on the waves. */
+  class Tails {
+    constructor(world) {
+      this.world = world; this.key = ''; this.g = new THREE.BufferGeometry();
+      this.mesh = new THREE.Mesh(this.g, new THREE.ShaderMaterial({
+        uniforms: { ...world.u, uSpeed: this.speed = { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
+        vertexShader: WAVES + 'attribute vec3 d; varying vec3 vD; void main(){ vD = d; vec3 o = waveOffset(position.xz, .3); gl_Position = projectionMatrix * viewMatrix * vec4(position.x + o.x, o.y + .03, position.z + o.z, 1.0); }',
+        fragmentShader: `uniform sampler2D uDetail; uniform float uSpeed, uT; varying vec3 vD;
+          void main() {      // vD: metres across, metres down the stream, size of the thing
+            float t = abs(vD.x), s = vD.y, r = vD.z, run = uT * uSpeed;
+            float n = texture2D(uDetail, vec2(vD.x, s - run) / 2.1).a * .6 + texture2D(uDetail, vec2(vD.x, s - run * .8) / .7).a * .5;
+            float u = (t - r * .9 - max(s, 0.0) * .20) / (.10 + .035 * max(s, 0.0)), w = (length(vec2(t, min(s, 0.0))) - r * 1.15) / .11;
+            float arm = exp(-u * u) * smoothstep(-.1, .5, s) * exp(-s * .13 / r) * 1.25;
+            float core = (1.0 - smoothstep(r * .35, r * 1.0 + s * .05, t)) * smoothstep(r * .4, r * 1.4, s) * exp(-s * .16 / r) * 1.05;
+            float bow = exp(-w * w) * (1.0 - smoothstep(-.15, .25, s)) * .9;
+            float a = arm + core + bow; a *= smoothstep(.36, .74, n + a * .30) * smoothstep(.04, .34, uSpeed);
+            gl_FragColor = vec4(vec3(.82, .89, .91), clamp(a, 0.0, 1.0) * .85);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`
+      }));
+      this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; this.mesh.visible = false; world.scene.add(this.mesh);
+    }
+    /** at: [x, z, radius] of what is anchored, wind: with the current. */
+    update(at, wind) {
+      const F = wind.flow; this.mesh.visible = !!F && at.length > 0; if (!this.mesh.visible) return; const v = Math.hypot(F.x, F.z), key = `${F.x},${F.z},${F.side}|${at.join()}`; this.speed.value = v; if (key === this.key) return; this.key = key;
+      const fx = F.x / v, fz = F.z / v, W = 4, L = 22, pos = [], d = [], idx = [];
+      for (const [x, z, r] of at) {
+        const o = pos.length / 3; for (let i = 0; i <= L; i++) for (let k = 0; k <= W; k++) { const s = (-1.8 + (i / L) ** 1.4 * 13) * r / .5 * .6, t = (k / W * 2 - 1) * (r * 1.4 + Math.max(0, s) * .28 + .25); pos.push(x + fx * s - fz * t, 0, z + fz * s + fx * t); d.push(t, s, r); }
+        for (let i = 0; i < L; i++) for (let k = 0; k < W; k++) { const a = o + i * (W + 1) + k, b = a + W + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+      }
+      this.g.dispose(); this.g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); this.g.setAttribute('d', new THREE.Float32BufferAttribute(d, 3)); this.g.setIndex(idx);
+    }
+  }
+  window.World = World; window.Wake = Wake; window.Tails = Tails;
 })();

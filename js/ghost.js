@@ -29,12 +29,12 @@
     }
   }
   const good = q => q && typeof q === 'object' && q.t > 0 && typeof q.f === 'string' && q.f.length > 40 && ['4', '6', '7'].includes(q.c);
-  /** key: as for best times (game.bestKey), or that of a race of the week. */
-  const get = key => { const q = load()[key]; return good(q) ? q : null; };
+  /** key: as for best times (game.bestKey), or that of a race of the week. now: only a race sailed since the wind can build and the water can flow (v). */
+  const get = (key, now) => { const q = load()[key]; return good(q) && (q.v || !now) ? q : null; };
   /** Keeps this race if it was faster than the one that is there. how: what it was sailed with, for startRace. */
   function keep(key, rec, t, rig, how) {
     const was = get(key); if (was && was.t <= t || rec.f.length < 20 * N) return false; load();
-    all[key] = { t: Math.round(t * 10) / 10, d: Date.now(), c: rig, kn: how.kn, seed: how.seed, l: how.level, b: how.boats, m: rec.marks, f: text(rec.f) }; store(); return true;
+    all[key] = { t: Math.round(t * 10) / 10, d: Date.now(), c: rig, kn: how.kn, seed: how.seed, l: how.level, b: how.boats, m: rec.marks, ...(how.plain ? {} : { v: 2 }), f: text(rec.f) }; store(); return true;
   }
   const clear = () => { all = {}; try { localStorage.removeItem(KEY); } catch (e) { /* storage is optional */ } };
 
@@ -55,7 +55,7 @@
     }
     /** t: race time. The boat sails by itself, so that sail and sailor move as they should, and is then put back on its track. */
     step(h, t, wind, sea) {
-      this.over = t > this.q.t + 6; if (this.over) return; const b = this.b, g = P.rigGuide(wind.mean * P.KN, b.twa, b.rig); for (const k in g) b.ctl[k] = g[k];
+      this.over = t > this.q.t + 6; if (this.over) return; const b = this.b, g = P.rigGuide(wind.now * P.KN, b.twa, b.rig); for (const k in g) b.ctl[k] = g[k];
       b.capsized = 0; b.step(h, wind, sea); this.set(t);
     }
     /** Seconds the player is ahead of it after leg i; negative when behind. */

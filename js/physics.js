@@ -7,7 +7,7 @@
  */
 (function (root) {
   'use strict';
-  const { sin, cos, tanh, abs, sign, sqrt, min, max, atan2, hypot, PI, exp } = Math;
+  const { sin, cos, asin, tanh, abs, sign, sqrt, min, max, atan2, hypot, PI, exp } = Math;
   const D = PI / 180, KN = 1.94384, G = 9.81, RHO_A = 1.225, RHO_W = 1025;
   const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -43,9 +43,18 @@
   }
 
   /* ---------- wind ---------- */
+  /** The wind over the water. Where the water moves (flow), it is the wind that a boat feels which drifts with the water: race committees measure it like that too. So a current changes only where the boats get to. */
   class Wind {
-    constructor(kn = 12, fromDeg = 0) { this.set(kn); this.from = fromDeg * D; this.t = 0; this.gust = 1; this.drift = [0, 0]; this.plan = null; }
+    constructor(kn = 12, fromDeg = 0) { this.set(kn); this.from = fromDeg * D; this.t = 0; this.gust = 1; this.drift = [0, 0]; this.plan = null; this.flow = null; this.alive = null; }
     set(kn) { this.mean = kn / KN; }
+    /** How much of the average wind blows now: a race may bring a wind that builds or fades (plan.grow), and in free sailing it comes and goes over some minutes (alive: since when). */
+    pace(t = this.t) {
+      const q = this.plan; if (q) return q.grow ? 1 + q.grow * smooth(q.t2, q.t3, t - q.gun) : 1;
+      return this.alive === null ? 1 : 1 + .13 * sin((t - this.alive) / 95) - .07 * sin((t - this.alive) / 41);
+    }
+    get now() { return this.mean * this.pace(); }
+    /** The current at x, in metres a second: to the right, and down the wind. It runs harder on one side, over the deeper water. flow: { x, z, side }, side + for the right. */
+    stream(x) { const f = this.flow, k = 1 + (f.side || 0) * Math.tanh(x / 65); return [f.x * k, f.z * k]; }
     step(dt) {
       this.t += dt;                          // gust pattern is carried downwind
       const b = this.from + PI, s = this.mean * .8 * dt;
@@ -68,7 +77,7 @@
     dir(x = 0, t = this.t) { return this.from + this.shift(t) + this.bend(x); }
     at(x, z, out = {}) {
       const p = this.puff(x, z);
-      const s = this.side(x), f = this.plan && this.plan.force; out.speed = this.mean * (1 + .32 * (f ? this.gust * (p - s) + f * s : this.gust * p)) * (this.hit || 1);     // hit: a gust sent by a training level
+      const s = this.side(x), f = this.plan && this.plan.force; out.speed = this.mean * this.pace() * (1 + .32 * (f ? this.gust * (p - s) + f * s : this.gust * p)) * (this.hit || 1);     // hit: a gust sent by a training level
       out.from = this.dir(x) + 4 * D * this.gust * (p - s);
       out.vx = -sin(out.from) * out.speed; out.vz = cos(out.from) * out.speed;
       out.puff = this.hit > 1.1 ? 1 : p;
@@ -81,11 +90,12 @@
     constructor(wind) { this.build(wind); }
     build(wind) {
       if (wind.swell) return this.roll(wind);
-      const U = wind.mean, lp = 2.4 + .72 * U, hs = (.036 * U + .0012 * U * U) * (wind.chop || 1);
+      const U = wind.mean, lp = 2.4 + .72 * U, F = this.flow = wind.flow || null;
+      const against = F ? clamp(F.x * sin(wind.from) - F.z * cos(wind.from), -1, 1) : 0, hs = (.036 * U + .0012 * U * U) * (wind.chop || 1) * (1 + .5 * against);      // against the wind a current makes the waves higher, with it lower
       const L = [1.9, 1.42, 1.13, .92, .71, .52, .37, .26], W = [.45, .8, 1, .85, .6, .42, .28, .2];
       const spread = [8, -16, 5, 27, -32, 40, -12, -48];
       const norm = sqrt(W.reduce((a, w) => a + w * w / 2, 0)), to = wind.from + PI;
-      this.hs = hs;
+      this.full = this.hs = hs; this.grown = 1;
       this.c = L.map((l, i) => {
         const lam = l * lp, k = 2 * PI / lam, a = W[i] / norm * hs / 4, d = to + spread[i] * D;
         return { k, a, dx: sin(d), dz: -cos(d), w: sqrt(G * k), ph: this.c ? this.c[i].ph : i * 2.1, q: min(.75, .16 / (k * a + 1e-6)) };
@@ -93,22 +103,26 @@
     }
     /** Two long swells of nearly the same length, so that waves come in groups, grow and fade. swell: both lengths and the height, in metres. */
     roll(wind) {
-      const [p, q, hs] = wind.swell, to = wind.from + PI;
+      const [p, q, hs] = wind.swell, to = wind.from + PI; this.flow = null;
       const S = [[p, 1, 0], [q, .9, 5], [p * .8, .2, -9], [q * .45, .1, 20], [4, .06, -24], [3, .05, 30], [2.2, .04, -12], [1.6, .03, -40]];
-      const norm = sqrt(S.reduce((n, w) => n + w[1] * w[1], 0)); this.hs = hs;
+      const norm = sqrt(S.reduce((n, w) => n + w[1] * w[1], 0)); this.full = this.hs = hs; this.grown = 1;
       this.c = S.map(([lam, w, a0], i) => {
         const k = 2 * PI / lam, a = w / norm * hs * .705, d = to + a0 * D;
         return { k, a, dx: sin(d), dz: -cos(d), w: sqrt(G * k), ph: this.c ? this.c[i].ph : i * 2.1, q: min(.75, .16 / (k * a + 1e-6)) };
       });
     }
-    step(dt) { for (const c of this.c) c.ph = (c.ph + c.w * dt) % (2 * PI); }
+    /** Without the wind the waves stay as high as they are; with it they follow, about a minute behind. A current carries them along. */
+    step(dt, wind) {
+      const F = this.flow; for (const c of this.c) c.ph = (c.ph + (c.w + (F ? c.k * (c.dx * F.x + c.dz * F.z) : 0)) * dt) % (2 * PI);
+      if (wind && !wind.swell) { this.grown += (Math.pow(wind.pace(), 1.7) - this.grown) * min(1, dt / 45); this.hs = this.full * this.grown; }
+    }
     height(x, z) {
-      let px = x, pz = z, y = 0;
+      let px = x, pz = z, y = 0; const g = this.grown;
       for (let n = 0; n < 3; n++) {
         let ox = 0, oz = 0; y = 0;
         for (const c of this.c) {
           const th = c.k * (c.dx * px + c.dz * pz) - c.ph, h = c.q * c.a * cos(th);
-          ox += c.dx * h; oz += c.dz * h; y += c.a * sin(th);
+          ox += c.dx * h; oz += c.dz * h; y += c.a * g * sin(th);
         }
         px = x - ox; pz = z - oz;
       }
@@ -262,7 +276,7 @@
     }
     setRig(id) { this.rig = RIGS[id] || RIGS['7']; }
     reset(x, z, heading) {
-      Object.assign(this, { x, z, heading, u: .8, v: 0, r: 0, heel: 0, p: 0, y: 0, pitch: 0, windward: 1, sog: 0, puff: 0, flap: 0, dip: 0, was: 0, fresh: 99, past: 0, rev: 0, slip: false, tug: false, righting: 0, boom: 0, boomV: 0, rudder: 0, crewY: 0,
+      Object.assign(this, { x, z, heading, u: .8, v: 0, r: 0, heel: 0, p: 0, y: 0, pitch: 0, windward: 1, sog: 0, puff: 0, flap: 0, dip: 0, was: 0, fresh: 99, past: 0, rev: 0, slip: false, tug: false, righting: 0, turtle: true, boom: 0, boomV: 0, rudder: 0, crewY: 0,
         capsized: 0, why: '', side: 1, slam: 0, body: 0, bodyT: 0, bodySide: 1, squeeze: 0, way: .8, push: 0, stuck: 0, assist: 0, face: 1, aws: 0, awa: 0, tws: 0, twa: 0, vmg: 0, drive: 0, sideForce: 0, leeway: 0, bal: 0, held: 0, rock: 0, beat: 0, sway: 0, load: .3, crewM: 0, waveSlope: 0, spray: 0, dirty: 0, dirtyBy: null, tack: null });
       this.shape = sailShape(this.ctl, .3); this.clm = 0;
       this.st = this.rig.strips.map(() => ({ cl: 0, cd: 0, fill: 1, sep: 0, alpha: 0, rev: 0 }));
@@ -458,10 +472,13 @@
         this.capsized += dt; Fx = -120 * this.u; Fy = -300 * this.v; N = -140 * this.r;
         const d = sign(this.heel) || 1;
         if (this.righting) {
-          this.righting += dt; const k = smooth(0, 4.2, this.righting);
-          this.heel = d * lerp(94, 6, k) * D; this.p = 0; this.crewY = -d * lerp(.9, .45, k);
+          this.righting = this.righting + dt || .001; const k = smooth(0, 4.2, this.righting);
+          this.heel = d * (this.righting < 0 ? 94 + 86 * smooth(0, TURTLE, -this.righting) : lerp(94, 6, k)) * D; this.p = 0; this.crewY = -d * lerp(.9, .45, k);
           if (this.righting > 4.3) { this.capsized = 0; this.righting = 0; this.p = 0; this.boom *= .5; c.sheet = min(c.sheet, .2); c.autoHike = true; }
-        } else { this.heel += (d * 94 * D - this.heel) * min(1, dt * 2); this.p = 0; }
+        } else {                                                    // left alone on her side the mast sinks, sooner when the wind presses on the hull, and she turns upside down
+          const a = abs(this.heel) / D, over = this.turtle && this.capsized > clamp(26 - 1.1 * this.tws * KN, 9, 20);
+          this.heel = over && a > 92 ? d * min(180, a + (3 + 15 * sin(PI * clamp((a - 94) / 86, 0, 1))) * dt) * D : this.heel + (d * 94 * D - this.heel) * min(1, dt * 2); this.p = 0;
+        }
       } else {
         this.p += M / 165 * dt; this.heel += this.p * dt;
         if (abs(this.heel) > 76 * D) { this.why = this.dip > .1 && lim > abs(this.boom) + 3 * D ? 'boom' : this.heel * this.face > 0 ? this.rock > .15 ? 'roll' : '' : this.fresh < 9 && abs(this.awa) > 80 * D ? 'gybe' : 'power'; this.capsized = .01; this.righting = 0; }      // why: what threw her over, for the coach
@@ -473,6 +490,7 @@
       this.r += N / 235 * dt;
       this.heading = wrap(this.heading + this.r * cphi * dt);
       this.x += (sh * this.u + ch * this.v) * dt; this.z += (-ch * this.u + sh * this.v) * dt;
+      if (wind.flow) { const f = wind.stream(this.x); this.x += f[0] * dt; this.z += f[1] * dt; }      // the water carries her along
       this.leeway = atan2(this.v, max(.3, this.u));
       const cog = this.heading + this.leeway; this.sog = spd; this.cog = cog;
       this.vmg = spd * cos(wrap(cog - w.from));
@@ -484,9 +502,13 @@
       if (on && !this.body && !this.capsized) { this.body = 1; this.bodyT = 0; this.bodySide = this.face; }
       else if (!on && this.body === 1) { this.body = 2; this.bodyT = 0; if (this.face !== this.bodySide) this.squeeze = smooth(6 * D, 18 * D, this.heel * this.bodySide); }
     }
-    rightUp() { if (this.capsized && !this.righting) this.righting = .001; }
+    /** From her side it takes 4.3 seconds. From upside down the hull has to come round to her side first, slowly in the beginning: righting counts up from below 0 for that. */
+    rightUp() {
+      if (!this.capsized || this.righting) return;
+      const k = clamp((abs(this.heel) / D - 94) / 86, 0, 1); this.righting = k > .01 ? -TURTLE * (.5 - sin(asin(1 - 2 * k) / 3)) : .001;
+    }
   }
-  const pow2 = x => x * x;
+  const pow2 = x => x * x, TURTLE = 6.2;                              // seconds from upside down to her side
 
   /** The settings a good sailor would have on for a wind strength (knots), true wind angle (radians) and rig. Within half a percent of the fastest trim there is in this model on a beat, and on the same side as what coaches teach:
    *  beat:  vang just snug in light air, down to where the sheet pulls it block to block from 8 knots, bar tight ("super vang") from 16; cunningham only takes the wrinkles out up to 8, starts to depower at 12, all the way on from 18;

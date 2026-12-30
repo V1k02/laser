@@ -1,5 +1,7 @@
 /* Regattas, their courses, the way round them, and the arrows, beacons and chart that show it.
    tough: how strong the entry is, 0 to 1. boats: how many start unless the player picks another number (js/fleet.js).
+   flow: a current. kn: how many knots at most, to: where to, in degrees from straight up the course, + is clockwise, side: how much more of it on the right (+) or left, over deeper water. tide: it runs the other way just as often.
+     Sources: at Enoshima about a knot from right to left looking upwind (Sailing Today, February 2022, on the medal race of the Finns), in Sydney Harbour the flood runs west and the ebb east (Jim Saltonstall's venue guide).
    Wind blows from the top (north, -z). Marks are left to port unless they form a gate. */
 (function () {
   'use strict';
@@ -48,11 +50,11 @@
       marks: trapezoid(260), order: ['1', '4g', '1', '2', '3'], shape: tr`Inner trapezoid (I2)` },
     { id: 'palma', tough: 1, boats: 10, at: 'palma', area: tr`Europe`, name: 'Trofeo Princesa Sofía', place: tr`Bay of Palma, Mallorca, Spain`, kn: 13, gust: .9, chop: 1.1, hills: .5, light: true, wind: { kind: 'turn', dir: 1 }, about: tr`The spring meeting of the Olympic classes. The Embat fills in after noon and turns to the right as the island warms up, so the right side often pays. Outer trapezoid course.`, water: tr`Open bay, short chop`,
       marks: trapezoid(245), order: ['1', '2', '3g', '2', '3'], shape: tr`Outer trapezoid (O2)` },
-    { id: 'miami', tough: .8, boats: 10, at: 'miami', area: tr`Overseas`, name: 'Miami Sailing Week', place: tr`Biscayne Bay, Miami, United States`, kn: 14, gust: .9, chop: .85, hills: .06, light: true, about: tr`March in warm water, out of Coconut Grove. The bay is so shallow that you see the bottom, and the easterly raises a short chop. Inner trapezoid course.`, water: tr`Warm, shallow chop`,
+    { id: 'miami', tough: .8, boats: 10, at: 'miami', area: tr`Overseas`, name: 'Miami Sailing Week', place: tr`Biscayne Bay, Miami, United States`, kn: 14, gust: .9, chop: .85, hills: .06, light: true, flow: { kn: .45, to: -160, side: -.25, tide: true }, about: tr`March in warm water, out of Coconut Grove. The bay is so shallow that you see the bottom, and the easterly raises a short chop. The tide moves the water a little, too. Inner trapezoid course.`, water: tr`Warm, shallow chop`,
       marks: trapezoid(230), order: ['1', '4g', '1', '2', '3'], shape: tr`Inner trapezoid (I2)` },
-    { id: 'enoshima', tough: .8, boats: 10, at: 'enoshima', area: tr`Overseas`, name: 'Enoshima Olympic Week', place: tr`Enoshima, Sagami Bay, Japan`, kn: 14, gust: 1.05, chop: 1.35, hills: 1, light: true, wind: { kind: 'swing' }, about: tr`Raced since 1977 on the bay of two Olympic Games. The wind is fair, but the Pacific swell stops the boat if you steer badly. Outer trapezoid course.`, water: tr`Pacific swell`,
+    { id: 'enoshima', tough: .8, boats: 10, at: 'enoshima', area: tr`Overseas`, name: 'Enoshima Olympic Week', place: tr`Enoshima, Sagami Bay, Japan`, kn: 14, gust: 1.05, chop: 1.35, hills: 1, light: true, flow: { kn: .9, to: -90, side: .25 }, wind: { kind: 'swing' }, about: tr`Raced since 1977 on the bay of two Olympic Games. The wind is fair, but the Pacific swell stops the boat if you steer badly. A current runs along the coast. Outer trapezoid course.`, water: tr`Pacific swell`,
       marks: trapezoid(255), order: ['1', '2', '3g', '2', '3'], shape: tr`Outer trapezoid (O2)` },
-    { id: 'sydney', tough: .8, boats: 10, at: 'sydney', area: tr`Overseas`, name: 'NSW & ACT ILCA Championships', place: tr`Double Bay, Sydney Harbour, Australia`, kn: 17, gust: 1.2, chop: .8, hills: .6, light: true, wind: { kind: 'side' }, about: tr`The state championships, held in November when the north-easter is strong. The headlands bend the wind and shelter one side of the harbour. Inner trapezoid course.`, water: tr`Harbour chop and ferry waves`,
+    { id: 'sydney', tough: .8, boats: 10, at: 'sydney', area: tr`Overseas`, name: 'NSW & ACT ILCA Championships', place: tr`Double Bay, Sydney Harbour, Australia`, kn: 17, gust: 1.2, chop: .8, hills: .6, light: true, flow: { kn: .7, to: -135, side: -.4, tide: true }, wind: { kind: 'side' }, about: tr`The state championships, held in November when the north-easter is strong. The headlands bend the wind and shelter one side of the harbour. The tide runs through the course, in or out. Inner trapezoid course.`, water: tr`Harbour chop and ferry waves`,
       marks: trapezoid(235), order: ['1', '4g', '1', '2', '3'], shape: tr`Inner trapezoid (I2)` }
   ];
 
@@ -115,9 +117,15 @@
     if (a > -5 && l > -2) return [at(-7, l > 3 ? 3 : -4), at(5, -10), ...turn];               // wrong side: back round below it
     return [at(5, -10), ...turn];
   }
+  /* In a current a boat gets to where she sails plus where the water carries her. T: the current, x and z in metres a second, and v, her speed close-hauled; null in still water. */
+  const still = { x: 0, z: 0, v: 1 };
+  /** The way over the ground of a boat that sails in direction a, for each second. */
+  const over = (a, T) => [Math.sin(a) * T.v + T.x, -Math.cos(a) * T.v + T.z];
+  /** What to steer at speed v to go over the ground in direction a: a little against the current. */
+  const steer = (a, v, T) => T ? a - Math.asin(clamp((T.x * Math.cos(a) + T.z * Math.sin(a)) / v, -.9, .9)) : a;
   /** A way that can be sailed from p to q: straight, or tack by tack when q lies upwind. side: +1 heads right of the wind first. */
-  function sail(p, q, up, side, out, wide = WIDE, mid = 0) {
-    let [x, z] = p; const ux = Math.sin(up), uz = -Math.cos(up);
+  function sail(p, q, up, side, out, wide = WIDE, mid = 0, T = null) {
+    if (T) return set(p, q, up, side, out, wide, mid, T); let [x, z] = p; const ux = Math.sin(up), uz = -Math.cos(up);
     for (let n = 0; n < 9; n++) {
       const dx = q[0] - x, dz = q[1] - z, rel = wrap(Math.atan2(dx, -dz) - up); if (Math.abs(rel) >= CLOSE - .01 || hyp(dx, dz) < 1.5) break;
       /* a: how far on this tack to the layline. Turn earlier at the edge of the corridor */
@@ -126,17 +134,28 @@
     }
     out.push([q[0], q[1]]); return side;
   }
+  /** The same in a current. Both tacks are moved by the water, so the place to tack for the mark is another one than in still water. */
+  function set(p, q, up, side, out, wide, mid, T) {
+    let [x, z] = p;
+    for (let n = 0; n < 9; n++) {
+      const dx = q[0] - x, dz = q[1] - z, A = over(up + side * CLOSE, T), B = over(up - side * CLOSE, T), det = A[0] * B[1] - A[1] * B[0], a = (dx * B[1] - dz * B[0]) / det, b = (A[0] * dz - A[1] * dx) / det;      // a, b: seconds on this tack and on the other one
+      if (hyp(dx, dz) < 1.5 || a < .05 || b < .05) break;
+      const right = (A[0] * Math.cos(up) + A[1] * Math.sin(up)) * side, lat = (dx * Math.cos(up) + dz * Math.sin(up)) * side, go = Math.min(a, Math.max(0, wide + mid * side + lat) / Math.max(.1, right));
+      if (go * hyp(...A) > (n ? .5 : 3)) { x += A[0] * go; z += A[1] * go; out.push([x, z, 'tack', up + side * CLOSE]); } side = -side;
+    }
+    out.push([q[0], q[1]]); return side;
+  }
   /** At a windward mark that is left to port everybody with the right of way comes in on starboard tack. So a good sailor joins that line early, `join` metres before the mark, and not on port tack in front of the others. Null when that is behind her. */
-  function approach(s, p, q, up, join) {
-    const fwd = (q[0] - p[0]) * Math.sin(up) - (q[1] - p[1]) * Math.cos(up), a = up - CLOSE; if (Math.abs(wrap(Math.atan2(s.l[0], -s.l[1]) - a)) > 75 * D && fwd < 60 || fwd < (join + 6) * Math.cos(CLOSE)) return null;
+  function approach(s, p, q, up, join, T) {
+    const A = over(up - CLOSE, T || still), fwd = (q[0] - p[0]) * Math.sin(up) - (q[1] - p[1]) * Math.cos(up), a = Math.atan2(A[0], -A[1]); if (Math.abs(wrap(Math.atan2(s.l[0], -s.l[1]) - a)) > 75 * D && fwd < 60 || fwd < (join + 6) * Math.cos(CLOSE)) return null;
     return [q[0] - Math.sin(a) * join + 3 * Math.cos(up), q[1] + Math.cos(a) * join + 3 * Math.sin(up)];
   }
-  /** The way from the boat to the next mark, round it, and a little on. o as in track(). wide, mid: the lane to keep to on a beat, in metres right of the mark. flip: tack first. */
-  function route(C, o, b, up, before, wide, mid = 0, flip = false) {
+  /** The way from the boat to the next mark, round it, and a little on. o as in track(). wide, mid: the lane to keep to on a beat, in metres right of the mark. flip: tack first. T: the current. */
+  function route(C, o, b, up, before, wide, mid = 0, flip = false, T = null) {
     const out = [[b.x, b.z]]; let side = (Math.sign(wrap(b.heading - up)) || 1) * (flip ? -1 : 1); if (o.done) return out;
     const legs = o.ok && !before ? C.legs.slice(o.leg, o.leg + 2) : [C.start, C.legs[0]];
     /* run: how far a boat moves sideways before she crosses the starting line, close-hauled on the tack she is on */
-    legs.forEach((s, i) => { const p = out[out.length - 1], run = s.k === 'line' && p[1] > 0 ? Math.tan(clamp(up + side * CLOSE, -1.2, 1.2)) * (p[1] + 6) : 0, pts = points(s, p[0] + run, p[1], !i && o.thru); if (!i && o.join && s.k === 'mark') { const j = approach(s, p, pts[0], up, o.join); if (j) pts.unshift(j); } (i ? pts.slice(0, 1) : pts).forEach(q => { const a = out[out.length - 1]; if (i) side = Math.sign(a[0] - (out[out.length - 2] || a)[0]) || side; side = sail(a, q, up, side, out, wide, mid); }); });
+    legs.forEach((s, i) => { const p = out[out.length - 1], A = over(clamp(up + side * CLOSE, -1.2, 1.2), T || still), run = s.k === 'line' && p[1] > 0 ? A[0] / Math.max(.2, -A[1]) * (p[1] + 6) : 0, pts = points(s, p[0] + run, p[1], !i && o.thru); if (!i && o.join && s.k === 'mark') { const j = approach(s, p, pts[0], up, o.join, T); if (j) pts.unshift(j); } (i ? pts.slice(0, 1) : pts).forEach(q => { const a = out[out.length - 1]; if (i) side = Math.sign(a[0] - (out[out.length - 2] || a)[0]) || side; side = sail(a, q, up, side, out, wide, mid, T); }); });
     return out;
   }
   /** The whole course as one sailable line, for the preview. */
@@ -210,5 +229,5 @@
   }
 
   const COURSES = Object.fromEntries(RACES.map(R => [R.id, build(R)]));
-  Object.assign(window, { RACES, COURSES, COURSE: COURSES.club, Course: { track, window: window_, route, points, whole, along, away, crossed, drawCourse, nameOf, orderText, lengthOf, Guide, arrow } });
+  Object.assign(window, { RACES, COURSES, COURSE: COURSES.club, Course: { track, window: window_, route, points, whole, along, steer, over, away, crossed, drawCourse, nameOf, orderText, lengthOf, Guide, arrow } });
 })();

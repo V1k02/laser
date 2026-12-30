@@ -11,22 +11,40 @@
   /** The same numbers from the same seed, so everyone in an online race has the same wind. */
   function dice(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-  /** V: the regatta. V.wind can fix the pattern: { kind, dir }. */
-  function plan(V, seed) {
+  /** V: the regatta. V.wind can fix the pattern: { kind, dir }. In one race of two the wind also grows or fades. V.flow: the current there, see js/races.js; a tide runs in or out.
+   *  plain: as it was before there was any of that, for a race against an older best. */
+  function plan(V, seed, plain) {
     const r = dice(Math.round(seed * 1000) + [...V.id].reduce((s, c) => s * 31 + c.charCodeAt(0) | 0, 7)); r(); r();
     const fix = V.wind || {}, x = r(), kind = fix.kind || (x < .44 ? 'swing' : x < .74 ? 'turn' : 'side'), dir = fix.dir || (r() < .5 ? -1 : 1), wild = clamp(V.gust, .7, 1.4), big = r();
     const q = { kind, dir: kind === 'swing' ? 0 : dir, seed, gun: 0, osc: 0, per: 70 + 34 * r(), ph: r(), turn: 0, t0: -10, t1: 1, side: 0, bend: 0 };
     if (kind === 'swing') q.osc = (6 + 2.5 * big) * wild;
     if (kind === 'turn') { q.turn = dir * (11 + 6 * big); q.t1 = 130 + 70 * r(); q.osc = 1.8 * wild; }
     if (kind === 'side') { q.side = dir * (.34 + .12 * big); q.bend = dir * (4 + 3 * r() + 3 * P.smooth(13, 17, V.kn || 11));      /* a boat hiked flat out gets little from more wind, so there the bend counts */ q.osc = 2.4 * wild; }
-    return q;
+    if (plain) return q; const g = r(); if (g < .3) q.grow = .12 + .12 * r(); else if (g > .8) q.grow = -.10 - .10 * r(); q.t2 = 20 + 40 * r(); q.t3 = q.t2 + 150 + 60 * r();
+    if (V.flow) q.flow = stream(V.flow, V.flow.tide && r() < .5 ? -1 : 1, .65 + .35 * r()); return q;
+  }
+
+  /** The current of a place on the game's water. F: { kn, to, side }, s: which way, k: how strong now. */
+  const stream = (F, s, k) => { const v = F.kn * k * s / P.KN; return { x: Math.sin(F.to * D) * v, z: -Math.cos(F.to * D) * v, side: F.side || 0 }; };
+  /** The current in words, or nothing. */
+  function tide(f) {
+    if (!f) return ''; const kn = num(Math.hypot(f.x, f.z) * P.KN, 1), a = wrap(Math.atan2(f.x, -f.z)) / D;
+    return (Math.abs(a) < 45 ? tr`A current of ${kn} knots runs up the course, against the wind.` : Math.abs(a) > 135 ? tr`A current of ${kn} knots runs down the course, with the wind.` : a > 0 ? tr`A current of ${kn} knots runs across the course, from left to right.` : tr`A current of ${kn} knots runs across the course, from right to left.`)
+      + (f.side ? ` ${f.side > 0 ? tr`It is stronger on the right side.` : tr`It is stronger on the left side.`}` : '');
+  }
+  /** What to do about it. */
+  function drift(f) {
+    if (!f) return ''; const a = Math.abs(wrap(Math.atan2(f.x, -f.z))) / D;
+    return a < 45 ? tr`It pushes you over the line, so wait further back. Tack for the mark a little earlier than it looks.` : a > 135 ? tr`It carries you away from the line, so wait close to it. Tack for the mark a little later than it looks.` : tr`Aim a little upstream of where you want to go. On the tack that goes with the stream you reach the turning point for the mark sooner than it looks.`;
   }
 
   /** What the race office and the locals say before the start. */
-  const forecast = q => q.kind === 'swing' ? tr`The wind swings back and forth, about ${Math.round(q.osc)}° each way.` : q.kind === 'turn' ? q.dir > 0 ? tr`The wind is expected to keep turning right during the race.` : tr`The wind is expected to keep turning left during the race.`
+  const wind = q => q.kind === 'swing' ? tr`The wind swings back and forth, about ${Math.round(q.osc)}° each way.` : q.kind === 'turn' ? q.dir > 0 ? tr`The wind is expected to keep turning right during the race.` : tr`The wind is expected to keep turning left during the race.`
     : q.dir > 0 ? tr`There is more wind on the right side of the course.` : tr`There is more wind on the left side of the course.`;
-  const tip = q => q.kind === 'swing' ? tr`Stay near the middle. Sail the tack that points you closer to the mark, and tack when the wind swings against you.` : q.kind === 'turn' ? q.dir > 0 ? tr`Go right first, toward the new wind. When it has turned you tack and point almost at the mark.` : tr`Go left first, toward the new wind. When it has turned you tack and point almost at the mark.`
+  const forecast = q => [wind(q), !q.grow ? '' : q.grow > 0 ? tr`It should build during the race.` : tr`It should fade during the race.`, tide(q.flow)].filter(Boolean).join(' ');
+  const play = q => q.kind === 'swing' ? tr`Stay near the middle. Sail the tack that points you closer to the mark, and tack when the wind swings against you.` : q.kind === 'turn' ? q.dir > 0 ? tr`Go right first, toward the new wind. When it has turned you tack and point almost at the mark.` : tr`Go left first, toward the new wind. When it has turned you tack and point almost at the mark.`
     : q.dir > 0 ? tr`Work the right side: darker water means more wind. Do not sail past the line that takes you to the mark.` : tr`Work the left side: darker water means more wind. Do not sail past the line that takes you to the mark.`;
+  const tip = q => [play(q), !q.grow ? '' : q.grow > 0 ? tr`Be ready to flatten the sail as the wind grows.` : tr`Give the sail more shape as the wind goes.`, drift(q.flow)].filter(Boolean).join(' ');
 
   /** Which way a boat is tacking: +1 when she sails to the right of the wind (port tack). */
   const heads = (b, up) => Math.sign(wrap(b.heading - up)) || 1;
@@ -50,5 +68,5 @@
     return out;
   }
 
-  window.Tactics = { plan, forecast, tip, advise, lift, heads, upwind };
+  window.Tactics = { plan, stream, tide, drift, forecast, tip, advise, lift, heads, upwind };
 })();
