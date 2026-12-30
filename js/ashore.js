@@ -673,7 +673,9 @@
   ],
     WHEN = {
       miami: 2, palma: 2, mladez: 2, portoroz: 3, enoshima: 3, kristal: 3, garda: 4, balnea: 4, hyeres: 3, slnava: 5, kiel: 5, torun: 5,
-      mara: 5, nida: 5, attersee: 6, balaton: 8, memorial: 8, tatran: 8, slovan: 9, jesenna: 9, sydney: 10
+      mara: 5, nida: 5, attersee: 6, balaton: 8, memorial: 8, tatran: 8, slovan: 9, jesenna: 9, sydney: 10,
+      oeiras: 0, koper: 2, portimao: 2, lugano: 2, arzachena: 3, murcia: 4, neuchatel: 4, constanta: 4, nechranice: 5, parnu: 5, varna: 6, warnemunde: 6,
+      thessaloniki: 6, dziwnow: 7, bodrum: 8, pula: 9, stockholm: 9, hvar: 11, malta: 11
     };
   const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   DRAW.Board_calendar = (g, w, h) => {

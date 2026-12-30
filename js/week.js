@@ -19,10 +19,11 @@
   };
 
   /* ---------- the race ---------- */
-  /** Every regatta has its turn before one comes back. All sail the ILCA 6, the class in the middle. */
+  /** Every regatta has its turn before one comes back. All sail the ILCA 6, the class in the middle. New regattas join in the week they name (since), and the turns start afresh there: the weeks before keep the races they had. */
   function race(n = now()) {
-    const all = window.RACES.filter(R => R.id !== 'club'), turn = Math.floor(n / all.length),
-      R = shuffled(all, dice(911 + turn))[((n % all.length) + all.length) % all.length], roll = dice(7001 + n);
+    const all = window.RACES.filter(R => R.id !== 'club' && (R.since || 0) <= n), t0 = Math.max(...all.map(R => R.since || 0)),
+      turn = Math.floor((n - t0) / all.length), R = shuffled(all, dice(911 + 37 * t0 + turn))[(((n - t0) % all.length) + all.length) % all.length],
+      roll = dice(7001 + n);
     return {
       n, R,
       how: { level: 1, boats: 10, kn: clamp(Math.round(R.kn * (.8 + .5 * roll())), 7, 18), seed: Math.floor(roll() * 600), rig: '6', week: n, fixed: true }
@@ -97,7 +98,7 @@
     { id: 'blow', name: tr`Heavy weather`, how: tr`Win a race in 18 knots or more.`, of: 1, need: g => g.log.filter(L => won(L) && L.k >= 18).length },
     { id: 'calm', name: tr`Light touch`, how: tr`Win a race in eight knots or less.`, of: 1, need: g => g.log.filter(L => won(L) && L.k <= 8).length },
     {
-      id: 'world', name: tr`Round the world`, how: tr`Finish a race at every regatta.`, of: window.RACES.length,
+      id: 'world', name: tr`Round the world`, how: tr`Finish a race at ${22} different regattas.`, of: 22,
       need: g => new Set(g.log.filter(fine).map(L => L.r)).size
     },
     {

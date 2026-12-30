@@ -45,8 +45,8 @@
       if (r) k.rotateY(Math.PI / 2);
       k.translate(x0, Y / 2, z0); add(k, oak);
     }
-    const ball = new THREE.InstancedMesh(new THREE.SphereGeometry(.0034, 14, 10), lit({ color: 0xffffff, roughness: .25 }), 24),
-      pin = new THREE.InstancedMesh(new THREE.CylinderGeometry(.0005, .0003, .017, 5).translate(0, .0085, 0), lit({ color: 0xb9b9b4, roughness: .3, metalness: .6 }), 24);
+    const ball = new THREE.InstancedMesh(new THREE.SphereGeometry(.0034, 14, 10), lit({ color: 0xffffff, roughness: .25 }), 48),
+      pin = new THREE.InstancedMesh(new THREE.CylinderGeometry(.0005, .0003, .017, 5).translate(0, .0085, 0), lit({ color: 0xb9b9b4, roughness: .3, metalness: .6 }), 48);
     for (const o of [ball, pin]) { o.layers.set(1); o.frustumCulled = false; g.add(o); }
     g.position.set(...mid); g.rotation.y = yaw; S.scene.add(g); if (S.near !== undefined) g.visible = S.near;
     const me = { g, mid, yaw, W, H, BOX, top: mid[1] + .03,

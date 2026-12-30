@@ -10,9 +10,10 @@ const ok = (what, v, ...x) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', 
 const game = o => ({ log: [], stars: {}, bests: {}, gain: {}, have: {}, cups: [], week: {}, badges: {}, play: {}, profile: {}, trip: { m: 0, v: 0 }, care: undefined, ...o });
 
 /* ---------- the race ---------- */
-const N = window.RACES.length - 1, n = Week.now();
+const N = window.RACES.length - 1, n = Week.now(), T0 = Math.max(...window.RACES.map(R => R.since || 0));
 ok('the same race for everybody', same(Week.race(n), Week.race(n)) && Week.start(n) <= Date.now() && Week.start(n + 1) > Date.now() && new Date(Week.start(n)).getUTCDay() === 1);
-ok('every regatta has its turn', new Set(Array.from({ length: N }, (_, i) => Week.race(N * 4 + i).R.id)).size === N && !Array.from({ length: 300 }, (_, i) => Week.race(i)).some(q => q.R.id === 'club'));
+ok('every regatta has its turn', new Set(Array.from({ length: N }, (_, i) => Week.race(T0 + N * 4 + i).R.id)).size === N && !Array.from({ length: 300 }, (_, i) => Week.race(i)).some(q => q.R.id === 'club'));
+ok('new regattas do not change the weeks before them', [49, 50, 51, 52].map(i => Week.race(i).R.id).join() === 'tatran,nida,balnea,kristal' && Array.from({ length: T0 }, (_, i) => Week.race(i)).every(q => !q.R.since), [49, 50, 51, 52].map(i => Week.race(i).R.id));
 ok('with a wind that can be sailed', Array.from({ length: 300 }, (_, i) => Week.race(i).how).every(h => h.kn >= 7 && h.kn <= 18 && h.seed >= 0 && h.seed < 600 && Number.isInteger(h.seed) && h.rig === '6'));
 
 /* ---------- goals ---------- */

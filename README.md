@@ -29,7 +29,7 @@ Every key can be changed in Settings, under Keys. `js/keys.js` holds the list, a
 
 The buttons under the speed bring up each line: drag its handle down for more, up for less. You can also press the ropes and the daggerboard on the boat itself.
 
-Race opens a list of regattas modelled on real events, grouped by water: Slnečné jazerá in Senec, Sĺňava in Piešťany, Liptovská Mara, the rest of Europe and overseas. Each has its own wind, water, shore and course. Those at places that are still locked say what opens them and lead to the map. The names and clubs are real; the wind strengths are estimates, and the courses are standard shapes at a much shorter length, not the ones the clubs set. Picking one shows the course map before the start. While racing, a map, an arrow with the next mark and its distance, arrows on the water and a beacon show where to go; the arrows on the water are off at first and can be turned on in Settings, under Screen.
+Race opens a list of regattas modelled on real events, grouped by water: Slnečné jazerá in Senec, Sĺňava in Piešťany, Liptovská Mara, the inland waters of Europe, the Adriatic, the Baltic, the Mediterranean and the Atlantic, the Aegean and the Black Sea, and overseas. Nineteen of them are modelled on the hosts of the EurILCA Europa Cup, from Koper and Pula to Pärnu and Bodrum. Each has its own wind, water, shore and course. Those at places that are still locked say what opens them and lead to the map. The names and clubs are real; the wind strengths are estimates, and the courses are standard shapes at a much shorter length, not the ones the clubs set. Picking one shows the course map before the start. While racing, a map, an arrow with the next mark and its distance, arrows on the water and a beacon show where to go; the arrows on the water are off at first and can be turned on in Settings, under Screen.
 
 A race closes some time after the first boat is home: 60 % of her time, at least two minutes and at most ten. Whoever is still out then did not finish (DNF). Leaving a race that has started asks first and is noted as retired (RET). Neither earns coins.
 
@@ -37,7 +37,7 @@ Profile is a page in the manner of a sailing association website from about 2003
 
 **Your sailor.** On the sailor's card or in Settings, Screen, you choose who sails your boat: a woman or a man, one of three faces each, six skin tones, six hair colours, and hair short or tied back. The boat in the club, in the shop and on the water shows it, and so do the others in an online race. The rivals are all kinds of people too.
 
-With an account (email and password, on Firebase) progress follows the player to other devices, and Profile shows the other players and a ranking of clubs. The list of players reads the best fifty and the few next to you; a place further down is counted by the server. A player's best place at each regatta gives 10, 7, 5 or 3 points; a club has the points of its best five sailors, among the 300 best players. Races are sailed and scored in the player's own browser, so the server can only refuse impossible results, not prove that a race was really sailed.
+With an account (email and password, on Firebase) progress follows the player to other devices, and Profile shows the other players and a ranking of clubs. The list of players reads the best fifty and the few next to you; a place further down is counted by the server. A player's best place at a regatta gives 10, 7, 5 or 3 points, and the best 21 regattas count, without the club race; a club has the points of its best five sailors, among the 300 best players. Races are sailed and scored in the player's own browser, so the server can only refuse impossible results, not prove that a race was really sailed.
 
 Settings can hand the sheet, vang, cunningham, outhaul and hiking to the boat; moving one yourself takes it back. It has five sections: Sailing (automatic trim, coach tips, steering), Graphics (quality, sharpness, shadows, reflections), Controls (size, style, side and solidity), Keys (on a computer) and Screen (what is shown). Reset applies to the open section only.
 
@@ -55,21 +55,40 @@ On the chart table in the clubhouse lies a map of the world in relief, with a re
 
 Close by, a place comes to life. Woods and towns grow up from the land where they really stand, with the trees of that country, and a day passes in two minutes: golden evening, sunset, a night with lit windows, paper lanterns and the beam of the lighthouse, then mist on the water at dawn. Balloons drift over the lakes, dolphins jump at sea, gulls circle, and the sun or the moon lays its path on the water. A locked place sleeps in its morning mist. When it opens, the mist lifts, a whole day rushes past, and rockets go up over the lamps; places where you have won have them every night. With reduced motion switched on in the system it stays one calm evening.
 
-Drag to move, use the wheel or two fingers to zoom, and twist two fingers or drag with the right button to turn. The arrow keys, + and - work too, and Esc goes back. The panel at the side can be put away with its arrow, or pulled down on a phone, and a button with the name of the place brings it back. Close to a place, the button at the top left leads to all destinations; further out it leaves the map. Choosing one of the fifteen places flies there, down to a detailed model of the water that is sailed on, and opens its card: country, description, difficulty, usual wind, water, regattas, and what opens it. From there you go to a regatta, or sail freely in light, usual or strong wind.
+Drag to move, use the wheel or two fingers to zoom, and twist two fingers or drag with the right button to turn. The arrow keys, + and - work too, and Esc goes back. The panel at the side can be put away with its arrow, or pulled down on a phone, and a button with the name of the place brings it back. Close to a place, the button at the top left leads to all destinations; further out it leaves the map. Where markers would lie on top of each other they join into one with a number, and choosing it flies closer until they part. Choosing one of the 34 places flies there, down to a detailed model of the water that is sailed on, and opens its card: country, description, difficulty, usual wind, water, regattas, and what opens it. From there you go to a regatta, or sail freely in light, usual or strong wind.
 
 | Place | Opens by | or for |
 |---|---|---|
 | Senec, Piešťany | open from the start | |
-| Liptovská Mara | 3 finished races | 120 coins |
+| Nechranice | 6 training stars | 120 coins |
+| Liptovská Mara | 3 finished races | 120 |
 | Toruń canal | 12 training stars | 150 |
+| Lake Lugano | 18 training stars | 180 |
 | Lake Balaton | 5 nautical miles sailed | 180 |
+| Koper | 5 finished races | 200 |
+| Lake Neuchâtel | 7 finished races | 200 |
+| Pula | first or second at 2 regattas | 240 |
+| Mar Menor | 10 nautical miles sailed | 240 |
 | Attersee | first or second at 3 regattas | 250 |
 | Portorož | a win at a regatta | 250 |
+| Thessaloniki | 24 training stars | 260 |
+| Dziwnów | 15 nautical miles sailed | 260 |
+| Varna | 14 finished races | 280 |
 | Nida | 10 finished races | 300 |
+| Stockholm | first or second at 4 regattas | 300 |
+| Pärnu | 20 nautical miles sailed | 300 |
+| Constanța | first or second at Varna | 320 |
+| Portimão | 18 finished races | 340 |
+| Hvar | first or second at Pula | 350 |
+| Warnemünde | first or second at 5 regattas | 350 |
 | Lake Garda | wins at 3 regattas | 400 |
 | Kiel | 40 training stars | 400 |
+| Arzachena | wins at 4 regattas | 420 |
+| Bodrum | 10 knots of boat speed | 420 |
+| Mellieħa Bay | wins at 5 regattas | 450 |
 | Palma de Mallorca | 11 knots of boat speed | 450 |
 | Hyères | first or second at Lake Garda | 500 |
+| Oeiras | first or second at Portimão | 550 |
 | Miami | wins at 6 regattas | 700 |
 | Enoshima | first or second at 10 regattas | 800 |
 | Sydney Harbour | wins at 9 regattas | 900 |
@@ -112,7 +131,7 @@ Your best race on each course is kept in the browser. Switch on "Ghost of your b
 
 Every Monday a new race of the week starts: the same regatta, wind and rivals for everybody, in the ILCA 6 and with a boat in good order. You may try as often as you like, and the best time counts. The club page lists everyone who is logged in. Beside it stand three goals for the week, each worth 40 coins and all three 60 more.
 
-Badges show what you can do on the water, from the first win to a race at every regatta. They cannot be bought. Five of them bring something that has no price in the shop, such as the gold cap of a champion.
+Badges show what you can do on the water, from the first win to races at 22 different regattas. They cannot be bought. Five of them bring something that has no price in the shop, such as the gold cap of a champion.
 
 ## Penalties, wind and the replay
 
@@ -122,7 +141,7 @@ Everybody waits below the line and sheets in so as to cross it just after the gu
 
 Every race also has a wind to read. It swings back and forth, keeps turning one way, or is stronger on one side of the course. The preview gives the forecast, and with the coach on, the arrows and hints follow it. In about a third of the races it also builds or fades by up to a quarter, the waves follow, and the lines have to be set again. Free sailing has a wind that comes and goes about the strength you picked.
 
-At three places the water moves as well: an ocean current along the coast at Enoshima, and the tide at Sydney and Miami, which runs one way in one race and the other way in the next. It carries every boat alike. The buoys lean and leave a tail, small arrows drift over the chart, and a line under the wind says how strong it is and where it goes, seen from your boat. The suggested course, the turning points for a mark and the place to wait before the start allow for it. A best time from before that is still raced in the conditions it was sailed in.
+At four places the water moves as well: an ocean current along the coast at Enoshima, and the tide at Sydney, Miami and Oeiras, which runs one way in one race and the other way in the next. It carries every boat alike. The buoys lean and leave a tail, small arrows drift over the chart, and a line under the wind says how strong it is and where it goes, seen from your boat. The suggested course, the turning points for a mark and the place to wait before the start allow for it. A best time from before that is still raced in the conditions it was sailed in.
 
 After the finish, Replay shows every track on a map, with your own coloured by where it gained or lost on the boat you compare with, the gap to the leader over time, and the moments that decided it. The gap is counted in seconds to go; on a beat it is measured on lines square to the wind of that moment, so the parts add up to the difference between the finishing times.
 
@@ -391,6 +410,6 @@ No licence has been chosen for the code and the pictures of this repository, so 
 
 - Colours: [Sentinel-2 cloudless 2016](https://cloudless.eox.at) by EOX IT Services GmbH, CC BY 4.0, contains modified Copernicus Sentinel data 2016; changed in colour and combined with land cover.
 - Land cover and shores: [ESA WorldCover 2021](https://esa-worldcover.org), © ESA WorldCover project, contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium, CC BY 4.0.
-- Sea depth in Europe: [EMODnet Bathymetry](https://emodnet.ec.europa.eu/en/bathymetry) Consortium. The depth of lakes is worked out from the distance to the shore and the greatest known depth. None of it is for navigation.
+- Sea depth in Europe: [EMODnet Bathymetry](https://emodnet.ec.europa.eu/en/bathymetry) Consortium. The depth of lakes, and of the Mar Menor, is worked out from the distance to the shore and the greatest known depth. None of it is for navigation.
 - Heights, and sea depth elsewhere: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), with [these sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 - Coasts of the world view: [Natural Earth](https://www.naturalearthdata.com), public domain.

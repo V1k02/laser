@@ -104,7 +104,7 @@
     if (k === 'many') many = v; else g.play[k] = v;
     g.save(true); choice(g, V); Object.assign(g.pick.how, fleet(g, V));
     $('bfleet').querySelector(`[data-k="${k}"][data-v="${v}"]`)?.focus({ preventScroll: true });
-    if (k === 'boats') g.muster(window.Places?.BY[V.at], v - 1);
+    if (k === 'boats') g.muster(window.Places?.of(V), v - 1);
   }
   /** Start pressed: what startRace needs to know. */
   function go(g, V, how) {

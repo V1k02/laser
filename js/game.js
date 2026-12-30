@@ -655,7 +655,7 @@
       $('regattas').hidden = false; $('room').hidden = true; $('bback').textContent = window.Atlas?.on ? tr`Back to the map` : tr`All races`;
       const R = RACES.find(r => r.id === id), C = COURSES[id], W = week ? window.Week.race() : null, how = Season.plan(this, R, W), { kn, seed } = how,
         b = W ? window.Week.mine(this).t : this.bests[this.bestKey(id)];
-      this.muster(window.Places.BY[R.at], how.boats - 1, this.ghostKey(id, how), how);
+      this.muster(window.Places.of(R), how.boats - 1, this.ghostKey(id, how), how);
       const q = Tactics.plan(R, seed, how.plain); this.pick = { R, C, t: 0, seed, kn, how, W };
       Season.choice(this, R, W);
       $('brief').querySelector('h2').textContent = R.name; $('bplace').textContent = R.place;
@@ -1417,7 +1417,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     /** how: { level, boats, kn, seed, cup } from js/season.js; without it the rivals are as the player chose them last. net: an online race (js/rooms.js). The other boats are the players in it, and the clock, the wind and the waves are the ones they all share. */
     startRace(C = COURSES.club, net, how) {
       if (this.race) this.endRace();
-      const V = C.race; this.setPlace(window.Places?.BY[V.at]); const kn0 = Math.round(this.wind.mean * KN);
+      const V = C.race; this.setPlace(window.Places?.of(V)); const kn0 = Math.round(this.wind.mean * KN);
       this.wind.gust = V.gust; this.wind.chop = V.chop; how = net ? {} : { ...(how || Season.fleet(this, V)) };
       how.seed ??= this.seed ?? this.seedOf(V); this.wind.plan = Tactics.plan(V, net ? net.seed : how.seed, how.plain);
       this.wind.flow = this.wind.plan.flow; this.seed = undefined;

@@ -133,6 +133,7 @@ def layer(name, box, kind, km, lat, deep, size):
         ids = np.arange(1, n + 1); lo, mid, hi = (nd.labeled_comprehension(h, lab, ids, lambda v, q=q: np.percentile(v, q), np.float32, 0) for q in (10, 50, 90)); area = np.bincount(lab.ravel(), minlength=n + 1)[1:]
         salt = (mid < (3 if near else 30)) & ((lo < -1.5) | (mid < .6)) if near else (area > 260) & (mid < 5)
         if name.startswith("nida"): salt |= mid < 2
+        if near and PLACES.get(name.split("-")[0], {}).get("sea"): e = src.soundings(box, (W, H)); salt |= nd.labeled_comprehension(np.where(np.isfinite(e), e, 0), lab, ids, np.median, np.float32, 0) < -1.5
         sea = np.concatenate([[False], salt])[lab]; inland = m & ~sea
         lev = np.concatenate([[0], np.where(hi - lo > 6, np.nan, mid)])[lab]; w = G(inland.astype(np.float32), 12) + 1e-5; run = G(np.where(inland, h, 0), 12) / w
         surf = np.where(sea, 0, np.where(inland, np.where(np.isnan(lev), run, lev), h))

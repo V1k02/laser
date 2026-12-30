@@ -637,7 +637,7 @@ window.Wonder = (() => {
       const N = night, b = L.m.box, w = b[2] - b[0], c = w / WIDE, r = dice(p.id.length * 97 + p.id.charCodeAt(1) * 7 + 3);
       N.x = (b[0] + b[2]) / 2; N.y = (b[1] + b[3]) / 2;
       const wet = (x, z) => api.shore(L, N.x + x * c, N.y + z * c), sx = (p.sx - N.x) / c, sz = (p.sy - N.y) / c;
-      N.h = api.read(L.h, L, L.m.g, p.sx, p.sy); N.salt = N.h < 1.5 && !['nida'].includes(p.id);
+      N.h = api.read(L.h, L, L.m.g, p.sx, p.sy); N.salt = N.h < 1.5 && !['nida', 'murcia', 'parnu', 'stockholm'].includes(p.id);
       const pick = (n, far, ok) => {
         const o = [];
         for (let i = 0; i < 900 && o.length < n; i++) {

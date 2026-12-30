@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   // VERSION: raise it when boats sail differently, so that nobody races an older game. LEAD: seconds from the button to the gun
-  const VERSION = 6, MOST = 6, LETTERS = 'BCDFGHJKLMNPQRSTVWXZ23456789', LONG = 5, LEAD = 40.5;
+  const VERSION = 7, MOST = 6, LETTERS = 'BCDFGHJKLMNPQRSTVWXZ23456789', LONG = 5, LEAD = 40.5;
   // how long a broken connection goes unmentioned, and how long the seat is kept in a race and before one
   const GRACE = 4e3, KEEP = 60e3, KEEP_ASHORE = 150e3;
   const QUIET = 9e3, QUIET_ASHORE = 90e3;                             // silence that counts as a broken connection. Ashore a phone may be away to send the code

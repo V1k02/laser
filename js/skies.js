@@ -13,8 +13,10 @@
     blue: { haze: [.50, .69, .855], zen: [.045, .185, .515], fall: 3.7, glow: [1, .84, .62], cover: .645, soft: .13, dark: [.50, .58, .68], lit: [1.10, 1.07, 1.02], veil: .22, sun: .56, grey: 0, lamp: [1, .885, .72], power: 3.5 },
     grey: { haze: [.50, .575, .625], zen: [.23, .30, .37], fall: 1.7, glow: [.40, .39, .36], cover: .27, soft: .34, dark: [.245, .295, .355], lit: [.755, .785, .81], veil: 0, sun: .50, grey: .94, lamp: [.90, .95, 1], power: 1.5 }
   };
-  /* Places where a strong wind comes with a blue sky (the mistral, the Ora, a summer sea breeze or trade), and where it comes with a front. */
-  const DRY = ['garda', 'hyeres', 'palma', 'portoroz', 'miami', 'enoshima', 'sydney'], WET = ['kiel', 'nida', 'slnava', 'mara'];
+  /* Places where a strong wind comes with a blue sky (the mistral, the Ora, the bora, a summer sea breeze or trade), and where it comes with a front. */
+  const DRY = [
+    'garda', 'hyeres', 'palma', 'portoroz', 'miami', 'enoshima', 'sydney', 'koper', 'pula', 'oeiras', 'portimao', 'murcia', 'arzachena', 'thessaloniki', 'bodrum'
+  ], WET = ['kiel', 'nida', 'slnava', 'mara', 'hvar', 'neuchatel', 'nechranice', 'warnemunde', 'dziwnow', 'parnu', 'stockholm'];
   /** The sky for a wind in knots. n: a number from 0 to 1, 0 the usual sky. at: the place's id in js/places.js. */
   function pick(kn, n = 0, at = '') {
     if (n <= 0) return 'fair'; const blow = kn >= 14, dry = DRY.includes(at) ? .85 : WET.includes(at) ? .25 : .45;

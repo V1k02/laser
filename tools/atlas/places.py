@@ -1,5 +1,6 @@
 """Where the map has closer pictures. lon/lat: the sailing area. near/wide: width of the close-up and of the surroundings in km.
-deep: greatest depth of the lake in metres (the bed is drawn from the distance to the shore; the sea has real soundings)."""
+deep: greatest depth of the lake in metres (the bed is drawn from the distance to the shore; the sea has real soundings).
+sea: the heights are too rough to tell the sea from a lake, as among the islands off Stockholm; the soundings decide."""
 WORLD = dict(w=-140, e=165, s=-52, n=71)
 EUROPE = dict(w=-15, e=33, s=34.2, n=60.5)
 PLACES = {
@@ -15,6 +16,25 @@ PLACES = {
     "nida":     dict(lon=21.0300, lat=55.3000, near=28, wide=170, deep=6),
     "hyeres":   dict(lon=6.1800,  lat=43.0550, near=30, wide=170),
     "palma":    dict(lon=2.6600,  lat=39.5150, near=30, wide=200),
+    "koper":    dict(lon=13.7050, lat=45.5650, near=18, wide=150),
+    "pula":     dict(lon=13.9000, lat=44.8300, near=24, wide=160),
+    "hvar":     dict(lon=16.4400, lat=43.1650, near=22, wide=160),
+    "neuchatel": dict(lon=6.9300, lat=46.9600, near=24, wide=130, deep=152),
+    "lugano":   dict(lon=8.9700,  lat=45.9750, near=20, wide=130, deep=288),
+    "nechranice": dict(lon=13.3600, lat=50.3550, near=15, wide=110, deep=46),
+    "warnemunde": dict(lon=12.0900, lat=54.2000, near=22, wide=160),
+    "dziwnow":  dict(lon=14.7600, lat=54.0350, near=24, wide=160),
+    "parnu":    dict(lon=24.4700, lat=58.3400, near=26, wide=170),
+    "stockholm": dict(lon=18.3600, lat=59.2750, near=20, wide=150, sea=True),
+    "oeiras":   dict(lon=-9.3000, lat=38.6650, near=26, wide=170),
+    "portimao": dict(lon=-8.5300, lat=37.1000, near=22, wide=170),
+    "murcia":   dict(lon=-0.8000, lat=37.7300, near=26, wide=170, deep=7),
+    "arzachena": dict(lon=9.4600, lat=41.1400, near=24, wide=170),
+    "malta":    dict(lon=14.3700, lat=35.9850, near=20, wide=130),
+    "thessaloniki": dict(lon=22.9000, lat=40.5800, near=26, wide=170),
+    "bodrum":   dict(lon=27.4200, lat=36.9900, near=26, wide=170),
+    "varna":    dict(lon=27.9500, lat=43.1800, near=24, wide=170),
+    "constanta": dict(lon=28.6900, lat=44.1700, near=26, wide=170),
     "miami":    dict(lon=-80.2050, lat=25.7000, near=30, wide=200, far=1900),
     "enoshima": dict(lon=139.4900, lat=35.2850, near=26, wide=200, far=1900),
     "sydney":   dict(lon=151.2550, lat=-33.8500, near=22, wide=170, far=1900),

@@ -42,23 +42,25 @@
       cups: [...cups.values()], week: window.Week.merge(a.week, b.week), badges: window.Week.mergeBadges(a.badges, b.badges)
     });
   }
-  /** The best place at each regatta counts. The club race does not: everyone picks their own wind there. */
+  /** The best place at each regatta counts, for so many regattas: the published rules let through 210 points. The club race does not: everyone picks their own wind there. */
+  const COUNT = 21;
   function points(log) {
     const best = {};
     for (const L of log)
       if (!L.q && L.r !== 'club' && window.RACES.some(R => R.id === L.r))
         best[L.r] = Math.max(best[L.r] || 0, Math.floor((POINTS[place(L)] || 0) / (L.l === 0 ? 2 : 1)));
-    return Object.values(best).reduce((s, n) => s + n, 0);
+    return Object.values(best).sort((a, b) => b - a).slice(0, COUNT).reduce((s, n) => s + n, 0);
   }
   /* 3 stars for each level. Published rules may be older than the newest levels and refuse more than 87 or 54, see write() */
   const STARS = 150, OLD = [87, 54];
   /* The same goes for the regattas: rules from the time of 13 of them refuse more than 120 points and 60 best times. tight: keep to that. */
   const POINTS0 = 120, BESTS0 = 60;
-  /* The published rules let through 66 best times. The race of the week travels with them, under a name of its own (js/week.js); this week's and the last. */
+  /* The published rules let through 66 best times. The race of the week travels with them, under a name of its own (js/week.js); this week's and the last. Then the times in the player's own class, and the others as far as there is room. */
   const BESTS = 66;
   function times(s, most) {
     const W = window.Week, n = W.now(), now = [n, n - 1].filter(k => s.week[k] && s.week[k].t).map(k => [W.key(k), s.week[k].t]);
-    return Object.fromEntries([...now, ...Object.entries(s.bests).slice(0, most - now.length)]);
+    const rig = s.profile.rig || '7', own = ([k]) => (k.split('/')[1] || '7') === rig ? 0 : 1;
+    return Object.fromEntries([...now, ...Object.entries(s.bests).sort((a, b) => own(a) - own(b)).slice(0, most - now.length)]);
   }
   /** Everybody who has sailed the race of week n, fastest first. */
   const weekly = (rows, n) => rows.filter(r => r.bests[window.Week.key(n)] > 60).map(r => ({ ...r, t: r.bests[window.Week.key(n)] })).sort((a, b) => a.t - b.t || a.name.localeCompare(b.name)).map((r, i) => ({ ...r, rank: i + 1 }));
@@ -264,7 +266,7 @@
       }
     },
     async player(uid) { const s = await this.F.getDoc(this.F.doc(this.db, 'players', uid)); return s.exists() ? read(uid, s.data()) : null; },
-    pack, merge, card, read, rank, weekly, clubs, clubId, points, tidy, COUNTED, MOST, BEST
+    pack, merge, card, read, rank, weekly, clubs, clubId, points, tidy, COUNTED, COUNT, MOST, BEST
   };
   if (typeof document !== 'undefined' && document.addEventListener)
     document.addEventListener('visibilitychange', () => { if (document.hidden && Online.user) Online.sync().catch(() => {}); });

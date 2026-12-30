@@ -20,7 +20,10 @@
   const WATER = { clear: { dirt: 110, wear: 1 }, mud: { dirt: 50, wear: 1.1 }, salt: { dirt: 70, wear: 1.35 } },
     LIFE = { chip: 9, scr: 6.5, dull: 5.5, nick: 8, edge: 6, haze: 5, grit: 3, block: 5, rope: 6 };
   /** What kind of water a place has. Silt is carried into Slnava by the Vah; Balaton and the Curonian Lagoon are shallow, and the wind stirs them up. */
-  const MUD = ['slnava', 'balaton', 'nida'], SALT = ['portoroz', 'kiel', 'hyeres', 'palma', 'miami', 'enoshima', 'sydney'];
+  const MUD = ['slnava', 'balaton', 'nida'], SALT = [
+    'portoroz', 'kiel', 'hyeres', 'palma', 'miami', 'enoshima', 'sydney', 'koper', 'pula', 'hvar', 'warnemunde', 'dziwnow', 'parnu', 'stockholm', 'oeiras',
+    'portimao', 'murcia', 'arzachena', 'malta', 'thessaloniki', 'bodrum', 'varna', 'constanta'
+  ];
   const water = at => MUD.includes(at) ? 'mud' : SALT.includes(at) ? 'salt' : 'clear';
 
   const fresh = () => ({ at: 0, p: Object.fromEntries([...FAULTS, 'salt', 'wax'].map(k => [k, 0])), h: {}, n: {}, used: {}, log: [], before: 0 });

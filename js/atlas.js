@@ -25,46 +25,66 @@
 
   /* ---------- the markers ---------- */
   function pins() {
-    $('apins').innerHTML = P.map((p, i) => `<button class="ap" data-i="${i}" tabindex="-1"><i class="stem"></i><i class="foot"></i><span class="cap"><i class="disc"></i><b>${p.name}</b></span></button>`).join('') + '<button class="ap many" id="amany" tabindex="-1" hidden><i class="stem"></i><i class="foot"></i><span class="cap"><i class="disc"></i><b></b></span></button>';
-    P.forEach((p, i) => { p.el = $('apins').children[i]; p.hx = 0; p.hy = -46; }); marks();
+    $('apins').innerHTML = P.map((p, i) => `<button class="ap" data-i="${i}" tabindex="-1"><i class="stem"></i><i class="foot"></i><span class="cap"><i class="disc"></i><b>${p.name}</b></span></button>`).join('');
+    P.forEach((p, i) => { p.el = $('apins').children[i]; p.hx = 0; p.hy = -46; p.m = [p]; p.says = [p.name]; }); marks();
   }
   function marks() {
-    W?.S.wonder.news();
+    W?.S.wonder.news(); flock.k = 0;
     for (const p of P) {
       const k = look(p); p.el.className = 'ap ' + k + (p === pick ? ' on' : '');
       p.el.querySelector('.disc').innerHTML = glyph(p);
       p.el.setAttribute('aria-label', `${p.name}, ${p.land}. ${k === 'shut' ? tr`Locked` : tr`Open#place`}`);
     }
   }
-  const LIFT = 46, HEAD = 40;
-  /** Puts every marker over its place. Heads that would cover each other move apart on their stems; where many stand on one spot, far out, one marker counts them. */
+  const LIFT = 46, HEAD = 40, CLOSE = 30, near = p => p.lon > -12 && p.lon < 40 && p.lat > 34;
+  /** The markers of this moment: single places, and groups of places that would stand on one spot. k: pixels to one unit of the map when they were sorted out. */
+  const flock = { k: 0, far: null, pick: null, all: [], old: new Map() };
+  /** Places less than CLOSE pixels apart share one marker with their number on it. Far out all of Europe does. Only a real change of the scale sorts them again, so nothing flickers under the fingers. */
+  function gather(k, far) {
+    const Q = flock;
+    if (Q.k && Q.far === far && Q.pick === pick && Math.abs(Math.log(k / Q.k)) < .12) return Q.all;
+    Object.assign(Q, { k, far, pick });
+    const A = P.filter(p => p !== pick && !(far && near(p))).map(p => ({ x: p.x, y: p.y, m: [p] }));
+    const join = m => ({ m, x: m.reduce((t, p) => t + p.x, 0) / m.length, y: m.reduce((t, p) => t + p.y, 0) / m.length });
+    for (;;) {
+      let best = CLOSE / k, i = -1, j = -1;
+      for (let a = 1; a < A.length; a++) for (let b = 0; b < a; b++) { const d = Math.hypot(A[a].x - A[b].x, A[a].y - A[b].y); if (d < best) { best = d; i = a; j = b; } }
+      if (i < 0) break;
+      A[j] = join([...A[j].m, ...A[i].m].sort((a, b) => P.indexOf(a) - P.indexOf(b))); A.splice(i, 1);
+    }
+    if (far) A.push(join(P.filter(p => p !== pick && near(p))));
+    if (pick) A.push({ m: [pick] });
+    const used = new Set();
+    Q.all = A.map(a => {
+      if (a.m.length < 2) return a.m[0];
+      const key = a.m.map(p => P.indexOf(p)).join('.'); let g = Q.old.get(key); used.add(key);
+      if (!g) {
+        g = { ...a, hx: 0, hy: -LIFT, el: document.createElement('button') }; g.el.tabIndex = -1; g.el.dataset.g = key; g.el.className = 'ap many';
+        g.el.innerHTML = '<i class="stem"></i><i class="foot"></i><span class="cap"><i class="disc"></i><b></b></span>'; $('apins').append(g.el); Q.old.set(key, g);
+        const n = a.m.map(p => p.name);
+        g.says = far && near(a.m[0]) ? [tr`Europe`] : [...(n.length < 4 ? [n.join(', ')] : []), `${n[0]} +${n.length - 1}`];
+        g.el.querySelector('.disc').textContent = n.length; g.el.querySelector('b').textContent = g.says[0];
+      }
+      const n = a.m.filter(p => look(p) !== 'shut').length; g.el.classList.toggle('shut', !n);
+      g.el.setAttribute('aria-label', far ? tr`Europe: ${a.m.length} destinations, ${n} of them open` : a.m.map(p => p.name).join(', '));
+      return g;
+    });
+    for (const [key, g] of Q.old) if (!used.has(key)) { g.el.remove(); Q.old.delete(key); }
+    for (const p of P) if (!p.el.hidden && !Q.all.includes(p)) p.el.hidden = true;
+    return Q.all;
+  }
+  /** Puts every marker over its place. Heads that would cover each other move apart on their stems. */
   function place(dt) {
-    const sz = size(), free = zone(), edge = [free[0] + free[2], free[1] + free[3]], bar = $('ahead').getBoundingClientRect(),
+    const sz = size(), free = zone(), edge = [free[0] + free[2], free[1] + free[3]], bar = $('ahead').getBoundingClientRect(), tools = $('atools').getBoundingClientRect(),
       hid = (x, y) => x > edge[0] - 22 || y > edge[1] - 18 || (y < bar.bottom + 14 && x < bar.right + 14),      // behind the panel or the buttons at the top
-      F = P.map(p => {
+      V = W.V, e = V.s * .02, [ax, ay] = W.spot(V.x - e, V.y, sz), [bx, by] = W.spot(V.x + e, V.y, sz),
+      F = gather(Math.hypot(ax - bx, ay - by) / e / 2, V.s > .24).map(p => {
         const [x, y, ok] = W.spot(p.x, p.y, sz);
         return { p, x, y, ok: ok && x > -60 && x < sz[0] + 60 && y > -20 && y < sz[1] + 90 && !hid(x, y - LIFT) };
-      }), far = W.V.s > .24, many = $('amany'); let crowd = [];
-    if (far) {
-      for (const a of F) { const g = F.filter(b => b.ok && Math.hypot(a.x - b.x, a.y - b.y) < 74); if (g.length > crowd.length) crowd = g; }
-      if (crowd.length < 4) crowd = [];
-    }
-    if (many.hidden !== !crowd.length) many.hidden = !crowd.length;
-    if (crowd.length) {
-      const x = crowd.reduce((s, a) => s + a.x, 0) / crowd.length, y = crowd.reduce((s, a) => s + a.y, 0) / crowd.length;
-      many.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-      const n = crowd.filter(a => look(a.p) !== 'shut').length, s = crowd.length + '/' + n;
-      if (many.dataset.s !== s) {
-        many.dataset.s = s; many.querySelector('.disc').textContent = crowd.length;
-        many.querySelector('b').textContent = tr`Europe`;
-        many.setAttribute('aria-label', tr`Europe: ${crowd.length} destinations, ${n} of them open`);
-        many.style.setProperty('--h', LIFT + 'px');
-      }
-    }
+      });
     const L = F.filter(f => {
-      const y = f.ok && !crowd.includes(f);
-      if (f.p.el.hidden === y) f.p.el.hidden = !y;
-      return y;
+      if (f.p.el.hidden === f.ok) f.p.el.hidden = !f.ok;
+      return f.ok;
     }), H = L.map(f => [f.x, f.y - LIFT * (f.p === pick ? 1.25 : 1)]);
     for (let n = 0; n < 14; n++)
       for (let i = 0; i < L.length; i++) {
@@ -72,7 +92,8 @@
         for (let j = 0; j < i; j++) {
           let dx = H[i][0] - H[j][0], dy = H[i][1] - H[j][1], d = Math.hypot(dx, dy);
           if (d < .5) { dx = i % 2 ? 1 : -1; dy = .4; d = 1; }
-          if (d < HEAD + 4) { const k = (HEAD + 4 - d) / d / 2; H[i][0] += dx * k; H[i][1] += dy * k; H[j][0] -= dx * k; H[j][1] -= dy * k; }
+          const D = HEAD + 4 + (L[i].p.m.length > 1 ? 3 : 0) + (L[j].p.m.length > 1 ? 3 : 0);
+          if (d < D) { const k = (D - d) / d / 2; H[i][0] += dx * k; H[i][1] += dy * k; H[j][0] -= dx * k; H[j][1] -= dy * k; }
         }
       }
     const box = [];
@@ -85,15 +106,22 @@
       s.zIndex = p === pick ? 2000 : Math.round(clamp(f.y, 0, 1500)); box.push([p, f.x + p.hx, f.y + p.hy]);
     });
     // names only where there is room for them
-    const taken = box.map(([p, x, y]) => { const r = look(p) === 'shut' ? 16 : 19; return [x - r, y - r, x + r, y + r]; });
-    for (const [p, x, y] of [...box].sort((a, b) => (b[0] === pick) - (a[0] === pick) || (look(a[0]) === 'shut') - (look(b[0]) === 'shut'))) {
-      const w = p.wide ??= p.el.querySelector('b').offsetWidth + 6,
-        me = taken.find(q => Math.abs((q[0] + q[2]) / 2 - x) < 1 && Math.abs((q[1] + q[3]) / 2 - y) < 1),
-        room = r => r[0] > 4 && r[2] < free[0] + free[2] + 4 && !taken.some(q => q !== me && q[0] < r[2] && q[2] > r[0] && q[1] < r[3] && q[3] > r[1]),
-        R = [x + 14, y - 12, x + w, y + 12], L = [x - w, y - 12, x - 14, y + 12], T = [x - w / 2 + 8, y - 43, x + w / 2 - 8, y - 20],
-        right = p === pick ? R[2] < edge[0] - 4 : room(R), left = !right && (p === pick || room(L)), over = !right && !left && room(T),
-        ok = right || left || over;
-      if (ok) taken.push(left ? L : over ? T : R);
+    const shut = p => p.m.every(q => look(q) === 'shut'),
+      taken = box.map(([p, x, y]) => { const r = p.m.length > 1 ? 22 : shut(p) ? 16 : 19; return [x - r, y - r, x + r, y + r]; });
+    taken.push([bar.left, bar.top, bar.right, bar.bottom], [tools.left, tools.top, tools.right, tools.bottom]);
+    for (const [p, x, y] of [...box].sort((a, b) => (b[0] === pick) - (a[0] === pick) || shut(a[0]) - shut(b[0]))) {
+      const B = p.el.querySelector('b'), me = taken.find(q => Math.abs((q[0] + q[2]) / 2 - x) < 1 && Math.abs((q[1] + q[3]) / 2 - y) < 1),
+        room = r => r[0] > 4 && r[2] < free[0] + free[2] + 4 && !taken.some(q => q !== me && q[0] < r[2] && q[2] > r[0] && q[1] < r[3] && q[3] > r[1]);
+      p.wide ??= p.says.map(t => { B.textContent = t; return B.offsetWidth + 6; });
+      let ok, right, left, over, box, i = -1;
+      while (!ok && ++i < p.says.length) {      // a group says all its names, or else the first and how many more
+        const w = p.wide[i], R = [x + 14, y - 12, x + w, y + 12], L = [x - w, y - 12, x - 14, y + 12], T = [x - w / 2 + 8, y - 43, x + w / 2 - 8, y - 20];
+        right = p === pick ? R[2] < edge[0] - 4 : room(R); left = !right && (p === pick || room(L)); over = !right && !left && room(T);
+        ok = right || left || over; box = left ? L : over ? T : R;
+      }
+      const says = p.says[Math.min(i, p.says.length - 1)];
+      if (B.textContent !== says) B.textContent = says;
+      if (ok) taken.push(box);
       p.el.classList.toggle('bare', !ok); p.el.classList.toggle('left', left); p.el.classList.toggle('over', over);
     }
     t++;
@@ -111,7 +139,12 @@
   /** Puts the panel away altogether, or brings it back. What it would show stands on the button that is left. */
   function fold(y, quiet) {
     folded = y; $('atlas').classList.toggle('fold', y); $('ashow').hidden = !y;
-    if (!quiet) $(y ? 'ashow' : 'ashut').focus({ preventScroll: true });
+    if (quiet) return;
+    $(y ? 'ashow' : 'ashut').focus({ preventScroll: true });
+    setTimeout(() => {      // Europe fits itself into the new room, unless somebody has moved the map
+      const V = W?.V;
+      if (on && nest && !fly && !hold && Math.hypot(V.x - nest.x, V.y - nest.y) < V.s * .02 && Math.abs(V.s / nest.s - 1) < .02) { free = zone(); go(VIEW.europe()); }
+    }, 430);
   }
   /** Close to a place the button at the top left leads back to all of them, further out it leaves the map. */
   function level(now) {
@@ -121,9 +154,11 @@
   }
   function back() { if (performance.now() - since < 350) return; if (!deep) return close(); pick ? choose(null) : go(VIEW.europe()); level(false); }
   const count = () => P.filter(p => window.Places.open(G, p)).length;
+  /** Home first, then the parts of Europe, and the other side of the ocean at the end. */
+  const far = a => P.some(p => window.Places.area(p) === a && (p.lon < -30 || p.lon > 60)) ? 1 : 0;
   function list() {
     const el = $('apanel'); el.className = 'pan all'; el.setAttribute('aria-label', tr`All destinations`);
-    $('abody').innerHTML = `<h3>${tr`${count()} of ${P.length} destinations open`}</h3><div id="alist">${P.map((p, i) => { const k = look(p), q = window.Places.goal(G, p); return `<button data-i="${i}" class="${k}"><i class="disc">${glyph(p)}</i><span><b>${p.name}</b><small>${p.land}</small></span>${k === 'shut' ? `<em><small>${q.text}</small>${bar(q)}</em>` : dots(p.level)}</button>`; }).join('')}</div>`;
+    $('abody').innerHTML = `<h3>${tr`${count()} of ${P.length} destinations open`}</h3><div id="alist">${[...new Set(P.map(window.Places.area))].sort((a, b) => far(a) - far(b)).map(a => `<h4>${a}</h4>${P.map((p, i) => { if (window.Places.area(p) !== a) return ''; const k = look(p), q = window.Places.goal(G, p); return `<button data-i="${i}" class="${k}"><i class="disc">${glyph(p)}</i><span><b>${p.name}</b><small>${p.land}</small></span>${k === 'shut' ? `<em><small>${q.text}</small>${bar(q)}</em>` : dots(p.level)}</button>`; }).join('')}`).join('')}</div>`;
     $('abody').scrollTop = 0;
   }
   function info() {
@@ -157,18 +192,27 @@
   const span = A => { const a = Math.sqrt(A); return Math.max(.847222 * 1.07 / a, .454208 * 1.16 * a); };
   const VIEW = {
     world: () => { const a = shape(), b = W.man.world.box; return { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, s: span(a * a), tilt: .17, yaw: 0 }; },
-    europe: () => { const a = shape(); return { x: W.mx(12), y: W.my(47.4), s: clamp(Math.max(.070 / a, .096 * a), .06, .2), yaw: 0 }; },
+    /** As close as these places allow: room for the markers above them, for the names and for the buttons at the left. */
+    round: (A, least) => {
+      const z = free || zone(), a = shape(), X = A.map(p => p.x), Y = A.map(p => p.y), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y),
+        top = z[1] < 20 ? 96 : 74, side = clamp(z[2] * .17, 56, 90), k = Math.min(Math.max(120, z[2] - side - 44) / (x1 - x0 || 1e-6), Math.max(90, z[3] - top - 22) / (y1 - y0 || 1e-6)),
+        s = Math.max(z[2] / k / a, least);
+      return { x: (x0 + x1) / 2 - (side - 44) / 2 / k, y: (y0 + y1) / 2 - (top - 22) / 2 / k, s, yaw: 0 };
+    },
+    europe: () => { const v = VIEW.round(P.filter(near), .06); return { ...v, s: Math.min(v.s, .2, .165 * shape()), all: true }; },      // on a tall screen the edges stay outside, else the sea and the ice would fill it
+    group: g => { const v = VIEW.round(g.m, 0); return { ...v, s: Math.min(Math.max(v.s, finest(v.x, v.y)), W.V.s * .7) }; },
     place: p => {
-      const b = W.man[p.id].box, w = b[2] - b[0], a = shape();
+      const b = W.man[p.id].box, w = b[2] - b[0], a = shape(), lead = p.lead ?? .55;
       return {
-        x: lerp((b[0] + b[2]) / 2, p.sx, .55), y: lerp((b[1] + b[3]) / 2, p.sy, .55), s: w * (p.wide3 || .56) * clamp(1 / a, .85, 1.25),
+        x: lerp((b[0] + b[2]) / 2, p.sx, lead), y: lerp((b[1] + b[3]) / 2, p.sy, lead), s: w * (p.wide3 || .56) * clamp(1 / a, .85, 1.25),
         yaw: (p.turn || 0) * D
       };
     }
   };
   const ease = k => k < .5 ? 4 * k * k * k : 1 - (2 - 2 * k) ** 3 / 2;
+  let nest = null;      // the last view of all Europe
   function go(to, calm = 0) {
-    const V = W.V, w = W.way({ x: V.x, y: V.y, s: V.s }, to); user.vx = user.vy = user.zoom = 0; user.yaw = 0; hold = null;
+    const V = W.V, w = W.way({ x: V.x, y: V.y, s: V.s }, to); user.vx = user.vy = user.zoom = 0; user.yaw = 0; hold = null; nest = to.all ? to : null;
     if (RM) {
       Object.assign(V, { x: to.x, y: to.y, s: to.s, yaw: to.yaw || 0, tilt: to.tilt ?? W.lean(to.s) }); user.tilt = 0;
       fly = null; user.calm = 9;
@@ -202,13 +246,13 @@
   let hold = null; const F = new Map();
   /** How far the map may be turned: any way close up, not at all from Europe outward, where north stays up. 1 to 0. */
   const loose = () => clamp(Math.log(.035 / W.V.s) / Math.log(3.5), 0, 1);
-  const finest = () => {
-    const V = W.V; let m = .034;
+  const finest = (x = W.V.x, y = W.V.y) => {
+    let m = .034;
     for (const p of P) {
       const w = W.man[p.id + '-w'], n = W.man[p.id];
-      if (!w || !W.inside({ m: w }, V.x, V.y, .06)) continue;
+      if (!w || !W.inside({ m: w }, x, y, .06)) continue;
       m = Math.min(m, (w.box[2] - w.box[0]) * .30);
-      if (W.inside({ m: n }, V.x, V.y, .04)) m = Math.min(m, (n.box[2] - n.box[0]) * .20);
+      if (W.inside({ m: n }, x, y, .04)) m = Math.min(m, (n.box[2] - n.box[0]) * .20);
     }
     return m;
   };
@@ -264,7 +308,7 @@
       user.zy = e.clientY;
     }, { passive: false });
     // a finger that comes down on a marker can still drag or pinch: the view takes it, and a tap finds the marker again
-    const press = b => b.id === 'amany' ? go(VIEW.europe()) : choose(P[+b.dataset.i]);
+    const press = b => { const g = flock.old.get(b.dataset.g); if (!g) return b.dataset.i && choose(P[+b.dataset.i]); go(flock.far ? VIEW.europe() : VIEW.group(g)); };
     $('apins').addEventListener('pointerdown', e => { e.preventDefault(); v.onpointerdown(e); });
     $('apins').addEventListener('click', e => { const b = e.target.closest('.ap'); if (b) press(b); });
     $('ain').onclick = () => zoomTo(.55); $('aout').onclick = () => zoomTo(1.8);
@@ -289,6 +333,7 @@
     $('abody').addEventListener('pointerover', e => {
       const b = e.target.closest('#alist [data-i]');
       P.forEach((p, i) => p.el?.classList.toggle('hot', !!b && +b.dataset.i === i));
+      for (const g of flock.old.values()) g.el.classList.toggle('hot', !!b && g.m.includes(P[+b.dataset.i]));
     });
   }
   function stopFly() { fly = null; user.tilt = W.V.tilt - W.lean(W.V.s); user.at = null; user.base = W.V.yaw; }
@@ -343,7 +388,7 @@
     for (const p of A) { p.el.classList.add('new'); setTimeout(() => p.el.classList.remove('new'), 2600); }
     if (A.length) {
       const e = $('anews');
-      e.textContent = A.length === 1 ? tr`${A[0].name} is open` : tr`New places are open: ${A.map(p => p.name).join(', ')}`;
+      e.textContent = A.length === 1 ? tr`${A[0].name} is open` : A.length > 5 ? tr`New places are open: ${A.length}` : tr`New places are open: ${A.map(p => p.name).join(', ')}`;
       e.hidden = false; clearTimeout(e.tm);
       e.tm = setTimeout(() => { e.hidden = true; }, 5200);
     }

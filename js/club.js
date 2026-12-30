@@ -28,7 +28,7 @@
   /** Performance class, as old sailing registers had it. */
   function grade() {
     const G = game.log.filter(L => !L.q), wins = G.filter(L => place(L) === 1 && L.l !== 0), venues = new Set(wins.map(L => L.r)).size;
-    return venues === window.RACES.length
+    return venues >= 22
       ? tr`Master`
       : wins.length >= 5 ? 'I.' : G.length >= 5 && G.some(L => place(L) < 3) ? 'II.' : G.length ? 'III.' : tr`None yet`;
   }
@@ -85,7 +85,7 @@
         return { n, k: p.length, w: p.filter(x => x === 1).length, s: p.reduce((a, b) => a + b, 0) };
       }).filter(r => r.k).sort((a, b) => a.s / a.k - b.s / b.k || b.w - a.w);
       return `<p>${tr`Low points: 1 for a win, 2 for second and so on. The lowest average leads.`}</p>${table([[tr`Rank`, 'n'], [tr`Sail no.`, 'n w'], [tr`Sailor`, ''], [tr`Races#count`, 'n'], [tr`Wins`, 'n'], [tr`Points`, 'n w'], [tr`Average`, 'n']], G.length ? R.map((r, i) => `<tr${r.n === 'You' ? ' class="me"' : ''}><td class="n">${i + 1}.</td><td class="n w">${esc(num[r.n])}</td><td>${r.n === 'You' ? esc(name()) : r.n}</td><td class="n">${r.k}</td><td class="n">${r.w}</td><td class="n w">${r.s}</td><td class="n">${window.num(r.s / r.k, 2)}</td></tr>`) : [], tr`The ranking opens after your first finished race.`)}
-      <h4>${tr`Performance class`}</h4><table><tbody>${[['III.', tr`One finished race`], ['II.', tr`Five finished races, at least one in the top two`], ['I.', tr`Five wins`], [tr`Master`, tr`A win at every regatta`]].map(([k, v]) => `<tr${k === grade() ? ' class="me"' : ''}><td>${k}</td><td>${v}</td></tr>`).join('')}</tbody></table>`;
+      <h4>${tr`Performance class`}</h4><table><tbody>${[['III.', tr`One finished race`], ['II.', tr`Five finished races, at least one in the top two`], ['I.', tr`Five wins`], [tr`Master`, tr`A win at ${22} different regattas`]].map(([k, v]) => `<tr${k === grade() ? ' class="me"' : ''}><td>${k}</td><td>${v}</td></tr>`).join('')}</tbody></table>`;
     },
     records() {
       return table([
@@ -213,7 +213,7 @@
     }
   };
   const OFF = `<p>${tr`The online register is not connected yet. Accounts, players and clubs open as soon as it is.`}</p>`,
-    SCORING = tr`Your best place at each regatta counts: 10 points for a win, then 7, 5, 3, 2 and 1. Easy rivals give half. The club race does not count.`,
+    SCORING = tr`Your best place at each regatta counts: 10 points for a win, then 7, 5, 3, 2 and 1. Easy rivals give half. Your ${O.COUNT} best regattas are added up, without the club race.`,
     FAIR = tr`This is a friendly ranking: every player's own device reports the results, and nobody checks them.`;
   const ranked = p => p.rank ? `${p.rank}.` : `> ${O.MOST}.`;
   const sail = p => `${esc(p.nat)} ${esc(p.num || '218604')}`.trim(), mine = p => O.user && p.uid === O.user.uid ? ' class="me"' : '',
