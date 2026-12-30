@@ -419,6 +419,18 @@
     simple(on) {
       const F = this.few; if (!F || F.on === on) return; F.on = on; for (const [m] of F.parts) m.visible = on; for (const o of F.hide) o.visible = !on; for (const [o, full, few] of F.swaps) o.geometry = on ? few : full;
     }
+    /** The player's own best race (js/ghost.js): a boat one can see through, without a shadow or a wake. */
+    ghostly() {
+      this.simple(true); const seen = new Map(), white = new THREE.Color(0xdff1f7), mine = new Set(this.cloth.map(q => q[0]));
+      this.g.traverse(o => {
+        if (!o.material) return; o.castShadow = o.receiveShadow = false; let m = seen.get(o.material); if (!m) {
+          const was = o.material; m = mine.has(was) || Object.prototype.hasOwnProperty.call(was, 'onBeforeCompile') ? was : was.clone();      // cloth and sailor belong to this boat alone
+          if (m.color) m.color.lerp(white, .55); m.transparent = true; m.opacity = .42; seen.set(was, m); } o.material = m;
+      });
+      this.pale = [...seen.values()]; this.wake.mesh.visible = false;
+    }
+    /** How much of a ghost is seen: 0 to 1. */
+    faint(v) { for (const m of this.pale) m.opacity = .42 * v; }
     /** Gear from the chandlery (js/shop.js): one colour for each kind. Whatever is not named is the gear the boat came with. */
     wear(kit) {
       const o = this.opt, k = o.kit = kit || {}; if (!this.gear) {

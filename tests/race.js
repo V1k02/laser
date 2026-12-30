@@ -2,12 +2,12 @@
 // BOATS=4 to 10 and LEVEL=0 to 2 pick the fleet (4 boats of the medium level otherwise). RIG=4, 6 (default) or 7 picks the sail. BLIND=1: "you" keeps clear of nobody. Every boat must finish, and must have done every turn it owed; one rival in a race may run out of time.
 const P = require('../js/physics.js'); const rig = process.env.RIG || '6';
 globalThis.window = globalThis; window.Phys = P; globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {};
-for (const f of ['i18n', 'keys', 'targets', 'races', 'tactics', 'rules', 'shop', 'fleet', 'game']) require(`../js/${f}.js`); window.Care = require('../js/care.js');
+for (const f of ['i18n', 'keys', 'targets', 'races', 'tactics', 'rules', 'fleet', 'season', 'week', 'ghost', 'shop', 'game']) require(`../js/${f}.js`); window.Care = require('../js/care.js');
 const ids = !process.argv[2] || process.argv[2] === 'all' ? RACES.map(r => r.id) : [process.argv[2]]; let bad = 0;
 for (const id of ids) {
   const V = RACES.find(r => r.id === id), C = window.COURSE = COURSES[id], kn = +process.argv[3] || V.kn || 12, wind = new P.Wind(kn, 0); wind.gust = V.gust; wind.chop = V.chop; wind.t = 20; wind.plan = Tactics.plan(V, +process.argv[4] || 20); wind.plan.gun = 60; const sea = new P.Sea(wind);
   const rivals = Array.from({ length: (+process.env.BOATS || 4) - 1 }, (_, i) => new Rival(i, wind, rig, +(process.env.LEVEL ?? 1), V.tough)), me = new P.Boat({ rig, x: waiting(wind)[0], z: waiting(wind)[1], heading: -60 * P.D }); me.settle(0); const said = [];
-  const g = Object.assign(Object.create(Game.prototype), { me, rivals, wind, sea, assist: { coach: process.env.COACH !== '0' }, bests: {}, log: [], stars: {}, gain: {}, have: {}, wallet: 'test', care: Care.tidy(), save() {}, race: { C, t: -40, leg: 0, ok: false, done: 0, order: [] }, say(t) { said.push(t); }, floats: C.floats.map(f => ({ x: f.p[0], z: f.p[1] })), launch: { x: 40, z: 0 } });
+  const g = Object.assign(Object.create(Game.prototype), { me, rivals, wind, sea, assist: { coach: process.env.COACH !== '0' }, bests: {}, log: [], stars: {}, gain: {}, have: {}, week: {}, badges: {}, cups: [], play: {}, trip: { m: 0, v: 0 }, wallet: 'test', care: Care.tidy(), save() {}, race: { C, how: { level: 1, boats: 4, kn, seed: 20 }, fouls: 0, swims: 0, t: -40, leg: 0, ok: false, done: 0, order: [] }, say(t) { said.push(t); }, floats: C.floats.map(f => ({ x: f.p[0], z: f.p[1] })), launch: { x: 40, z: 0 } });
   wind.boats = [me, ...rivals.map(r => r.b)]; let late = 0; const N0 = rivals.length + 1, log = Array.from({ length: N0 }, () => []), caps = Array(N0).fill(0), legs = Array(N0).fill(0), h = 1 / 120, all = [[me, g.race, 'You'], ...rivals.map(r => [r.b, r, r.name])]; let give = 0, soft = false;
   for (let i = 0; i < 120 * 1300 && !all.every(a => a[1].done || a[1].dnf); i++) {
     wind.step(h); sea.step(h);

@@ -52,21 +52,32 @@
 
   /* ---------- the choice before a race ---------- */
   const seg = (k, name, opts, now) => `<div class="seg" role="radiogroup" aria-label="${name}"><span>${name}</span><div>${opts.map(([v, n]) => `<button role="radio" data-k="${k}" data-v="${v}" aria-checked="${v === now}">${n}</button>`).join('')}</div></div>`;
-  let many = 1;                                                     // races to sail: one, or a championship
+  let many = 1, ghost = 0;                                          // races to sail: one, or a championship. ghost: against the player's own best race
+  const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  /** What the race in the preview is sailed with: the next one of a championship, the race of the week, the one the ghost sailed, or a new one. */
+  function plan(g, V, week) {
+    const C = !week && cupOf(g, V.id); if (C) return next(C); if (week) return week.how;
+    const q = ghost && window.Ghost.get(g.bestKey(V.id)); if (q) return { level: q.l, boats: q.b, kn: q.kn, seed: q.seed, ghost: 1, fixed: true };
+    return { ...fleet(g, V), kn: V.kn || Math.round(g.wind.mean * KN), seed: g.seedOf(V) };
+  }
   /** Draws it for regatta V. When a championship is under way here, it says where the player is in it instead. */
-  function choice(g, V) {
-    const C = cupOf(g, V.id), F = C || fleet(g, V), L = window.Fleet.LEVELS, other = cupOf(g);
-    $('bfleet').innerHTML = C ? `<p><b>${word(C)}</b></p>${C.races.length ? sheet(C) : ''}<p>${tr`${C.boats} boats, rivals: ${L[C.level].name.toLowerCase()}`}</p><button data-quit="1">${tr`Give up this championship`}</button>`
-      : seg('level', tr`Rivals`, L.map(q => [q.id, q.name]), F.level) + seg('boats', tr`Boats#count`, window.Fleet.SIZES.map(n => [n, n]), F.boats) + seg('many', tr`Races#series`, window.Fleet.SERIES.map(n => [n, n]), many)
+  function choice(g, V, week) {
+    const C = !week && cupOf(g, V.id), F = C || fleet(g, V), L = window.Fleet.LEVELS, other = cupOf(g), q = window.Ghost.get(week ? window.Week.key(week.n) : g.bestKey(V.id)), crew = H => tr`${H.boats} boats, rivals: ${L[H.level].name.toLowerCase()}`;
+    const pale = `<div class="seg" role="radiogroup" aria-label="${tr`Ghost of your best race`}"><span>${tr`Ghost of your best race`}</span><div>${[[0, tr`Off`], [1, tr`On`]].map(([v, n]) => `<button role="radio" data-k="ghost" data-v="${v}" aria-checked="${v === ghost}">${n}</button>`).join('')}</div></div>`;
+    if (week) { $('bfleet').innerHTML = `<p><b>${tr`Race of the week`}, ${window.Week.span(week.n)}</b></p><p>${tr`Everybody sails it in the same wind, in the ILCA 6 and with the same rivals. Try as often as you like: your best time counts.`} ${crew(week.how)}. ${q ? tr`Your boat from your best try, ${mmss(q.t)}, sails along as a ghost.` : ''}</p>`; $('bgo').textContent = tr`Start race`; return; }
+    if (!C && q && ghost && many === 1) { $('bfleet').innerHTML = `${pale}<p>${tr`The race of ${new Date(q.d).toLocaleDateString(window.LANG?.now === 'sk' ? 'sk-SK' : 'en-GB')} once more, with the same wind and the same rivals. The half see-through boat is you: ${mmss(q.t)}.`} ${crew({ level: q.l, boats: q.b })}.</p>`; $('bgo').textContent = tr`Start race`; return; }
+    $('bfleet').innerHTML = C ? `<p><b>${word(C)}</b></p>${C.races.length ? sheet(C) : ''}<p>${crew(C)}</p><button data-quit="1">${tr`Give up this championship`}</button>`
+      : (q && many === 1 ? pale : '') + seg('level', tr`Rivals`, L.map(q => [q.id, q.name]), F.level) + seg('boats', tr`Boats#count`, window.Fleet.SIZES.map(n => [n, n]), F.boats) + seg('many', tr`Races#series`, window.Fleet.SERIES.map(n => [n, n]), many)
         + (many > 1 ? `<p>${many >= window.Fleet.DROP ? tr`A championship: the places of all races are added up, and the fewest points win. The worst race does not count.` : tr`A championship: the places of all races are added up, and the fewest points win.`} ${tr`You can stop after any race and go on another day.`}${other ? ` ${tr`It replaces the one you started at ${raceOf(other.r).name}.`}` : ''}</p>` : '');
     $('bgo').textContent = C ? tr`Start race ${C.races.length + 1} of ${C.n}` : many > 1 ? tr`Start championship` : tr`Start race`;
   }
   function pick(g, V, b) {
     if (b.dataset.quit) { if (b.dataset.sure) { delete g.play.cup; many = 1; g.save(true); g.openBrief(V.id); } else { b.dataset.sure = 1; b.textContent = tr`Really? The races sailed stay in your results`; } return; }
-    const k = b.dataset.k, v = +b.dataset.v; if (k === 'many') many = v; else g.play[k] = v; g.save(true); choice(g, V); $('bfleet').querySelector(`[data-k="${k}"][data-v="${v}"]`)?.focus({ preventScroll: true }); if (k === 'boats') g.muster(window.Places?.BY[V.at], v - 1);
+    const k = b.dataset.k, v = +b.dataset.v; if (k === 'ghost') { ghost = v; g.openBrief(V.id); $('bfleet').querySelector(`[data-k="ghost"][data-v="${v}"]`)?.focus({ preventScroll: true }); return; }
+    if (k === 'many') many = v; else g.play[k] = v; g.save(true); choice(g, V); Object.assign(g.pick.how, fleet(g, V)); $('bfleet').querySelector(`[data-k="${k}"][data-v="${v}"]`)?.focus({ preventScroll: true }); if (k === 'boats') g.muster(window.Places?.BY[V.at], v - 1);
   }
   /** Start pressed: what startRace needs to know. */
-  function go(g, V, kn, seed) { const C = cupOf(g, V.id) || (many > 1 ? begin(g, V.id, many) : null); many = 1; return C ? next(C) : { ...fleet(g, V), kn, seed }; }
+  function go(g, V, how) { if (how.week !== undefined) return how; const C = cupOf(g, V.id) || (many > 1 ? begin(g, V.id, many) : null); many = 1; ghost = 0; return C ? next(C) : how; }
   /** The button at the top of the list of races. */
   function resume(g) { const C = cupOf(g), el = $('cupgo'); el.hidden = !C; if (C) { el.textContent = tr`Go on with the championship: ${raceOf(C.r).name}, race ${C.races.length + 1} of ${C.n}`; el.dataset.race = C.r; } }
 
@@ -74,7 +85,7 @@
   function tidy(list) { return (Array.isArray(list) ? list : []).filter(q => q && raceOf(q.r) && q.p > 0 && q.p <= 10 && [3, 5].includes(q.n) && q.d > 0).map(q => ({ r: q.r, c: ['4', '6', '7'].includes(q.c) ? q.c : '6', d: +q.d, n: q.n, b: +q.b || 4, l: clamp(+q.l || 0, 0, 2), p: q.p, s: +q.s || 0 })).sort((a, b) => a.d - b.d).slice(-200); }
   function tidyPlay(p) {
     const o = p && typeof p === 'object' && !Array.isArray(p) ? p : {}, out = {}; if ([0, 1, 2].includes(o.level)) out.level = o.level; if (window.Fleet.SIZES.includes(o.boats)) out.boats = o.boats;
-    const C = o.cup; if (C && raceOf(C.r) && Array.isArray(C.races) && Array.isArray(C.kn) && Array.isArray(C.seed) && C.races.length < C.n && C.kn.length === C.n && window.Fleet.SIZES.includes(C.boats)) out.cup = C; return out;
+    const C = o.cup; if (C && raceOf(C.r) && Array.isArray(C.races) && Array.isArray(C.kn) && Array.isArray(C.seed) && C.races.length < C.n && C.kn.length === C.n && window.Fleet.SIZES.includes(C.boats)) out.cup = C; if (Array.isArray(o.way) && o.way.length === 2 && o.way.every(Number.isFinite)) out.way = o.way; return out;
   }
-  window.Season = { fleet, begin, next, add, pays, stand, word, sheet, choice, pick, go, resume, tidy, tidyPlay, nth, PAYS };
+  window.Season = { fleet, plan, begin, next, add, pays, stand, word, sheet, choice, pick, go, resume, tidy, tidyPlay, nth, PAYS };
 })();

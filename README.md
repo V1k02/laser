@@ -82,6 +82,14 @@ Before a race you choose how strong the others are (easy, medium or strong), how
 
 A championship is scored as in the racing rules: the place is the number of points, whoever does not finish a race properly gets one more than there are boats, the fewest points win, and from four races on everybody's worst one is crossed out. Every race has its own wind. You can stop after any race and go on another day. Finished championships are listed in the results.
 
+## The ghost, the race of the week and badges
+
+Your best race on each course is kept in the browser. Switch on "Ghost of your best race" before a race and it is sailed again beside you, half see-through, in the same wind and against the same rivals. At every mark you hear how many seconds you are ahead or behind. The ghost touches nobody and takes nobody's wind.
+
+Every Monday a new race of the week starts: the same regatta, wind and rivals for everybody, in the ILCA 6 and with a boat in good order. You may try as often as you like, and the best time counts. The club page lists everyone who is logged in. Beside it stand three goals for the week, each worth 40 coins and all three 60 more.
+
+Badges show what you can do on the water, from the first win to a race at every regatta. They cannot be bought. Five of them bring something that has no price in the shop, such as the gold cap of a champion.
+
 ## Penalties, wind and the replay
 
 An umpire watches every race. Breaking a right-of-way rule costs two penalty turns and touching a mark costs one; a turn is a tack and a gybe, both turning the same way. A boat that finishes with turns still to do is disqualified, unless it does them within 45 seconds and crosses the line again. Settings can switch the penalties off, except online, where every player's game judges that player's own boat.
@@ -163,6 +171,8 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - `js/game.js`: input, instruments, trim coach, race flow and rivals.
 - `js/fleet.js`: the nine rivals, how well they sail at each level, and the points of a series.
 - `js/season.js`: the choice before a race, and championships from the first race to the table.
+- `js/ghost.js`: the player's best race on each course, written down twice a second, kept in the browser and sailed again.
+- `js/week.js`: the race of the week, the goals and the badges. All of it follows from the date, so nothing has to be fetched.
 - `js/helm.js`: the steering dial of phones and tablets.
 - `js/arrange.js`: the player's own layout and its editor. Until something is moved the style sheet places everything (`body` without the class `laid`); after that each piece is fixed at its distance from the nearest edges. A new piece of the sailing screen needs a line in the list at the top and a place in the `.laid` rules of `index.html`.
 - `js/i18n.js`: the two languages. Any text shown to the player is written as ``tr`Gust in ${n}` `` and looked up in `js/sk.js`; a word that needs two translations carries a note, as in ``tr`Tack#corner` ``. EN / SK on the main menu switches, and the choice is remembered in the browser.
@@ -230,6 +240,7 @@ node tests/school.js              # sails every training level
 node tests/race.js garda         # one regatta: three rivals, and a boat that only follows the arrows (no name runs all)
 BOATS=10 LEVEL=2 node tests/race.js garda   # the same with a bigger fleet and strong rivals (0 easy, 1 medium)
 node tests/cup.js                # rivals and championships: levels, points, the race left out, ties, coins
+node tests/week.js               # race of the week, goals, badges, and the ghost sails the same way again
 RIG=7 node tests/helm.js         # the same with another sail: 4, 6 (default) or 7; works for every test above
 node tests/replay.js             # a recorded race: the gains and losses add up to the gap at the finish
 node tests/steer.js 8123 en      # steering with a thumb: real touches on a phone and a tablet, and that nothing covers the dial (needs Playwright, and a web server on that port)

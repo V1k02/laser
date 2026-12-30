@@ -54,7 +54,7 @@
     else { n = best(0); text = of === 1 ? tr`Win a regatta` : tr`Win ${of} different regattas`; }
     return { n: Math.min(n, of), of, text, done: n >= of, k: q.k };
   }
-  const bought = (g, p) => own(g.have, 'place-' + p.id), been = (g, p) => races(p.id).some(R => (g.log || []).some(L => L.r === R.id) || Object.keys(g.bests || {}).some(k => k === R.id || k.startsWith(R.id + '/')));
+  const bought = (g, p) => own(g.have, 'place-' + p.id), been = (g, p) => races(p.id).some(R => (g.log || []).some(L => L.r === R.id && L.w === undefined) || Object.keys(g.bests || {}).some(k => k === R.id || k.startsWith(R.id + '/')));
   const open = (g, p) => !p.need || bought(g, p) || been(g, p) || goal(g, p).done;
   /** Pays for a place. */
   function buy(g, p) { if (open(g, p) || window.Shop.purse(g) < p.price) return false; g.have['place-' + p.id] = p.price; g.save(); return true; }

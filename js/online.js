@@ -16,14 +16,14 @@
   /** The part of the game that belongs to the player, always written the same way so that two copies can be compared. */
   function pack(g) {
     const { photo, look, ...profile } = obj(g.profile);
-    return { profile: sorted(profile), log: (Array.isArray(g.log) ? g.log : []).filter(L => L && Array.isArray(L.o) && L.o.includes('You')).sort((a, b) => a.d - b.d).slice(-1000), stars: sorted(obj(g.stars)), bests: sorted(obj(g.bests)), gain: sorted(coins(g.gain)), have: sorted(coins(g.have)), trip: { m: Math.round((+obj(g.trip).m || 0) / 10) * 10, v: +obj(g.trip).v || 0 }, care: window.Care.tidy(g.care), cups: window.Season.tidy(g.cups) };
+    return { profile: sorted(profile), log: (Array.isArray(g.log) ? g.log : []).filter(L => L && Array.isArray(L.o) && L.o.includes('You')).sort((a, b) => a.d - b.d).slice(-1000), stars: sorted(obj(g.stars)), bests: sorted(obj(g.bests)), gain: sorted(coins(g.gain)), have: sorted(coins(g.have)), trip: { m: Math.round((+obj(g.trip).m || 0) / 10) * 10, v: +obj(g.trip).v || 0 }, care: window.Care.tidy(g.care), cups: window.Season.tidy(g.cups), week: window.Week.tidy(g.week), badges: window.Week.tidyBadges(g.badges) };
   }
   /** Two copies of the same player, from two devices: nothing that was sailed is lost, and the newer details win. */
   function merge(a, b) {
     a = pack(a); b = pack(b); const newer = (b.profile.at || 0) > (a.profile.at || 0) || (!a.profile.at && !a.profile.name) ? b.profile : a.profile, log = new Map([...b.log, ...a.log].map(L => [L.d + L.r, L])), cups = new Map([...b.cups, ...a.cups].map(q => [q.d + q.r, q])), stars = { ...b.stars }, bests = { ...b.bests }, gain = { ...b.gain }, have = { ...b.have };
     for (const k in a.stars) stars[k] = Math.max(stars[k] || 0, a.stars[k]); for (const k in a.bests) bests[k] = Math.min(bests[k] || Infinity, a.bests[k]);
     for (const k in a.gain) gain[k] = Math.max(gain[k] || 0, a.gain[k]); for (const k in a.have) have[k] = Math.max(have[k] || 0, a.have[k]);      // coins of online races, one total per device, and what was bought (js/shop.js)
-    return pack({ profile: newer, log: [...log.values()], stars, bests, gain, have, trip: { m: Math.max(a.trip.m, b.trip.m), v: Math.max(a.trip.v, b.trip.v) }, care: window.Care.merge(a.care, b.care), cups: [...cups.values()] });
+    return pack({ profile: newer, log: [...log.values()], stars, bests, gain, have, trip: { m: Math.max(a.trip.m, b.trip.m), v: Math.max(a.trip.v, b.trip.v) }, care: window.Care.merge(a.care, b.care), cups: [...cups.values()], week: window.Week.merge(a.week, b.week), badges: window.Week.mergeBadges(a.badges, b.badges) });
   }
   /** The best place at each regatta counts. The club race does not: everyone picks their own wind there. */
   function points(log) { const best = {}; for (const L of log) if (!L.q && L.r !== 'club' && window.RACES.some(R => R.id === L.r)) best[L.r] = Math.max(best[L.r] || 0, Math.floor((POINTS[place(L)] || 0) / (L.l === 0 ? 2 : 1))); return Object.values(best).reduce((s, n) => s + n, 0); }
@@ -31,10 +31,17 @@
   const STARS = 150, OLD = [87, 54];
   /* The same goes for the regattas: rules from the time of 13 of them refuse more than 120 points and 60 best times. tight: keep to that. */
   const POINTS0 = 120, BESTS0 = 60;
+  /* The published rules let through 66 best times. The race of the week travels with them, under a name of its own (js/week.js); this week's and the last. */
+  const BESTS = 66;
+  function times(s, most) {
+    const W = window.Week, n = W.now(), now = [n, n - 1].filter(k => s.week[k] && s.week[k].t).map(k => [W.key(k), s.week[k].t]); return Object.fromEntries([...now, ...Object.entries(s.bests).slice(0, most - now.length)]);
+  }
+  /** Everybody who has sailed the race of week n, fastest first. */
+  const weekly = (rows, n) => rows.filter(r => r.bests[window.Week.key(n)] > 60).map(r => ({ ...r, t: r.bests[window.Week.key(n)] })).sort((a, b) => a.t - b.t || a.name.localeCompare(b.name)).map((r, i) => ({ ...r, rank: i + 1 }));
   function card(g, most = STARS, tight) {
     const s = pack(g), p = s.profile, G = s.log, n = k => G.filter(L => place(L) === k).length, club = clubId(p.club) ? tidy(p.club, 40) : '';
     return { name: tidy(p.name, 40) || 'Unnamed sailor', nat: String(p.nat || '').replace(/[^A-Z]/g, '').slice(0, 3), num: String(p.num || '').replace(/\D/g, '').slice(0, 6), club, clubId: clubId(club), motto: tidy(p.motto, 120), rig: ['4', '6', '7'].includes(p.rig) ? p.rig : '6',
-      races: G.length, wins: n(1), seconds: n(2), thirds: n(3), points: tight ? Math.min(POINTS0, points(G)) : points(G), stars: Math.min(most, window.LEVELS.reduce((t, L) => t + (s.stars[L.id] || 0), 0)), bests: tight ? Object.fromEntries(Object.entries(s.bests).slice(0, BESTS0)) : s.bests, last: G.slice(-5).reverse().map(L => ({ r: L.r, c: L.c || '7', d: L.d, t: L.t, k: L.k, p: place(L) })) };
+      races: G.length, wins: n(1), seconds: n(2), thirds: n(3), points: tight ? Math.min(POINTS0, points(G)) : points(G), stars: Math.min(most, window.LEVELS.reduce((t, L) => t + (s.stars[L.id] || 0), 0)), bests: times(s, tight ? BESTS0 : BESTS), last: G.slice(-5).reverse().map(L => ({ r: L.r, c: L.c || '7', d: L.d, t: L.t, k: L.k, p: place(L) })) };
   }
   /** Other people's data: only the types expected here come through. */
   function read(uid, d) {
@@ -107,7 +114,7 @@
     },
     table() { if (!this.rows || !this.user) return null; const id = this.user.uid; return rank([...this.rows.filter(r => r.uid !== id), read(id, card(this.game))]); },
     async player(uid) { const s = await this.F.getDoc(this.F.doc(this.db, 'players', uid)); return s.exists() ? read(uid, s.data()) : null; },
-    pack, merge, card, read, rank, clubs, clubId, points, tidy, COUNTED, MOST
+    pack, merge, card, read, rank, weekly, clubs, clubId, points, tidy, COUNTED, MOST
   };
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (document.hidden && Online.user) Online.sync().catch(() => {}); });
 })();

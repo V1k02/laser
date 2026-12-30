@@ -1,6 +1,6 @@
 // node tests/coins.js   Coins and the chandlery: what sailing pays, what is left after buying, two devices, and what other players may send. Also finds the sailor's cap in the model.
 const fs = require('fs'), path = require('path'); globalThis.window = globalThis; window.Phys = require('../js/physics.js'); globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {};
-require('../js/i18n.js'); require('../js/targets.js'); require('../js/races.js'); window.LEVELS = [{ id: 'tack' }]; window.Care = require('../js/care.js'); require('../js/fleet.js'); require('../js/season.js'); require('../js/online.js'); require('../js/shop.js');
+require('../js/i18n.js'); require('../js/targets.js'); require('../js/races.js'); window.LEVELS = [{ id: 'tack' }]; window.Care = require('../js/care.js'); require('../js/fleet.js'); require('../js/season.js'); require('../js/week.js'); require('../js/online.js'); require('../js/shop.js');
 const { Shop, Online } = window; let bad = 0; const ok = (what, v, ...x) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', what, ...(v ? [] : x)); }, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const fleet = ['Tern', 'Dunlin', 'Plover'], L = (r, place, d = Math.random(), x = {}) => ({ r, c: '6', d, t: 400, k: 12, b: 0, o: [...fleet.slice(0, place - 1), 'You', ...fleet.slice(place - 1)], ...x }), G = o => ({ log: [], stars: {}, gain: {}, have: {}, profile: {}, bests: {}, wallet: 'w', ...o });
 const pay = (...log) => Shop.earned(G({ log }));
@@ -16,7 +16,7 @@ ok('a disqualified boat gets nothing', pay(L('garda', 4, 1, { q: 1 })) === 0 && 
 { const m = Online.pack({ gain: { a: -5, b: 'x', c: 1.5, d: 40, ['k'.repeat(60)]: 3 }, have: [1, 2] }); ok('damaged coins are left out', same(m.gain, { d: 40 }) && same(m.have, {})); }
 { const g = G({ have: { 'vest-navy': 120 }, profile: { kit: { vest: 'vest-navy', cap: 'cap-red', hull: 'vest-navy', suit: '__proto__' } } }); ok('only what was bought is worn', same(Shop.kit(g), { vest: 'vest-navy' }) && same(Shop.look(Shop.kit(g)), { vest: 0x1f3f6b })); }
 ok('what other players send is checked', same(Shop.clean({ vest: 'vest-navy', cap: '<b>', hull: 'cap-red', ext: 5, x: 1, constructor: 'y' }), { vest: 'vest-navy' }) && same(Shop.clean(null), {}) && same(Shop.look('x'), {}) && same(Shop.look({ vest: 'constructor' }), {}));
-{ const I = Object.values(Shop.ITEM); ok('every shelf begins with what the boat came with', Shop.SHELF.every(K => !K.all[0].price && K.all.slice(1).every(i => i.price === K.price)), 0); ok('every thing has its own name', new Set(I.map(i => i.id)).size === I.length); console.log(`     ${I.filter(i => i.price).length} things for ${I.reduce((n, i) => n + i.price, 0)} coins`); }
+{ const I = Object.values(Shop.ITEM); ok('every shelf begins with what the boat came with', Shop.SHELF.every(K => !K.all[0].price && K.all.slice(1).every(i => i.price === (i.badge ? 0 : K.price))), 0); ok('every thing has its own name', new Set(I.map(i => i.id)).size === I.length); console.log(`     ${I.filter(i => i.price).length} things for ${I.reduce((n, i) => n + i.price, 0)} coins`); }
 
 /* the cap: js/rig.js colours it by the numbers of its vertices, which change if the sailor is built again */
 (async () => {
