@@ -2215,7 +2215,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       }
     }
     /** Makes what is in these groups ready on the graphics card before it is drawn for the first time: the shaders, for the picture and for the mirror image, with or without shadows, and the pictures on it. In small pieces between the frames, so that nothing stutters; in larger ones while the player waits for it (rush). */
-    async ready(groups, shadow = this.world.light.castShadow) {
+    async ready(groups, shadow = this.world.light.castShadow, still = () => true) {      // still: false when nobody wants it any more
       this.work = (this.work || 0) + 1; try {
       const R = this.renderer, done = new Set(), pics = new Set(), mirror = this.ui.gfx === 'auto' || !!this.world.mirror;
       let t = performance.now();
@@ -2227,7 +2227,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       };
       for (const g of groups) g.traverse(o => { if (o.material) all.push(o); });
       for (const o of all) {
-        const M = [o.material].flat(),
+        if (!still()) return; const M = [o.material].flat(),
           key = [M.map(m => m.uuid), !!o.isSkinnedMesh, !!o.isInstancedMesh, !!o.instanceColor, Object.keys(o.geometry.attributes)].join();
         if (done.has(key)) continue;
         done.add(key);
@@ -2236,10 +2236,10 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       }
       const end = performance.now() + 8000;
       for (const p of [...R.info.programs]) {
-        while (!p.isReady() && performance.now() < end) await new Promise(r => setTimeout(r, 12));
-        p.getUniforms(); p.getAttributes(); await rest();
+        while (still() && !p.isReady() && performance.now() < end) await new Promise(r => setTimeout(r, 12));
+        if (!still()) return; p.getUniforms(); p.getAttributes(); await rest();
       }
-      for (const v of pics) { R.initTexture(v); await rest(); } if (!this.rush && shadow === this.world.light.castShadow) (this.prime ||= []).push(...all);
+      for (const v of pics) { if (!still()) return; R.initTexture(v); await rest(); } if (!this.rush && shadow === this.world.light.castShadow) (this.prime ||= []).push(...all);
       } finally { this.work--; }
     }
     /** The last bit happens only when something is drawn: a few of the things that are ready are drawn under the next picture, where nobody sees them, wherever they are. */
@@ -2288,12 +2288,12 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const a = this.ahead;
       if (a && a.p === p) return a.q;
       this.unscout();
-      const q = window.Shores.make(this.world, p).then(async L => { await this.ready([L.group]); return L; });
+      const n = { p, off: false }, q = n.q = window.Shores.make(this.world, p).then(async L => { await this.ready([L.group], undefined, () => !n.off); return L; });
       q.catch(() => {});
-      this.ahead = { p, q };
+      this.ahead = n;
       return q;
     }
-    unscout() { if (this.ahead) this.ahead.q.then(L => L.dispose(), () => {}); this.ahead = null; }
+    unscout() { if (this.ahead) this.ahead.off = true, this.ahead.q.then(L => L.dispose(), () => {}); this.ahead = null; }
     /** Only the boats nearest to the eye are drawn in full: a big fleet costs no more than a small one. Beyond 60 m nobody can tell, whatever the number. */
     crowd() {
       if (!this.rivals.length) return; const c = this.cam.position, zoom = this.cam.zoom * 46 / this.cam.fov, near = this.world.light.castShadow ? 3 : 2;

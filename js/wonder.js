@@ -15,7 +15,7 @@ window.Wonder = (() => {
   /** uA: how much of all this there is, 0 far out. The light of the hour, the shadows of the hills, and the mist. */
   const LIGHT = `uniform float uA, uNight, uAz, uSunT, uLam, uXg, uRing, uMist, uMl, uHaze; uniform vec3 uSunS, uSunC, uAmb, uMc, uMs, uAir, uLamp, uSkyLo, uSkyHi, uShade[${PUFFS}];
     float heave(vec2 p){ return textureLod(uN, p + uT * vec2(.0030, -.0014), 0.).r * .56 + textureLod(uN, p * 2.7 + .37 + uT * vec2(-.0018, .0042), 0.).r * .30 + textureLod(uN, p * 7.1 + .11 + uT * vec2(.0050, .0021), 1.).r * .14; }
-    float shell(vec2 q, vec2 p){ float n = heave(p), ring = smoothstep(uRing, uRing + .62, length(q) + (n - .5) * .75); return ring * uMl * (.20 + 1.6 * n) + uMist * smoothstep(.46, .74, n) * .30 * (1. - ring) - .04; }      /* how high the mist stands: a sea of clouds around the place, patches inside */
+    float shell(vec2 q, vec2 p, float sea){ float n = heave(p), ring = smoothstep(uRing, uRing + .62, length(q) + (n - .5) * .75); return ring * uMl * max(0., .20 + 1.6 * n - .95 * sea) + uMist * smoothstep(.49, .77, n - .11 * sea) * .30 * (1. - ring) - .04; }      /* how high the mist stands: a sea of clouds around the place, patches inside. sea: 0 on land, 1 out on the water, where it is broken up so that the water can be seen */
     float sunny(vec4 hz){ float t = mix(hz.r / (1.004 - hz.r), hz.g / (1.004 - hz.g), uAz) * uXg; return smoothstep(-.035, .075, uSunT - t); }
     float drift(vec2 P){ float s = 0.; for (int i = 0; i < ${PUFFS}; i++) { vec2 d = P - uShade[i].xy; s += uShade[i].z * exp(-dot(d, d) * .9); } return 1. - min(s, .62); }
     vec3 far(vec3 c, vec3 P){ return mix(c, uAir, uHaze * smoothstep(5., 24., length(P))); }`;
@@ -23,7 +23,7 @@ window.Wonder = (() => {
   const STAND = `uniform sampler2D uN, uHz; uniform float uT, uEx, uBase, uUnit, uGrow; uniform vec4 uAt, uMd, uMi; attribute vec4 aSpot; attribute vec2 aWay; ${LIGHT}
     float risen(){ vec2 q = uMd.xy + aSpot.xy * uMd.zw; float g = clamp(uGrow * 2.3 - length(q) * 1.0 - aWay.x * .30, 0., 1.); g = g <= 0. ? 0. : 1. - exp(-7. * g) * cos(g * 9.); return g * (1. - smoothstep(uRing + .02, uRing + .30, length(q))); }
     vec3 ground(){ return vec3(uAt.x + aSpot.x * uAt.z, (aSpot.z - uBase) * uEx, uAt.y + aSpot.y * uAt.w); }
-    float murk(float y){ return smoothstep(-.04, .22, shell(uMd.xy + aSpot.xy * uMd.zw, uMi.xy + aSpot.xy * uMi.zw) - y) * .85; }`;
+    float murk(float y){ return smoothstep(-.04, .22, shell(uMd.xy + aSpot.xy * uMd.zw, uMi.xy + aSpot.xy * uMi.zw, 0.) - y) * .85; }`;
   const TREE_V = `attribute vec3 color; attribute vec3 aTint; centroid varying vec3 vC; ${STAND}
     void main(){ float g = risen() * aSpot.w * uUnit, c = cos(aWay.y), s = sin(aWay.y); vec3 p = vec3(position.x * c - position.z * s, position.y, position.x * s + position.z * c), n = vec3(normal.x * c - normal.z * s, normal.y, normal.x * s + normal.z * c), w = ground() + p * g; w.x += sin(uT * 1.3 + aSpot.x * 90. + aSpot.y * 60.) * position.y * g * .035;
       float sh = sunny(texture2D(uHz, aSpot.xy)) * drift(w.xz); vec3 l = uAmb * (.55 + .45 * n.y) * 1.05 + uSunC * sh * max(0., dot(n, uSunS) * .75 + .35) * 1.25; vC = color * aTint * l; vC = mix(vC, mix(uMs, uMc, .6), murk(w.y)); vC = far(vC, w); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); gl_Position.z -= .0003 * gl_Position.w; }`;      // the land is drawn a little towards the eye (its sheets lie on each other), and so must be what stands on it
@@ -537,6 +537,13 @@ window.Wonder = (() => {
       #include <colorspace_fragment>
       }` })); sky.frustumCulled = false; sky.renderOrder = -10; sky.visible = false; scene.add(sky);
 
+    /** How much water a cloud would hide that is seen before this point of the map: 0 none, 1 much. */
+    function hides(L, x, y, r) {
+      if (!L?.ready) return 0; let s = 0;
+      for (let i = 0; i < 7; i++) s += smooth(0, 6, api.shore(L, x + (i && Math.cos(i * 1.047) * r), y + (i && Math.sin(i * 1.047) * r)));
+      return smooth(0, .4, s / 7);
+    }
+
     /* ---- every picture ---- */
     const vec = new THREE.Vector3(), mixTo = (o, c, k) => o.set(lerp(1, c[0], k), lerp(1, c[1], k), lerp(1, c[2], k));
     /** k: steps of the picture for the whole map. ex: how much too high hills are drawn. */
@@ -585,7 +592,8 @@ window.Wonder = (() => {
       for (let i = 0; i < PUFFS; i++) {
         const o = N.puff[i], X0 = ((o[0] + t * .055 + 11) % 22 + 22) % 22 - 11, Z0 = o[1] + Math.sin(t * .02 + i) * .5, wx = bx + X0 * U, wz = bz + Z0 * U,
           wy = by + (o[2] + N.peak) * U, j = c.y / Math.max(.5, c.y - wy), off = Math.hypot(c.x + (wx - c.x) * j, c.z + (wz - c.z) * j),
-          edge = smooth(11, 8.5, Math.abs(X0)), see = smooth(2.2, 4.6, off) * edge * open * A * smooth(2.5, 1.5, U);
+          sea = i % 2 || !N.salt ? hides(L, V.x + (c.x + (wx - c.x) * j) / k, V.y + (c.z + (wz - c.z) * j) / k, 1.2 * U * j / k) : 0,      // over a lake a cloud dissolves, at the coast every other one
+          edge = smooth(11, 8.5, Math.abs(X0)) * (1 - sea), see = smooth(2.2, 4.6, off) * edge * open * A * smooth(2.5, 1.5, U);
         puffs.material.uniforms.uPuff.value[i].set(wx, wy, wz, see * lerp(.95, .55, dark));
         const f = Math.min(2.2, 1 / Math.max(.2, u.uSunT.value)) * 1.1;
         u.uShade.value[i].set(wx - u.uSunS.value.x * f, wz - u.uSunS.value.z * f, .60 * edge * A * open * (1 - dark));

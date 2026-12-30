@@ -87,9 +87,9 @@ window.Globe = { start() {
         c += uLamp * (.010 + raw * .42) * smoothstep(.34, .72, texture2D(uN, vUv * 19.).r * .5 + texture2D(uN, vUv * 47.).g * .5) * uNight * uA * min(town, .8) * (1. - wet);
         float top = uMl * 1.45, L = top - max(vP.y, -.25);
         if (L > 0. && v.y < -.02 && (uMist > .01 || length(uMd.xy + vUv * uMd.zw) > uRing - .45)) {      // mist and clouds: down along the view until the top of them is met
-          vec2 q = uMd.xy + vUv * uMd.zw, p = uMi.xy + vUv * uMi.zw, up = v.xz / v.y / uAt.zw, o; float st = L / float(LAYERS), y = top, was = top, H = 0., over = top; bool met = false;
-          for (int i = 1; i <= LAYERS; i++) { y = top - st * float(i); o = up * (y - vP.y); H = shell(q + o * uMd.zw, p + o * uMi.zw); if (H > y) { float k = over / max(1e-4, over + H - y); y = mix(was, y, k); met = true; break; } was = y; over = y - H; }
-          if (met) { o = up * (y - vP.y); vec2 t = uSunS.xz / max(.2, length(uSunS.xz)) * .34 / uAt.zw; float rise = shell(q + (o + t) * uMd.zw, p + (o + t) * uMi.zw) - y, a = 1. - exp(-max(0., y - vP.y) * 4.6 / max(.35, -v.y)), l = clamp(.46 + y / max(.2, uMl) * .55 - rise * 2.6, 0., 1.); c = mix(c, mix(uMs, uMc, l), a * uA); }
+          vec2 q = uMd.xy + vUv * uMd.zw, p = uMi.xy + vUv * uMi.zw, up = v.xz / v.y / uAt.zw, o; float sea = smoothstep(-.004, .014, (textureLod(uSd, vUv + up * (top * .4 - vP.y), 0.).r * 255. - 128.) / 4. / uWh.x * uMd.z), st = L / float(LAYERS), y = top, was = top, H = 0., over = top; bool met = false;
+          for (int i = 1; i <= LAYERS; i++) { y = top - st * float(i); o = up * (y - vP.y); H = shell(q + o * uMd.zw, p + o * uMi.zw, sea); if (H > y) { float k = over / max(1e-4, over + H - y); y = mix(was, y, k); met = true; break; } was = y; over = y - H; }
+          if (met) { o = up * (y - vP.y); vec2 t = uSunS.xz / max(.2, length(uSunS.xz)) * .34 / uAt.zw; float rise = shell(q + (o + t) * uMd.zw, p + (o + t) * uMi.zw, sea) - y, a = 1. - exp(-max(0., y - vP.y) * 4.6 / max(.35, -v.y)), l = clamp(.46 + y / max(.2, uMl) * .55 - rise * 2.6, 0., 1.); c = mix(c, mix(uMs, uMc, l), a * uA); }
         }
       }
       c = mix(c, uAir, max(uFog, uHaze) * smoothstep(5., 24., length(vP))); gl_FragColor = vec4(c, al);
