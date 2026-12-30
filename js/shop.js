@@ -112,7 +112,7 @@
   }
   function open(game, shelf) {
     G = game; if (!S) build(game); const o = game.view.opt, v = S.view; S.b.setRig ? S.b.setRig(game.me.rig) : 0; Object.assign(S.b, { heel: 0, pitch: 0, x: 0, z: 0, y: 0, roll: 0 }); v.b = S.b; v.setNumber(o.number, o.nat); S.w = S.b.windward; S.light.castShadow = game.world.light.castShadow; S.scene.environment = game.world.env;
-    $('shop').hidden = false; on = true; Object.assign(cam, { T: null, d: 0, jump: true }); G.sound.update({ aws: 0, u: 0, flap: 0 }, 0); go(KIND[shelf] || shelf === 'care' ? shelf : tab); cam.az = cam.to[0]; cam.el = cam.to[1]; $('kt-' + tab).focus({ preventScroll: true });
+    $('shop').hidden = false; on = true; Object.assign(cam, { T: null, d: 0, jump: true }); G.sound.hush(); go(KIND[shelf] || shelf === 'care' ? shelf : tab); cam.az = cam.to[0]; cam.el = cam.to[1]; $('kt-' + tab).focus({ preventScroll: true });
   }
   function close() { on = false; $('shop').hidden = true; show(G); if (window.Bench.on) { window.Bench.draw(); $('hbuy').focus({ preventScroll: true }); } }
   function frame(dt) { S.view.update(S.b, dt, true); look3(dt); const r = G.renderer; r.shadowMap.needsUpdate = true; r.render(S.scene, S.eye); }

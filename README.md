@@ -82,6 +82,26 @@ Before a race you choose how strong the others are (easy, medium or strong), how
 
 A championship is scored as in the racing rules: the place is the number of points, whoever does not finish a race properly gets one more than there are boats, the fewest points win, and from four races on everybody's worst one is crossed out. Every race has its own wind. You can stop after any race and go on another day. Finished championships are listed in the results.
 
+## The start of a race
+
+The launch gives the signals of a real race (rules 26 and 29.1), and the flags are also next to the clock on the screen. The preview of a race offers three lengths:
+
+| Start | Class flag up | Flag P up | Flag P down | Gun, class flag down |
+| --- | --- | --- | --- | --- |
+| Short | already up | – | – | after 40 s |
+| 3 min | 3 min, one sound | 2 min, one sound | 1 min, one long sound | one sound |
+| 5 min | 5 min, one sound | 4 min, one sound | 1 min, one long sound | one sound |
+
+If somebody is over the line too early, flag X goes up with one sound until they are all back, for four minutes at most. The class flag is white for the ILCA 7, green for the ILCA 6 and yellow for the ILCA 4, with the number in place of the class badge. During a long wait the rivals sail up and down behind the line and come back to their places in time. The wind at the gun is the same whatever the length of the wait, so best times and the ghost can be compared. The race of the week, championship races already under way and online races keep the start they have.
+
+## Sound and the device
+
+Sound is made in the browser, there are no sound files: wind and water, ropes, blocks and cleat, the boom, the sail, waves on the hull, the horn and the watch, gulls, halyards on the masts of the club. Settings, **Sound** has one volume for everything and one for each of the four parts. A new player is asked on the first card; a page may only make sound after a tap or a key, so a later visit starts with the first touch.
+
+Settings, **Screen** has the comforts of the device: the screen stays on while sailing, the phone vibrates in a gust, when boats touch, at the gun and in a capsize (not on an iPhone, which does not allow it), and the game can fill the screen (not on an iPhone either; add it to the home screen instead).
+
+The game opens without a connection after the first visit. Training, free sailing and races against the computer work; online races and the register need a connection. With a connection the newest version is always used.
+
 ## The ghost, the race of the week and badges
 
 Your best race on each course is kept in the browser. Switch on "Ghost of your best race" before a race and it is sailed again beside you, half see-through, in the same wind and against the same rivals. At every mark you hear how many seconds you are ahead or behind. The ghost touches nobody and takes nobody's wind.
@@ -209,6 +229,10 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - `js/care.js`: the condition of the player's boat: how each kind of water wears it (`WATER`, `LIFE`), what that does to the physics (`wear`, read by `js/physics.js`), what is on the shelf (`GOODS`), the jobs and their order (`JOBS`), the logbook, and merging two devices.
 - `js/bench.js`: the workbench: the hull, the foils and the lines laid out, the tools, the hands, the logbook. Every hand's breadth of a surface has its own dirt in a small map, which the tools wipe. `js/grime.js` draws dirt and wear on the hull and the foils, on the water as well.
 - `js/light.js`: which triangles are left of a boat that is far off or one of many. Written by `blender/light.mjs` over the points of `js/models.bin`: a tenth of the triangles, at most 10 mm off. Only the nearest three boats are drawn in full, so ten cost little more than four did.
+- `js/sound.js`: every sound, made with Web Audio, and the volumes
+- `js/signals.js`: the race office: which flag goes up when, the horn, the flags on the clock and the waving ones on the launch
+- `js/device.js`: screen that stays on, vibration, full screen, and the copy for offline play
+- `sw.js`: the service worker behind it. It keeps the page, scripts, Three.js and fonts; an old page never gets new scripts. It is only registered on https, or anywhere with `?offline`
 - `js/files.js`: fetches the big files (the boats, `club/`, `atlas/`) and keeps them. The first ones are on their way before the rest of the game is there, and the club is unpacked, its pictures are put on the graphics card and its shaders are made while the last of them arrive. Every file has a mark made from its contents, so after an update only what has changed is fetched again. The list of marks is written by `node tests/files.js`; run it whenever one of these files changes.
 - `js/unpack.js`: opens the squeezed geometry, in a worker. `blender/squeeze.mjs` is the other direction. Every point is stored as the difference from what its neighbours suggest, which makes the club a third smaller without losing anything; the boats are rounded to 0.03 mm.
 - `js/models.bin`: the boats and the sailor. `js/models.js` is the same for a page opened straight from disk.
@@ -251,6 +275,7 @@ node tests/lee.js                # by the lee against a dead run and a broad rea
 node tests/school.js              # sails every training level
 node tests/race.js garda         # one regatta: three rivals, and a boat that only follows the arrows (no name runs all)
 BOATS=10 LEVEL=2 node tests/race.js garda   # the same with a bigger fleet and strong rivals (0 easy, 1 medium)
+START=300 node tests/race.js garda           # with the start of five minutes
 node tests/cup.js                # rivals and championships: levels, points, the race left out, ties, coins
 node tests/week.js               # race of the week, goals, badges, and the ghost sails the same way again
 RIG=7 node tests/helm.js         # the same with another sail: 4, 6 (default) or 7; works for every test above
@@ -266,6 +291,8 @@ node tests/online.js 8123        # the same between real browsers, with a meetin
 node tests/club.js 8123 en       # the club in a browser: every place can be walked to and opens (needs Playwright, and a web server on that port)
 node tests/map.js 8123 en        # the map in a browser: markers, flights, hands, unlocking and paying, a race and free sailing at a place, and no connection; add fingers or rest for one half of it
 node tests/clubesc.js 8123       # the same with a captured mouse: every page gives the cursor back, and Esc leads straight back to the view
+node tests/signals.js            # the start of a race: every signal at the right second, the recall, the same wind at the gun after any wait
+node tests/offline.js            # opens without a host, with a slow one, and after an update; serves the game itself
 node tests/load.js 8123          # loading: first and later visits, after an update, without a store, without workers, and when a file does not come
 node tests/files.js check        # the marks of the big files are up to date
 node tests/register.js           # accounts: merging two devices, points, clubs

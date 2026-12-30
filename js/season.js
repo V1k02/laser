@@ -1,5 +1,5 @@
 /* What ties single races together: championships.
- * game.play is what the player chose last ({ level, boats }: see js/fleet.js) and the championship under way ({ cup }), kept in this browser.
+ * game.play is what the player chose last ({ level, boats, start }: see js/fleet.js) and the championship under way ({ cup }), kept in this browser.
  * game.cups are the finished championships, kept like the results. */
 (function () {
   'use strict';
@@ -13,7 +13,7 @@
   /** How strong and how many the others are: what the player picked, or what suits the regatta. A newcomer meets easy ones. */
   function fleet(g, V) {
     const P = g.play || {}, level = P.level ?? (g.met === 'new' ? 0 : 1), boats = P.boats ?? V.boats ?? 4;
-    return { level: clamp(level, 0, 2), boats: window.Fleet.SIZES.includes(boats) ? boats : 4 };
+    return { level: clamp(level, 0, 2), boats: window.Fleet.SIZES.includes(boats) ? boats : 4, start: window.Signals.LENGTHS.includes(P.start) ? P.start : 40 };
   }
 
   /* ---------- a championship ---------- */
@@ -29,7 +29,7 @@
   }
   const names = C => ['You', ...window.Fleet.BOATS.slice(0, C.boats - 1).map(b => b[0])];
   /** What the next race is sailed with, for startRace. */
-  const next = C => ({ level: C.level, boats: C.boats, kn: C.kn[C.races.length], seed: C.seed[C.races.length], cup: C });
+  const next = C => ({ level: C.level, boats: C.boats, start: C.start, kn: C.kn[C.races.length], seed: C.seed[C.races.length], cup: C });
   /** A race of it is over: L is its line in the logbook. The last one closes the championship. */
   function add(g, C, L) {
     C.races.push(window.Fleet.points(L.o, names(C), L.q ? ['You'] : [])); if (C.races.length < C.n) return null;
@@ -57,7 +57,7 @@
   /** What the race in the preview is sailed with: the next one of a championship, the race of the week, the one the ghost sailed, or a new one. */
   function plan(g, V, week) {
     const C = !week && cupOf(g, V.id); if (C) return next(C); if (week) return week.how;
-    const q = ghost && window.Ghost.get(g.bestKey(V.id)); if (q) return { level: q.l, boats: q.b, kn: q.kn, seed: q.seed, ghost: 1, fixed: true };
+    const q = ghost && window.Ghost.get(g.bestKey(V.id)); if (q) return { level: q.l, boats: q.b, start: fleet(g, V).start, kn: q.kn, seed: q.seed, ghost: 1, fixed: true };
     return { ...fleet(g, V), kn: V.kn || Math.round(g.wind.mean * KN), seed: g.seedOf(V) };
   }
   /** Draws it for regatta V. When a championship is under way here, it says where the player is in it instead. */
@@ -67,7 +67,8 @@
     if (week) { $('bfleet').innerHTML = `<p><b>${tr`Race of the week`}, ${window.Week.span(week.n)}</b></p><p>${tr`Everybody sails it in the same wind, in the ILCA 6 and with the same rivals. Try as often as you like: your best time counts.`} ${crew(week.how)}. ${q ? tr`Your boat from your best try, ${mmss(q.t)}, sails along as a ghost.` : ''}</p>`; $('bgo').textContent = tr`Start race`; return; }
     if (!C && q && ghost && many === 1) { $('bfleet').innerHTML = `${pale}<p>${tr`The race of ${new Date(q.d).toLocaleDateString(window.LANG?.now === 'sk' ? 'sk-SK' : 'en-GB')} once more, with the same wind and the same rivals. The half see-through boat is you: ${mmss(q.t)}.`} ${crew({ level: q.l, boats: q.b })}.</p>`; $('bgo').textContent = tr`Start race`; return; }
     $('bfleet').innerHTML = C ? `<p><b>${word(C)}</b></p>${C.races.length ? sheet(C) : ''}<p>${crew(C)}</p><button data-quit="1">${tr`Give up this championship`}</button>`
-      : (q && many === 1 ? pale : '') + seg('level', tr`Rivals`, L.map(q => [q.id, q.name]), F.level) + seg('boats', tr`Boats#count`, window.Fleet.SIZES.map(n => [n, n]), F.boats) + seg('many', tr`Races#series`, window.Fleet.SERIES.map(n => [n, n]), many)
+      : (q && many === 1 ? pale : '') + seg('level', tr`Rivals`, L.map(q => [q.id, q.name]), F.level) + seg('boats', tr`Boats#count`, window.Fleet.SIZES.map(n => [n, n]), F.boats) + seg('start', tr`Start#sequence`, [[40, tr`Short#start`], [180, tr`${3} min`], [300, tr`${5} min`]], F.start) + seg('many', tr`Races#series`, window.Fleet.SERIES.map(n => [n, n]), many)
+        + (F.start > 40 ? `<p>${tr`The launch gives the signals as in a real race: the class flag goes up, then flag P, which comes down a minute before the start. The horn sounds each time.`}</p>` : '')
         + (many > 1 ? `<p>${many >= window.Fleet.DROP ? tr`A championship: the places of all races are added up, and the fewest points win. The worst race does not count.` : tr`A championship: the places of all races are added up, and the fewest points win.`} ${tr`You can stop after any race and go on another day.`}${other ? ` ${tr`It replaces the one you started at ${raceOf(other.r).name}.`}` : ''}</p>` : '');
     $('bgo').textContent = C ? tr`Start race ${C.races.length + 1} of ${C.n}` : many > 1 ? tr`Start championship` : tr`Start race`;
   }
@@ -84,7 +85,7 @@
   /** Only what belongs there, from the storage or from an account. */
   function tidy(list) { return (Array.isArray(list) ? list : []).filter(q => q && raceOf(q.r) && q.p > 0 && q.p <= 10 && [3, 5].includes(q.n) && q.d > 0).map(q => ({ r: q.r, c: ['4', '6', '7'].includes(q.c) ? q.c : '6', d: +q.d, n: q.n, b: +q.b || 4, l: clamp(+q.l || 0, 0, 2), p: q.p, s: +q.s || 0 })).sort((a, b) => a.d - b.d).slice(-200); }
   function tidyPlay(p) {
-    const o = p && typeof p === 'object' && !Array.isArray(p) ? p : {}, out = {}; if ([0, 1, 2].includes(o.level)) out.level = o.level; if (window.Fleet.SIZES.includes(o.boats)) out.boats = o.boats;
+    const o = p && typeof p === 'object' && !Array.isArray(p) ? p : {}, out = {}; if ([0, 1, 2].includes(o.level)) out.level = o.level; if (window.Fleet.SIZES.includes(o.boats)) out.boats = o.boats; if (window.Signals.LENGTHS.includes(o.start)) out.start = o.start;
     const C = o.cup; if (C && raceOf(C.r) && Array.isArray(C.races) && Array.isArray(C.kn) && Array.isArray(C.seed) && C.races.length < C.n && C.kn.length === C.n && window.Fleet.SIZES.includes(C.boats)) out.cup = C; if (Array.isArray(o.way) && o.way.length === 2 && o.way.every(Number.isFinite)) out.way = o.way; return out;
   }
   window.Season = { fleet, plan, begin, next, add, pays, stand, word, sheet, choice, pick, go, resume, tidy, tidyPlay, nth, PAYS };

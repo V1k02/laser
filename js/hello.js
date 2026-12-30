@@ -1,5 +1,6 @@
 /* The first visit asks one question, so that a newcomer starts in the first lesson with the sail set for them, and a sailor gets every rope.
  * game.met keeps the answer: '' not asked yet, 'new' or 'old'. Whoever played before this question existed counts as 'old'.
+ * It also asks about sound: a page may only sound after a tap, and this is the first one. Whoever played before keeps the sound they had.
  * After that a newcomer finds the next lesson in the main menu until the basics are done. */
 (function () {
   'use strict';
@@ -18,7 +19,7 @@
   function answer(met) {
     removeEventListener('keydown', guard, true); $('hello').hidden = true; game.met = met;
     if (met === 'new') { for (const k of AUTO) game.me.ctl[k] = true; game.boxes(); }
-    game.save(true); next(game); if (met === 'new') game.openLevel(0); else if ($('cwait').hidden === false) $('csimple').focus({ preventScroll: true });
+    game.setSound($('hsnd').checked); game.save(true); next(game); if (met === 'new') game.openLevel(0); else if ($('cwait').hidden === false) $('csimple').focus({ preventScroll: true });
   }
 
   /** What a newcomer should do next: { text, go }, or null. */

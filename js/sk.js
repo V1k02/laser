@@ -2089,6 +2089,36 @@
     /* open rooms */
     'Open rooms': 'Otvorené miestnosti',
     /* privacy: how players meet */
-    'An open room can be joined by anyone, a room with a code by those who have the code. If the free service does not answer, players with an account find each other through the game\'s own register. For that it holds what the two browsers need to connect, including the internet address, and deletes it a few seconds later. If the page is loaded again in the middle of a race, this browser remembers the room for three minutes.': 'Do otvorenej miestnosti sa môže pridať ktokoľvek, do miestnosti s kódom tí, čo majú kód. Ak bezplatná služba neodpovedá, hráči s účtom sa nájdu cez register hry. Ten vtedy uchová to, čo oba prehliadače potrebujú na spojenie, vrátane internetovej adresy, a o pár sekúnd to vymaže. Ak sa stránka počas pretekov načíta znova, tento prehliadač si miestnosť pamätá tri minúty.'
+    'An open room can be joined by anyone, a room with a code by those who have the code. If the free service does not answer, players with an account find each other through the game\'s own register. For that it holds what the two browsers need to connect, including the internet address, and deletes it a few seconds later. If the page is loaded again in the middle of a race, this browser remembers the room for three minutes.': 'Do otvorenej miestnosti sa môže pridať ktokoľvek, do miestnosti s kódom tí, čo majú kód. Ak bezplatná služba neodpovedá, hráči s účtom sa nájdu cez register hry. Ten vtedy uchová to, čo oba prehliadače potrebujú na spojenie, vrátane internetovej adresy, a o pár sekúnd to vymaže. Ak sa stránka počas pretekov načíta znova, tento prehliadač si miestnosť pamätá tri minúty.',
+    /* sound, start signals, this device */
+    'Browsers let a page make sound only after the first tap or key. On an iPhone the switch on the side mutes the game too.': 'Prehliadač dovolí stránke znieť až po prvom ťuknutí alebo stlačení klávesu. Na iPhone hru stíši aj prepínač na boku.',
+    'Flag P goes up: from now on you are racing, and the rules of racing hold': 'Hore ide vlajka P: odteraz pretekáš a platia pretekové pravidlá',
+    'One minute to go: flag P comes down': 'Minúta do štartu: vlajka P ide dole',
+    'Flag X: you were over the line too early. Sail back below it, then start': 'Vlajka X: na čiare predčasne. Vráť sa pod čiaru a odštartuj znova',
+    'Flag X: somebody was over the line too early. Not you, sail on': 'Vlajka X: niekto odštartoval predčasne. Ty nie, plachti ďalej',
+    'Sail along the line and look which end is nearer the wind': 'Preplachti popri čiare a zisti, ktorý koniec je bližšie k vetru',
+    'Stay near the line, and keep clear of the others': 'Drž sa pri čiare a vyhýbaj sa ostatným',
+    'Start#sequence': 'Štart',
+    'Short#start': 'Krátky',
+    'The launch gives the signals as in a real race: the class flag goes up, then flag P, which comes down a minute before the start. The horn sounds each time.': 'Čln dáva signály ako v skutočných pretekoch: hore ide vlajka triedy, potom vlajka P, ktorá ide dole minútu pred štartom. Zakaždým zaznie siréna.',
+    'Full screen': 'Celá obrazovka',
+    'Leave full screen': 'Späť do okna',
+    'Sound': 'Zvuk',
+    'This device': 'Toto zariadenie',
+    'Keep the screen on while sailing': 'Nechať obrazovku pri plachtení svietiť',
+    'Vibrate in gusts and when boats touch': 'Vibrovať pri poryvoch a dotyku lodí',
+    'All sounds': 'Celková hlasitosť',
+    'Wind and water': 'Vietor a voda',
+    'Ropes, sail and hull': 'Laná, plachta a trup',
+    'Horn and countdown': 'Siréna a odpočítavanie',
+    'Club, shop and gulls': 'Klub, obchod a čajky',
+    'Class flag': 'Vlajka triedy',
+    'Flag P': 'Vlajka P',
+    'Flag X': 'Vlajka X',
+    'The game is on this device: you can sail and train without a connection. Races against others need one.': 'Hra je uložená v tomto zariadení: plachtiť a trénovať sa dá aj bez pripojenia. Preteky proti ostatným ho potrebujú.',
+    /* minutes */
+    '{} minutes to the start: the class flag goes up.': n => `${n} ${+n < 5 ? "minúty" : "minút"} do štartu: ide hore vlajka triedy.`,
+    /* privacy, offline */
+    'The browser also keeps the files of the game, so that it opens faster and works without a connection. They hold nothing about you.': 'Prehliadač si uchováva aj súbory hry, aby sa otvorila rýchlejšie a fungovala bez pripojenia. Nie je v nich nič o tebe.'
   };
 })();

@@ -95,6 +95,7 @@
       ];
       return p(tr`You can play without giving any details. There are no advertisements, nothing is sold, and nobody watches what you do in the game. This page says what is stored, where, and how to get rid of it.`)
         + h(tr`In your browser`) + p(tr`Your progress, settings and language stay in the storage of this browser, because the game needs them. There are no cookies for advertising or statistics. Clearing the browser's data for this site removes all of it.`)
+        + p(tr`The browser also keeps the files of the game, so that it opens faster and works without a connection. They hold nothing about you.`)
         + h(tr`When you open the game`) + p(tr`The game comes from GitHub Pages. GitHub notes the internet address of every visitor for security.`)
         + h(tr`With an account`) + table([[tr`What`, ''], [tr`What for`, ''], [tr`Who sees it`, '']], kept.map(r => `<tr>${r.map(t => `<td>${t}</td>`).join('')}</tr>`), '')
         + p(tr`Accounts run on Firebase, a service of Google. Google handles the login in the United States and takes part in the EU-U.S. Data Privacy Framework. The reason in law is that you asked for the account (Article 6(1)(b) of the GDPR). For protection against misuse it is a legitimate interest (Article 6(1)(f)).`)

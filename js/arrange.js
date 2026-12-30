@@ -84,7 +84,7 @@
   /** Something to look at in every piece, also when there is no race. */
   function samples() {
     for (const i of ['clock', 'nav', 'tell', 'righting', 'lift', 'veer']) $(i).hidden = false; for (const i of ['task', 'body', 'showres']) $(i).hidden = true; const say = (i, t) => { if ($(i).textContent !== t) $(i).textContent = t; }, R = G.race;
-    if (!R) { say('clock', tr`Start in ${'1:00'}`); say('navto', `${tr`Mark ${1}`}, 120\u00a0m`); say('navsub', tr`Next mark`); say('lift', tr`Usual wind#lift`); } say('tell', tr`Tips and messages appear here. A long one takes up two lines, like this.`); say('righting', tr`Right the boat`);
+    if (!R) { say('ctime', tr`Start in ${'1:00'}`); say('navto', `${tr`Mark ${1}`}, 120\u00a0m`); say('navsub', tr`Next mark`); say('lift', tr`Usual wind#lift`); } say('tell', tr`Tips and messages appear here. A long one takes up two lines, like this.`); say('righting', tr`Right the boat`);
     G.dial(); G.veer(); G.sections(); G.drawRope(0); if (TOUCH) window.Helm.draw(G, .016); const q = !R && G.ctx('chart'); if (q) window.Course.drawCourse(...q, window.COURSES.club, { num: 1 }); else G.chart();
   }
   function tick() {

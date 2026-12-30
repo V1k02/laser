@@ -270,10 +270,10 @@
   /* ---------- sounds: only when the player has sound on ---------- */
   let hiss = null;
   function noise(dt) {
-    const A = G.sound.on && G.sound.ac; if (!A) { if (hiss) hiss.g.gain.value = 0; return; } if (!hiss) { const b = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); s.buffer = b; s.loop = true; f.type = 'bandpass'; g.gain.value = 0; s.connect(f).connect(g).connect(A.destination); s.start(); hiss = { f, g }; }
+    const A = G.sound.on && G.sound.ac; if (!A) { if (hiss) hiss.g.gain.value = 0; return; } if (!hiss) { const b = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); s.buffer = b; s.loop = true; f.type = 'bandpass'; g.gain.value = 0; s.connect(f).connect(g).connect(G.sound.bus.shore); s.start(); hiss = { f, g }; }
     const id = job?.J.id, rubbing = Math.min(1, hand.speed / 1.6), [fr, q, v] = hand.pour ? [2600, .4, .05] : job?.tool === 'machine' && (hand.id || hand.hold > 0) ? [310, 5, .16] : id === 'rope' ? [900, 1.5, .05 * rubbing] : /sand/.test(id) ? [3400, 1.1, .07 * rubbing] : [1300, .8, .06 * rubbing]; hiss.f.frequency.value = fr; hiss.f.Q.value = q; hiss.g.gain.value += ((on && job ? v : 0) - hiss.g.gain.value) * Math.min(1, dt * 14);
   }
-  function tone(f, g, len, at = 0) { if (!G.sound.on) return; const A = G.sound.ac, o = A.createOscillator(), q = A.createGain(), t = A.currentTime + at; o.frequency.value = f; q.gain.setValueAtTime(0, t); q.gain.linearRampToValueAtTime(g, t + .005); q.gain.exponentialRampToValueAtTime(1e-4, t + len); o.connect(q).connect(A.destination); o.start(t); o.stop(t + len); }
+  const tone = (f, g, len, at = 0) => G.sound.tone('shore', f, g, len, { at, rise: .005 });
   const chime = () => { tone(784, .06, .5); tone(1175, .05, .8, .11); }, click = () => tone(1500, .035, .09);
 
   /* ---------- what is written ---------- */

@@ -82,7 +82,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:8px 0 0}dt{co
 :is(#say,#words,#acts)>*{background:rgba(9,49,60,.88);color:#fff;padding:7px 14px;border-radius:4px;font-weight:600;font-size:16px}
 #words,#acts{display:contents}#showres{order:1}#task,#tell{order:2}#righting,#body{order:3}
 #say button{pointer-events:auto;min-height:44px;background:var(--red)}
-#clock{font:700 21px/1.15 var(--head);font-variant-numeric:tabular-nums}
+#clock{font:700 21px/1.15 var(--head);font-variant-numeric:tabular-nums}#flags{display:inline-flex;gap:5px;vertical-align:-2px;margin-right:8px}#flags:empty{display:none}#flags svg{width:27px;height:19px;border-radius:2px;box-shadow:0 0 0 1px rgba(20,48,61,.35)}@media(prefers-reduced-motion:no-preference){#flags svg.new{animation:hoist .7s ease-out}@keyframes hoist{from{transform:translateY(20px);opacity:0}}}
 
 #right{position:fixed;right:var(--r);bottom:var(--b);width:226px;padding:10px 12px}
 h2{font:700 19px/1 var(--head);margin:0}
@@ -176,7 +176,7 @@ body{--ks:max(.74,var(--k))}
 .slide{display:grid;grid-template-columns:1fr auto;font-weight:600;font-size:15px}.slide output{font-variant-numeric:tabular-nums;color:var(--dim)}.slide input{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--sea);touch-action:pan-y}
 .seg{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600;font-size:15px}.seg>div{display:flex;background:#dfe3dd;border-radius:5px;padding:3px}
 .seg button{background:none;min-height:36px;padding:0 14px}.seg button[aria-checked=true]{background:#fff;box-shadow:0 1px 4px rgba(4,30,38,.3)}
-.checks{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}.checks input{flex:none}.checks label{display:flex;gap:9px;align-items:center;min-height:38px;font-weight:600;font-size:15px;cursor:pointer}.checks label.wide,.checks label.keys{grid-column:1/-1}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}.checks input{flex:none}.checks label[hidden]{display:none!important}#setsnd.off{opacity:.55}#setsnd p{margin:10px 0 0;font-size:14px;line-height:1.4;color:var(--dim)}#fill2{width:100%;min-height:44px;margin:8px 0 0;background:#e3e7e0}#offnote{margin:10px 0 0;font-size:14px;line-height:1.4;color:var(--dim)}.checks label{display:flex;gap:9px;align-items:center;min-height:38px;font-weight:600;font-size:15px;cursor:pointer}.checks label.wide,.checks label.keys{grid-column:1/-1}
 #p-keys h3,#p-keys h3:first-child{margin:16px 0 4px}#keynote{position:sticky;top:-14px;z-index:1;margin:-14px -16px 0;padding:12px 16px 10px;background:var(--cloth);border-bottom:1px solid #d5dad2;font-size:14px;color:var(--dim)}
 .bind{display:grid;grid-template-columns:1fr 92px 92px;gap:6px;align-items:center;min-height:42px;font-weight:600;font-size:15px}.bind button{min-height:34px;padding:0 4px;font-size:14px;line-height:1.05;background:#fff;box-shadow:inset 0 0 0 1px #bcc6c0,inset 0 -3px 0 #d5dad2}.bind button:hover{background:#eef3ef}.bind .free{background:none;box-shadow:inset 0 0 0 1px #d5dad2;color:var(--dim)}.bind button.wait,.bind button.wait:hover{background:var(--sea);color:#fff;box-shadow:none}
 #ropename{position:fixed;left:0;top:0;z-index:2;pointer-events:none;background:rgba(9,49,60,.88);color:#fff;border-radius:4px;padding:4px 9px;font-weight:600;font-size:14px;white-space:nowrap}
@@ -458,7 +458,7 @@ body.tuning #club>*{visibility:hidden}
 #hello h2{margin:0 0 10px;font:700 clamp(34px,6vw,54px)/1.05 var(--head);letter-spacing:-.01em;text-wrap:balance}#hello p{margin:6px 0 0;color:#cfe2e4}
 #hello>div>button{width:100%;min-height:118px;padding:18px 20px;border-radius:8px;text-align:left;white-space:normal;display:grid;align-content:center;gap:6px;background:#f3f1ea;color:var(--ink)}#hello #hnew{background:#c93a16;color:#fff}
 #hello b{font:700 26px/1.1 var(--head)}#hello small{font-size:16px;font-weight:500;line-height:1.35}
-#hello span{display:flex;gap:8px}#hello span button{min-height:44px;padding:0 14px;border-radius:6px;background:none;color:#fff;font-weight:600}#hello span [aria-checked=true]{background:rgba(255,255,255,.18)}
+#hello label{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;font-weight:600;cursor:pointer}#hello input{width:22px;height:22px;margin:0;accent-color:#c93a16}#hello span{display:flex;gap:8px}#hello span button{min-height:44px;padding:0 14px;border-radius:6px;background:none;color:#fff;font-weight:600}#hello span [aria-checked=true]{background:rgba(255,255,255,.18)}
 #cbar #cnext{color:#fff}#cnext,#hnext{min-height:44px;padding:0 16px;border-radius:6px;background:#c93a16;color:#fff;font-weight:600}#hnext{margin-top:18px}
 @media(max-width:560px){#hello>div{grid-template-columns:1fr}#hello>div>button{min-height:96px}#cbar{flex-wrap:wrap}}
 @media(max-height:500px){#hello svg{display:none}#hello>div{gap:10px}#hello h2{margin:0}#hello>div>button{min-height:84px}#hnext{margin-top:8px}}
@@ -518,7 +518,7 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
 <canvas id="sea" aria-label="3D view of your dinghy at sea. Drag to look around, scroll to zoom."></canvas>
 
 <nav id="top"><h1>Catspaw</h1><button id="race">Race</button><button id="recap" hidden>Lesson</button><button id="pause">Pause</button><button id="menu" aria-expanded="false" aria-controls="more">Menu</button>
-  <div id="more"><button id="cam">Chase view</button><button id="snd" aria-pressed="false">Sound off</button><button id="help">How to sail</button><button id="toschool">Training</button><button id="set">Settings</button><button id="gohome">Main menu</button></div></nav>
+  <div id="more"><button id="cam">Chase view</button><button id="snd" aria-pressed="false">Sound off</button><button id="fill" hidden>Full screen</button><button id="help">How to sail</button><button id="toschool">Training</button><button id="set">Settings</button><button id="gohome">Main menu</button></div></nav>
 
 <div id="left">
   <section id="speed" class="pan" aria-label="Boat speed"><b id="kn">0.0</b><span>knots</span><div id="bar"><div id="pct"></div></div><span id="pctv"></span>
@@ -531,7 +531,7 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
   <div id="now">Wind <span id="tws"></span> kn<span class="nw"> now</span></div><div id="lift" hidden></div><canvas id="veer" hidden aria-hidden="true"></canvas><div id="windset"><label for="wind"><span>Average</span><span id="windv"></span></label><input id="wind" type="range" min="4" max="24" step="1" aria-label="Average wind strength"></div></div>
   <canvas id="chart" aria-label="Chart of the course. Darker water is a gust."></canvas></section>
 
-<div id="say"><div id="clock" hidden></div><div id="nav" hidden><svg id="navarrow" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l14 17h-8v17H14V20H6z"/></svg><div><b id="navto"></b><span id="navsub"></span></div></div><div id="words"><div id="task" hidden><b></b><i></i></div><div id="tell" role="status" hidden></div></div><div id="acts"><button id="showres" hidden>Show result</button><button id="righting" hidden></button><button id="body" hidden></button></div></div>
+<div id="say"><div id="clock" hidden><i id="flags"></i><span id="ctime"></span></div><div id="nav" hidden><svg id="navarrow" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l14 17h-8v17H14V20H6z"/></svg><div><b id="navto"></b><span id="navsub"></span></div></div><div id="words"><div id="task" hidden><b></b><i></i></div><div id="tell" role="status" hidden></div></div><div id="acts"><button id="showres" hidden>Show result</button><button id="righting" hidden></button><button id="body" hidden></button></div></div>
 
 <section id="right" class="pan" aria-label="Sail sections and tiller"><div id="cutbox"><h2>Sail from above</h2><canvas id="cuts" aria-label="Sail cross-sections at head, middle and foot, showing depth, draft position and twist"></canvas></div>
   <div id="tiller" role="group" aria-label="Steering. Drag left or right, or use the keys."><div id="stick"></div><canvas id="helm" aria-hidden="true"></canvas><span class="keys" id="steerkeys"></span></div></section>
@@ -554,13 +554,14 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
   <button id="close">Got it</button></section>
 
 <section id="settings" class="pan" hidden role="dialog" aria-label="Settings"><header><h2>Settings</h2><button id="reset">Reset</button><button id="setdone">Done</button></header>
-  <div id="settabs" role="tablist" aria-label="Settings sections"><button role="tab" id="t-sail" aria-controls="p-sail">Sailing</button><button role="tab" id="t-gfx" aria-controls="p-gfx">Graphics</button><button role="tab" id="t-ctl" aria-controls="p-ctl">Controls</button><button role="tab" id="t-keys" class="keys" aria-controls="p-keys">Keys</button><button role="tab" id="t-show" aria-controls="p-show">Screen</button></div>
+  <div id="settabs" role="tablist" aria-label="Settings sections"><button role="tab" id="t-sail" aria-controls="p-sail">Sailing</button><button role="tab" id="t-gfx" aria-controls="p-gfx">Graphics</button><button role="tab" id="t-ctl" aria-controls="p-ctl">Controls</button><button role="tab" id="t-keys" class="keys" aria-controls="p-keys">Keys</button><button role="tab" id="t-snd" aria-controls="p-snd">Sound</button><button role="tab" id="t-show" aria-controls="p-show">Screen</button></div>
   <div id="setbody"><div role="tabpanel" id="p-sail" aria-labelledby="t-sail"><h3>Let the boat handle</h3><div class="checks"><label><input type="checkbox" id="a-sheet">Auto sheet</label><label><input type="checkbox" id="a-vang">Auto vang</label><label><input type="checkbox" id="a-cunningham">Auto cunningham</label><label><input type="checkbox" id="a-outhaul">Auto outhaul</label><label><input type="checkbox" id="a-hike">Auto hike</label></div>
   <h3>Help and steering</h3><div class="checks"><label class="wide"><input type="checkbox" id="a-coach">Coach tips and marks</label><label class="wide"><input type="checkbox" id="a-rules">Penalties in races</label><label class="wide"><input type="checkbox" id="a-push">Steer with the tiller, as on a real boat: the boat turns the other way</label></div><i id="windhome"></i></div>
   <div role="tabpanel" id="p-gfx" aria-labelledby="t-gfx" hidden><div id="setgfx"></div></div>
   <div role="tabpanel" id="p-ctl" aria-labelledby="t-ctl" hidden><div id="setui"></div></div>
   <div role="tabpanel" id="p-keys" aria-labelledby="t-keys" hidden><p id="keynote" role="status"></p><div id="setkeys"></div></div>
-  <div role="tabpanel" id="p-show" aria-labelledby="t-show" hidden><button id="setlay"><svg viewBox="0 0 48 36" aria-hidden="true"><path d="M3 3h42v30H3z"/><path class="f" d="M8 8h11v7H8zM31 8h9v11h-9z"/><path class="g" d="M20 23h15v6H20z"/><path d="M27.5 19v14M20.5 26h14"/></svg><span><b>Customise the layout</b><small>Move, resize or hide anything on the sailing screen.</small></span></button><div id="setmenu"></div><h3>Show while sailing</h3><div id="setshow" class="checks"></div></div></div></section>
+  <div role="tabpanel" id="p-snd" aria-labelledby="t-snd" hidden><div class="checks"><label class="wide"><input type="checkbox" id="a-snd">Sound on</label></div><div id="setsnd"></div></div>
+  <div role="tabpanel" id="p-show" aria-labelledby="t-show" hidden><button id="setlay"><svg viewBox="0 0 48 36" aria-hidden="true"><path d="M3 3h42v30H3z"/><path class="f" d="M8 8h11v7H8zM31 8h9v11h-9z"/><path class="g" d="M20 23h15v6H20z"/><path d="M27.5 19v14M20.5 26h14"/></svg><span><b>Customise the layout</b><small>Move, resize or hide anything on the sailing screen.</small></span></button><div id="setmenu"></div><h3>This device</h3><div class="checks"><label class="wide" id="w-awake"><input type="checkbox" id="a-awake">Keep the screen on while sailing</label><label class="wide" id="w-buzz"><input type="checkbox" id="a-buzz">Vibrate in gusts and when boats touch</label></div><button id="fill2" hidden>Full screen</button><p id="offnote" hidden></p><h3>Show while sailing</h3><div id="setshow" class="checks"></div></div></div></section>
 
 <main id="home" hidden>
   <button id="purse" class="purse"></button>
@@ -583,6 +584,7 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
   <h2 id="hq">Have you sailed before?</h2>
   <button id="hnew"><b>New to sailing</b><small>Start in the first lesson. The sail is set for you.</small></button>
   <button id="hold"><b>I can sail</b><small>Go to the club. You handle every rope yourself.</small></button>
+  <label><input type="checkbox" id="hsnd" checked>Sound on</label>
   <p>You can change this later in Settings.</p>
   <span role="radiogroup" aria-label="Language"><button role="radio" data-lang="en" lang="en" aria-label="English">English</button><button role="radio" data-lang="sk" lang="sk" aria-label="Slovenčina">Slovenčina</button></span></div></section>
 <section id="cwait" hidden aria-label="Loading"><strong>Catspaw</strong><p>Opening the clubhouse…</p><div id="cwaitbar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"></div><button id="csimple">Use the simple menu</button></section>
@@ -677,6 +679,9 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
 <script src="js/rules.js"></script>
 <script src="js/replay.js"></script>
 <script src="js/helm.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/signals.js"></script>
+<script src="js/device.js"></script>
 <script src="js/arrange.js"></script>
 <script src="js/fleet.js"></script>
 <script src="js/game.js"></script>
@@ -712,7 +717,7 @@ try {
   const gltf = await new GLTFLoader().parseAsync(boats.buffer, ''), models = { cloneSkinned: clone };
   for (const o of [...gltf.scene.children]) models[o.name] = o;
   try { await Promise.race([Promise.all(['700 40px "Barlow Semi Condensed"', '600 40px "Barlow Semi Condensed"', '600 40px Barlow', '500 40px Barlow'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1500))]); } catch (e) { /* fallback font is fine */ }
-  window.game = new Game(models); Online.boot(window.game); if (!window.claude?.hot?.data?.pos) game.goHome(); else document.body.classList.remove('home'); Rooms.boot(window.game); Hello.open(window.game);
+  window.game = new Game(models); Online.boot(window.game); Device.boot(window.game); if (!window.claude?.hot?.data?.pos) game.goHome(); else document.body.classList.remove('home'); Rooms.boot(window.game); Hello.open(window.game);
   const open = () => document.getElementById('load')?.remove(); if (Ashore.waiting) open(); else { game.first = open; setTimeout(open, 9000); } setTimeout(Files.tidy, 30000);      // the simple menu opens with the first picture of the water behind it
 } catch (e) {
   console.error(e);
