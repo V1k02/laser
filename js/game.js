@@ -521,6 +521,7 @@
       if (B.rest > 0) { B.rest -= dt; return; }
       B.L.push(dt); B.sum += dt;
       if (B.sum < (B.age < 8 ? .5 : 1.5) || B.L.length < (B.sum > 1 ? 4 : 6)) return;
+      if (window.Atlas?.held) return;      // another sharpness would be a jolt under the fingers: it waits until they let go
       const L = B.L.sort((a, b) => a - b), k = Math.ceil(L.length * .8), f = k / L.slice(0, k).reduce((a, b) => a + b, 0), s = B.sum;
       // while something is being made ready behind the scenes it is not all the drawing
       B.L = []; B.sum = 0; this.tuneGfx(this.work && f > 24 ? f * 1.25 : f, s);

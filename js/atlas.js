@@ -271,7 +271,7 @@
   }
 
   /* ---------- hands: drag to move, wheel or two fingers to zoom, right button or a twist to turn ---------- */
-  let hold = null; const F = new Map();
+  let hold = null; const F = new Map(), TWIST = .14;      // so far two fingers turn against each other before the map turns too: nobody pinches quite straight
   /** How far the map may be turned: any way close up, not at all from Europe outward, where north stays up. 1 to 0. */
   const loose = () => clamp(Math.log(.035 / W.V.s) / Math.log(3.5), 0, 1);
   const finest = (x = W.V.x, y = W.V.y) => {
@@ -291,7 +291,8 @@
     }, span = () => { const [a, b] = [...F.values()]; return [Math.max(24, Math.hypot(a[0] - b[0], a[1] - b[1])), Math.atan2(b[1] - a[1], b[0] - a[0])]; };
     const grip = turn => {
       const m = mid();
-      hold = { p: m, at: W.under(m[0], m[1], size()), two: F.size > 1 ? span() : null, turn, tilt: user.tilt, moved: hold?.moved || 0 };
+      hold = { p: m, at: W.under(m[0], m[1], size()), two: F.size > 1 ? span() : null, turn, tilt: user.tilt, moved: hold?.moved || 0, turned: 0 };
+      hold.to = { p: m, two: hold.two };      // where the fingers are; p and two follow them picture by picture, in moving()
     };
     v.addEventListener('contextmenu', e => e.preventDefault());
     v.onpointerdown = e => {
@@ -308,12 +309,13 @@
       hold.moved += Math.abs(dx) + Math.abs(dy);
       if (hold.turn) { W.V.yaw -= dx * .005 * loose(); user.tilt = clamp(user.tilt - dy * .004, -.5, .28); return; }
       if (hold.two) {
-        const [d, a] = span(); W.V.s = clamp(W.V.s * hold.two[0] / d, finest(), VIEW.world().s * 1.05);
-        W.V.yaw += wrap(a - hold.two[1]) * (Math.abs(wrap(a - hold.two[1])) < .5 ? loose() : 0); hold.two = [d, a];
+        const [d, a] = span(), o = hold.to.two[1], w = wrap(a - o); hold.to.two = [d, o + w];
+        if (Math.abs(w) > .5) hold.two[1] += w;      // the fingers have changed places
       }
-      hold.p = mid(); };
+      hold.to.p = mid(); if (!hold.two) hold.p = hold.to.p; };
     const up = e => {
       if (!F.delete(e.pointerId)) return;
+      if (hold?.two) { const { two, to } = hold; user.zoom = clamp(Math.log(two[0] / to.two[0]), -.5, .5); [user.zx, user.zy] = to.p; }      // the little that was still to come
       if (F.size) {
         const m = hold?.moved || 0; grip(false); hold.moved = m;
       } else { const h = hold; hold = null; user.calm = -2; if (h && h.moved < 6 && !h.turn && e.type === 'pointerup') tap(e); }
@@ -380,22 +382,31 @@
       if ((r - 1) * d < 0 || Math.abs(r - 1) < 1e-6) user.zoom = 0;
       V.x = a[0] + (V.x - a[0]) * r; V.y = a[1] + (V.y - a[1]) * r; V.s = s; user.at = null;
     }
-    if (V.s < least) V.s += (least - V.s) * (1 - Math.exp(-dt * 6));
+    if (V.s < least && !hold?.two) V.s += (least - V.s) * (1 - Math.exp(-dt * 6));
+    if (hold?.two) {
+      /* Two fingers report one after the other, and tremble. The map follows them once in every picture and a little softly. */
+      const h = hold, k = 1 - Math.exp(-dt * 22), d = Math.exp(lerp(Math.log(h.two[0]), Math.log(h.to.two[0]), k)), a = lerp(h.two[1], h.to.two[1], k), w = a - h.two[1];
+      V.s = clamp(V.s * h.two[0] / d, Math.min(V.s, least), most); h.two = [d, a]; h.p = h.p.map((q, i) => lerp(q, h.to.p[i], k));
+      if (h.free) V.yaw += w * loose(); else if (Math.abs(h.turned += w) > TWIST) { h.free = true; V.yaw += (h.turned - Math.sign(h.turned) * TWIST) * loose(); }
+    }
+    /* zooming out straightens the map at once, under the fingers too */
+    if (Math.abs(V.yaw) > Math.PI) { const o = V.yaw - wrap(V.yaw); V.yaw -= o; user.base -= o; }
+    const far = loose(), top = far * far * Math.PI;
+    if (far < 1 && Math.abs(V.yaw) > top) { V.yaw += (Math.sign(V.yaw) * top - V.yaw) * (1 - Math.exp(-dt * 10)); user.base = V.yaw; }
+    const lean = user.at ?? W.lean(V.s); V.tilt += (clamp(lean + user.tilt, .04, V.s < .006 ? 1.30 : 1.16) - V.tilt) * (1 - Math.exp(-dt * 7));
     if (hold && !hold.turn) {
+      W.aim(free, sz);      // size, turn and tilt are new: only now is it known what lies under the fingers
       const p = W.under(hold.p[0], hold.p[1], sz), dx = hold.at[0] - p[0], dy = hold.at[1] - p[1]; V.x += dx; V.y += dy;
-      if (dt) { const k = 1 - Math.exp(-dt * 14); user.vx += (dx / dt - user.vx) * k; user.vy += (dy / dt - user.vy) * k; }
+      if (hold.two) user.vx = user.vy = 0;      // after a pinch the map stays where it is
+      else if (dt) { const k = 1 - Math.exp(-dt * 14); user.vx += (dx / dt - user.vx) * k; user.vy += (dy / dt - user.vy) * k; }
     } else if (!hold && (user.vx || user.vy)) {
       V.x += user.vx * dt; V.y += user.vy * dt; const k = Math.exp(-dt * 4.2); user.vx *= k; user.vy *= k;
       if (Math.hypot(user.vx, user.vy) < V.s * .002) user.vx = user.vy = 0;
     }
     const rx = Math.max(0, (b[2] - b[0] - V.s * .55) / 2), ry = Math.max(0, (b[3] - b[1] - V.s * .45) / 2), cx = (b[0] + b[2]) / 2,
       cy = (b[1] + b[3]) / 2, soft = 1 - Math.exp(-dt * 8);
-    V.x += (clamp(V.x, cx - rx, cx + rx) - V.x) * soft; V.y += (clamp(V.y, cy - ry, cy + ry) - V.y) * soft;
-    /* zooming out straightens the map at once, under the fingers too */
-    if (Math.abs(V.yaw) > Math.PI) { const o = V.yaw - wrap(V.yaw); V.yaw -= o; user.base -= o; }
-    const far = loose(), top = far * far * Math.PI;
-    if (far < 1 && Math.abs(V.yaw) > top) { V.yaw += (Math.sign(V.yaw) * top - V.yaw) * (1 - Math.exp(-dt * 10)); user.base = V.yaw; }
-    const lean = user.at ?? W.lean(V.s); V.tilt += (clamp(lean + user.tilt, .04, V.s < .006 ? 1.30 : 1.16) - V.tilt) * (1 - Math.exp(-dt * 7));
+    const ex = (clamp(V.x, cx - rx, cx + rx) - V.x) * soft, ey = (clamp(V.y, cy - ry, cy + ry) - V.y) * soft; V.x += ex; V.y += ey;
+    if (hold?.two) { hold.at[0] += ex; hold.at[1] += ey; }      // at the edge the map gives way, it does not tug at the fingers
     if (!hold) {
       user.calm += dt;
       if (user.calm < 0)
@@ -516,7 +527,7 @@
       user.vy = (k[1] * c - k[0] * s) * V.s * 1.3; user.calm = -3;
     } else if (e.code === 'Equal' || e.code === 'NumpadAdd') zoomTo(.7); else if (e.code === 'Minus' || e.code === 'NumpadSubtract') zoomTo(1.45);
   }
-  window.Atlas = { from, span, get on() {
+  window.Atlas = { from, span, get held() { return on && !!hold; }, get on() {
     return on;
   }, get ready() {
     return ready;

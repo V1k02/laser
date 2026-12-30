@@ -441,6 +441,16 @@ window.Globe = { start() {
     S.chain = [...sheets.values()].filter(L => L.o?.visible).sort((a, b) => a.level - b.level); tidy(S.small ? 7 : 12);
   }
   const vec = { a: null, b: null };
+  /** The camera: ten units of the ground fill the free part of the screen, as a square of the same area would. */
+  function aim([fx, fy, fw, fh], [W, H]) {
+    const { cam } = S, a = fw / fh, hv = 10 / Math.sqrt(a) * H / fh, dist = hv / 2 / Math.tan(FOV * D / 2), e = V.tilt;
+    cam.aspect = W / H;
+    cam.position.set(Math.sin(V.yaw) * Math.sin(e) * dist, Math.cos(e) * dist, Math.cos(V.yaw) * Math.sin(e) * dist);
+    cam.up.set(-Math.sin(V.yaw) * Math.cos(e), Math.sin(e), -Math.cos(V.yaw) * Math.cos(e)); cam.lookAt(0, 0, 0);
+    cam.near = dist * .02; cam.far = dist * 14;
+    cam.setViewOffset(W, H, W / 2 - (fx + fw / 2), H / 2 - (fy + fh / 2), W, H); cam.updateMatrixWorld();
+    cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+  }
   /** One picture. free: the part of the screen that no panel covers, as [left, top, width, height] in pixels. */
   function draw(dt, P, free, size) {
     const { R, u, cam } = S, W = size[0], H = size[1], [fx, fy, fw, fh] = free, tm = R.toneMapping; S.t += dt; u.uT.value = RM ? 40 : S.t % 7200; follow(P, dt);
@@ -494,14 +504,7 @@ window.Globe = { start() {
       : [.62, .74, .82].map((q, i) => lerp([.020, .012, .007][i], q * .9, clamp((.3 - V.s) / .2, 0, 1)))), THREE.LinearSRGBColorSpace);
     if (S.frame) { S.frame.visible = V.s > .12; S.frame.position.set((wide[0] - V.x) * k, 0, (wide[1] - V.y) * k); S.frame.scale.setScalar(k); }
     for (const q of sheets.values()) if (q.fleet) sail(q, RM ? 0 : dt);
-    // the camera: ten units of the ground fill the free part of the screen, as a square of the same area would
-    const a = fw / fh, hv = 10 / Math.sqrt(a) * H / fh, dist = hv / 2 / Math.tan(FOV * D / 2), e = V.tilt;
-    cam.aspect = W / H;
-    cam.position.set(Math.sin(V.yaw) * Math.sin(e) * dist, Math.cos(e) * dist, Math.cos(V.yaw) * Math.sin(e) * dist);
-    cam.up.set(-Math.sin(V.yaw) * Math.cos(e), Math.sin(e), -Math.cos(V.yaw) * Math.cos(e)); cam.lookAt(0, 0, 0);
-    cam.near = dist * .02; cam.far = dist * 14;
-    cam.setViewOffset(W, H, W / 2 - (fx + fw / 2), H / 2 - (fy + fh / 2), W, H); cam.updateMatrixWorld();
-    cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); S.wonder.tick(dt, k, ex);
+    aim(free, size); S.wonder.tick(dt, k, ex);
     {
       const A = u.uA.value, q = u.uAir.value;
       if (A > 0)
@@ -545,5 +548,5 @@ window.Globe = { start() {
   function sleep() { S.want = null; S.wonder.sleep(); for (const L of [...sheets.values()]) if (L.level > 1) drop(L); }
   return { get S() {
     return S;
-  }, V, load, draw, spot, under, way, lean, sheet, ahead, sheets, height, shore, read, inside, mx, my, cosAt, sleep, C, get man() { return man; } };
+  }, V, load, draw, aim, spot, under, way, lean, sheet, ahead, sheets, height, shore, read, inside, mx, my, cosAt, sleep, C, get man() { return man; } };
 } };
