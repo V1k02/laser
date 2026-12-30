@@ -2,7 +2,7 @@
    players/{uid} is what others see; saves/{uid} is the full progress, readable by its owner alone. */
 (function () {
   'use strict';
-  const CDN = 'https://www.gstatic.com/firebasejs/13.5.1/', MARK = 'catspaw-account', MOST = 300, FRESH = 5 * 60e3;
+  const CDN = 'https://www.gstatic.com/firebasejs/13.5.1/', MARK = 'catspaw-account', MOST = 300, FRESH = 5 * 60e3, BEST = 50, NEAR = 3;
   const POINTS = [0, 10, 7, 5, 3, 2, 1], COUNTED = 5;               // points for the best place at a regatta, half of them against easy rivals; sailors who count for a club
   const store = { get() { try { return localStorage.getItem(MARK); } catch (e) { return null; } }, set(v) { try { v ? localStorage.setItem(MARK, v) : localStorage.removeItem(MARK); } catch (e) { /* storage is optional */ } } };
   const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, sorted = o => Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]]));
@@ -61,7 +61,7 @@
 
   const SAY = { 'auth/invalid-credential': tr`Wrong email or password.`, 'auth/wrong-password': tr`Wrong email or password.`, 'auth/user-not-found': tr`Wrong email or password.`, 'auth/invalid-email': tr`That is not a valid email address.`, 'auth/missing-password': tr`Type your password.`, 'auth/email-already-in-use': tr`There is already an account with this email. Log in instead.`, 'auth/weak-password': tr`Use a password of at least 8 characters.`, 'auth/password-does-not-meet-requirements': tr`That password is too simple. Use a longer one.`, 'auth/too-many-requests': tr`Too many tries. Wait a few minutes and try again.`, 'auth/network-request-failed': tr`No connection. Check the internet and try again.`, 'auth/operation-not-allowed': tr`Email accounts are not switched on in the Firebase project yet.`, gone: tr`This account was deleted from another device. Your results are still in this browser.`, 'auth/user-disabled': tr`This account has been closed.`, 'permission-denied': tr`The register refused this. Log out, log in and try again.`, 'resource-exhausted': tr`The register is busy today. Try again tomorrow.` };
   const Online = window.Online = {
-    user: null, state: '', at: 0, rows: null, rowsAt: 0, trouble: '',
+    user: null, state: '', at: 0, sets: {}, trouble: '',
     get on() { return !!(window.FIREBASE && window.FIREBASE.apiKey); },
     get known() { return !!store.get(); },                          // somebody has an account in this browser
     say: e => SAY[e && e.code] || SAY[String(e && e.code).replace('firestore/', '')] || tr`Something went wrong. Check the connection and try again.`,
@@ -84,7 +84,7 @@
     async confirm() { this.auth.languageCode = window.LANG?.now || 'en'; await this.U.sendEmailVerification(this.user); },
     async recheck() { const u = this.user; if (!u || this.sure || Date.now() - (this.asked || 0) < 8000) return; this.asked = Date.now(); await u.reload(); if (u.emailVerified) this.changed(); },
     /** Signed in: bring this browser and the account together. Progress left here by a different account is not mixed in. */
-    async enter(u) { const was = store.get(); this.user = u; this.last = ''; this.rows = null; this.fresh = !!was && was !== u.uid; await this.sync(); store.set(u.uid); window.Report?.post(); },
+    async enter(u) { const was = store.get(); this.user = u; this.last = ''; this.sets = {}; this.fresh = !!was && was !== u.uid; await this.sync(); store.set(u.uid); window.Report?.post(); },
     async login(email, password) { await this.load(); await this.enter((await this.U.signInWithEmailAndPassword(this.auth, email, password)).user); this.changed(); },
     async join(name, email, password) {
       await this.load(); const { user } = await this.U.createUserWithEmailAndPassword(this.auth, email, password); const g = this.game, was = store.get();
@@ -92,11 +92,11 @@
     },
     async forgot(email) { await this.load(); this.auth.languageCode = window.LANG?.now || 'en'; await this.U.sendPasswordResetEmail(this.auth, email); },
     /** Saves first, then clears this browser, so that the next person here starts clean. */
-    async logout() { await this.sync(); this.user = null; this.mute = false; await this.U.signOut(this.auth); store.set(null); this.rows = null; this.state = ''; this.game.adopt(pack({})); this.changed(); },
+    async logout() { await this.sync(); this.user = null; this.mute = false; await this.U.signOut(this.auth); store.set(null); this.sets = {}; this.state = ''; this.game.adopt(pack({})); this.changed(); },
     async remove(password) {
       const { U, F } = this, u = this.user; await U.reauthenticateWithCredential(u, U.EmailAuthProvider.credential(u.email, password)); clearTimeout(this.timer); await this.busy; this.user = null;
       try { const b = F.writeBatch(this.db); b.delete(F.doc(this.db, 'players', u.uid)); b.delete(F.doc(this.db, 'saves', u.uid)); await b.commit(); await U.deleteUser(u); } catch (e) { this.user = u; throw e; }
-      store.set(null); this.rows = null; this.state = ''; this.changed();
+      store.set(null); this.sets = {}; this.state = ''; this.changed();
     },
     /** Called on every save of the game; writes a few seconds later, and only if something about the player changed. */
     dirty() { if (!this.user || this.fresh) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.sync().catch(() => {}), 4000); },
@@ -114,17 +114,45 @@
         if (e && e.code === 'permission-denied' && !this.mute && this.user === user && await F.getDoc(F.doc(db, 'blocked', user.uid)).then(s => s.exists(), () => false)) { this.mute = true; return this.write(); }
         const now0 = card(game, this.most); if (e && e.code === 'permission-denied' && !this.tight && this.user === user && (now0.points > POINTS0 || Object.keys(now0.bests).length > BESTS0)) { this.tight = true; return this.write(); }
         const less = OLD.find(n => n < (this.most || STARS) && n < card(game, this.most).stars); if (e && e.code === 'permission-denied' && less && this.user === user) { this.most = less; return this.write(); }
-        if (e && e.code === 'gone' && this.user === user) { this.user = null; this.state = ''; this.rows = null; store.set(null); this.U.signOut(this.auth).catch(() => {}); this.changed(); }
+        if (e && e.code === 'gone' && this.user === user) { this.user = null; this.state = ''; this.sets = {}; store.set(null); this.U.signOut(this.auth).catch(() => {}); this.changed(); }
         this.state = 'error'; this.trouble = this.say(e); throw e; }
     },
-    /** Everyone in the register, best first, with this player's own row up to date. */
-    async list(force) {
-      if (force || !this.rows || Date.now() - this.rowsAt > FRESH) { const { F, db } = this, s = await F.getDocs(F.query(F.collection(db, 'players'), F.orderBy('points', 'desc'), F.limit(MOST))); this.rows = s.docs.map(d => read(d.id, d.data())); this.rowsAt = Date.now(); }
-      return this.table();
+    /** Reads a part of the register, not more than what is shown, and at most every five minutes. what: 'top' the best fifty and the sailors next to this one, 'clubs' the best three hundred,
+     *  'week:n' the fastest of one race of the week, 'uid:…' one sailor. */
+    async list(what = 'top', force) {
+      if (!force && this.fresh_(what)) return this.table(what);
+      const { F } = this, P = F.collection(this.db, 'players'), [kind, id] = what.split(':'), S = { at: Date.now(), rows: [], near: [] };
+      const some = async (...q) => (await F.getDocs(F.query(P, ...q))).docs.map(d => read(d.id, d.data())), by = (k, way) => F.orderBy(k, way);
+      const above = async n => (await F.getCount(F.query(P, F.where('points', '>', n), F.limit(MOST)))).data().count;      // counted by the server; the rules ask for a limit
+      if (kind === 'top') {
+        const n = this.me().points; [S.rows, S.all, S.ahead] = await Promise.all([some(by('points', 'desc'), F.limit(BEST)), above(-1), above(n)]);
+        if (S.ahead >= BEST) {
+          const [up, down] = await Promise.all([some(F.where('points', '>', n), by('points', 'asc'), F.limit(NEAR)), some(F.where('points', '<=', n), by('points', 'desc'), F.limit(NEAR + 1))]);
+          S.near = [up.reverse(), down];
+        }
+      } else if (kind === 'clubs') S.rows = await some(by('points', 'desc'), F.limit(MOST));
+      else if (kind === 'week') { const k = new F.FieldPath('bests', window.Week.key(+id)); S.rows = await some(F.where(k, '>', 60), F.orderBy(k, 'asc'), F.limit(BEST)); }
+      else if (kind === 'uid') { const r = id === this.user.uid ? this.me() : await this.player(id); if (r) { S.rows = [r]; S.ahead = await above(r.points); } }
+      this.sets[what] = S; return this.table(what);
     },
-    table() { if (!this.rows || !this.user) return null; const id = this.user.uid; return rank([...this.rows.filter(r => r.uid !== id), read(id, card(this.game, STARS, false, this.mute))]); },
+    fresh_(what) { const S = this.sets[what]; return !!S && Date.now() - S.at < FRESH; },
+    /** This player as others see them, up to date. */
+    me() { return read(this.user.uid, card(this.game, STARS, false, this.mute)); },
+    /** What list() has read, with places; null if it has not. After the best fifty come the sailors next to this one: the first of them has `gap`. */
+    table(what = 'top') {
+      const S = this.sets[what]; if (!S || !this.user) return null; const me = this.me(), not = r => r.uid !== me.uid, [kind, id] = what.split(':'), exact = r => S.ahead < MOST ? r : 0;
+      if (kind === 'uid') return id === me.uid ? [{ ...me, rank: exact(S.ahead + 1) }] : S.rows.map(r => ({ ...r, rank: exact(S.ahead + 1) }));
+      if (kind === 'week') return weekly([...S.rows.filter(not), me], +id);
+      const all = rank([...S.rows.filter(not), me]); if (kind === 'clubs') return all; all.total = Math.max(S.all, all.length); if (!S.near.length) return all;
+      const best = rank(S.rows.filter(not)), seen = new Set(best.map(r => r.uid)), up = S.near[0].filter(r => not(r) && !seen.has(r.uid)), down = S.near[1].filter(r => not(r) && !seen.has(r.uid)).slice(0, NEAR), from = S.ahead + 1 - up.length;
+      const near = [...up, me, ...down].map((r, i) => ({ ...r, rank: exact(from + i), gap: !i && from > best.length + 1 })), out = [...best, ...near]; out.total = Math.max(S.all, S.ahead + 1); return out;
+    },
+    /** A sailor who stands on one of the lists that were read. */
+    find(uid) { for (const S of Object.values(this.sets)) for (const r of [...S.rows, ...S.near.flat()]) if (r.uid === uid) return r; return null; },
+    /** Somebody whose words were reported is shown without them from now on. */
+    unname(uid) { for (const S of Object.values(this.sets)) { const f = q => q.uid === uid ? read(q.uid, { ...q, ...q.raw }) : q; S.rows = S.rows.map(f); S.near = S.near.map(a => a.map(f)); } },
     async player(uid) { const s = await this.F.getDoc(this.F.doc(this.db, 'players', uid)); return s.exists() ? read(uid, s.data()) : null; },
-    pack, merge, card, read, rank, weekly, clubs, clubId, points, tidy, COUNTED, MOST
+    pack, merge, card, read, rank, weekly, clubs, clubId, points, tidy, COUNTED, MOST, BEST
   };
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (document.hidden && Online.user) Online.sync().catch(() => {}); });
 })();

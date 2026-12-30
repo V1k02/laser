@@ -2511,6 +2511,9 @@
     'This takes longer than usual. The connection may be slow. You can wait or try again.': 'Trvá to dlhšie ako zvyčajne. Pripojenie môže byť pomalé. Môžeš počkať alebo to skúsiť znova.',
     'The game could not start. Try again. If it happens every time, tell us what stands below this.': 'Hra sa nespustila. Skús to znova. Ak sa to stáva zakaždým, napíš nám, čo stojí pod týmto textom.',
     'Try again': 'Skúsiť znova',
-    'The game needs JavaScript. Switch it on in the settings of the browser.': 'Hra potrebuje JavaScript. Zapni ho v nastaveniach prehliadača.'
+    'The game needs JavaScript. Switch it on in the settings of the browser.': 'Hra potrebuje JavaScript. Zapni ho v nastaveniach prehliadača.',
+    /* The ranking shows the best and the neighbours */
+    'More than {} registered sailors.': 'Viac ako {} registrovaných jachtárov.',
+    'Here are the best {} and the sailors next to you.': 'Tu je najlepších {} a jachtári vedľa teba.'
   };
 })();

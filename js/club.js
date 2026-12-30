@@ -55,37 +55,38 @@
     },
     week() {
       const W = window.Week, n = W.now(), { R, how } = W.race(n), M = W.mine(game, n);
-      const list = k => online(rows => { const T = O.weekly(rows, k); return table([[tr`Rank`, 'n'], [tr`Sail no.`, 'n w'], [tr`Sailor`, ''], [tr`Club`, 'w'], [tr`Time`, 'n']], T.map(p => `<tr${mine(p)}><td class="n">${p.rank}.</td><td class="n w">${sail(p)}</td><td>${sailor(p)}</td><td class="w">${p.clubId ? club(p) : '-'}</td><td class="n">${time(p.t)}</td></tr>`), tr`Nobody has finished it yet.`); });
+      const list = k => online(T => table([[tr`Rank`, 'n'], [tr`Sail no.`, 'n w'], [tr`Sailor`, ''], [tr`Club`, 'w'], [tr`Time`, 'n']], T.map(p => `<tr${mine(p)}><td class="n">${p.rank}.</td><td class="n w">${sail(p)}</td><td>${sailor(p)}</td><td class="w">${p.clubId ? club(p) : '-'}</td><td class="n">${time(p.t)}</td></tr>`), tr`Nobody has finished it yet.`), 'week:' + k);
       return `<p>${W.span(n)}. ${W.ends()}.</p><table><tbody>${[[tr`Regatta`, `${esc(R.name)}, ${esc(R.place)}`], [tr`Wind`, tr`${how.kn} knots`], [tr`My best time`, M.t ? time(M.t) : '-'], [tr`My best place`, M.p ? nth(M.p) : '-']].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody></table><button class="old" data-do="week">${tr`Sail it`}</button>
       <h4>${tr`Results of this week`}</h4>${list(n)}${O.user ? `<h4>${tr`Last week: ${esc(W.race(n - 1).R.name)}`}</h4>${list(n - 1)}` : ''}`;
     },
     edit() {
-      const known = [...new Set([...CLUBS, ...(O.table() ? O.clubs(O.table()).map(c => c.name) : [])])];
+      const known = [...new Set([...CLUBS, ...(O.table('clubs') ? O.clubs(O.table('clubs')).map(c => c.name) : [])])];
       return `<form id="sform" autocomplete="off"><table><tbody>${FIELDS.map(([k, n, m]) => `<tr><th><label for="f-${k}">${n}</label></th><td><input id="f-${k}" maxlength="${m}" value="${esc(game.profile[k] || '')}"${k === 'num' ? ' inputmode="numeric" placeholder="218604"' : k === 'nat' ? ' placeholder="SVK" autocapitalize="characters"' : k === 'club' ? ' list="known"' : ''}></td></tr>`).join('')}</tbody></table><datalist id="known">${known.map(c => `<option value="${esc(c)}">`).join('')}</datalist><button class="old" type="submit">${tr`Save`}</button><button class="old" type="button" data-page="card">${tr`Cancel`}</button></form><p>${tr`Country letters and sail number appear on your sail.`} ${O.user ? tr`Everything on this page is shown to other players who are logged in.` : tr`Your details stay in this browser unless you create an account.`}</p><div id="note"></div>`;
     },
     players() {
-      return online(rows => `<p>${rows.length === 1 ? tr`One registered sailor.` : tr`${rows.length} registered sailors.`} ${SCORING} ${FAIR}</p>${table([[tr`Rank`, 'n'], [tr`Sail no.`, 'n w'], [tr`Sailor`, ''], [tr`Club`, ''], ['ILCA', 'n w'], [tr`Races#count`, 'n w'], [tr`Wins`, 'n w'], [tr`Points`, 'n']], rows.map(p => `<tr${mine(p)}><td class="n">${p.rank}.</td><td class="n w">${sail(p)}</td><td>${sailor(p)}</td><td>${p.clubId ? club(p) : '-'}</td><td class="n w">${p.rig}</td><td class="n w">${p.races}</td><td class="n w">${p.wins}</td><td class="n">${p.points}</td></tr>`))}`);
+      const many = n => n === 1 ? tr`One registered sailor.` : n < O.MOST ? tr`${n} registered sailors.` : tr`More than ${O.MOST} registered sailors.`;
+      return online(rows => `<p>${many(rows.total)} ${rows.total > rows.length ? tr`Here are the best ${O.BEST} and the sailors next to you.` : ''} ${SCORING} ${FAIR}</p>${table([[tr`Rank`, 'n'], [tr`Sail no.`, 'n w'], [tr`Sailor`, ''], [tr`Club`, ''], ['ILCA', 'n w'], [tr`Races#count`, 'n w'], [tr`Wins`, 'n w'], [tr`Points`, 'n']], rows.map(p => `${p.gap ? '<tr><td class="n" colspan="8">…</td></tr>' : ''}<tr${mine(p)}><td class="n">${ranked(p)}</td><td class="n w">${sail(p)}</td><td>${sailor(p)}</td><td>${p.clubId ? club(p) : '-'}</td><td class="n w">${p.rig}</td><td class="n w">${p.races}</td><td class="n w">${p.wins}</td><td class="n">${p.points}</td></tr>`))}`);
     },
     clubs() {
       return online(rows => {
         const C = O.clubs(rows), me = O.clubId(game.profile.club);
         return `<p>${tr`A club has the points of its best ${O.COUNTED} sailors.`} ${SCORING} ${FAIR}</p>${table([[tr`Rank`, 'n'], [tr`Club`, ''], [tr`Sailors`, 'n'], [tr`Best sailor`, 'w'], [tr`Wins`, 'n w'], [tr`Points`, 'n']], C.map(c => `<tr${c.id === me ? ' class="me"' : ''}><td class="n">${c.rank}.</td><td>${club({ clubId: c.id, club: c.name })}</td><td class="n">${c.members.length}</td><td class="w">${sailor(c.members[0])}</td><td class="n w">${c.wins}</td><td class="n">${c.points}</td></tr>`), tr`No clubs yet. Enter yours under Edit my details and it appears here.`)}${me ? '' : `<p>${tr`You are not in a club. Open one and join it, or enter a new one.`}</p><button class="old" data-page="edit">${tr`Enter my club`}</button>`}`;
-      });
+      }, 'clubs');
     },
     club() {
       return online(rows => {
         const c = O.clubs(rows).find(c => c.id === arg); if (!c) return `<p>${tr`This club has no sailors any more.`}</p><button class="old" data-page="clubs">${tr`All clubs`}</button>`;
         return `<table><tbody>${[[tr`Rank`, `${c.rank}.`], [tr`Points`, c.points], [tr`Sailors`, c.members.length], [tr`Race wins`, c.wins]].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody></table><h4>${tr`Ranking in the club`}</h4>${table([[tr`Rank`, 'n'], [tr`Sail no.`, 'n w'], [tr`Sailor`, ''], ['ILCA', 'n w'], [tr`Overall`, 'n'], [tr`Wins`, 'n w'], [tr`Points`, 'n']], c.members.map((p, i) => `<tr${mine(p)}><td class="n">${i + 1}.</td><td class="n w">${sail(p)}</td><td>${sailor(p)}</td><td class="n w">${p.rig}</td><td class="n">${p.rank}.</td><td class="n w">${p.wins}</td><td class="n">${p.points}</td></tr>`))}<p>${tr`The best ${O.COUNTED} count for the club.`}</p>${O.clubId(game.profile.club) === c.id ? '' : `<button class="old" data-do="join" data-arg="${esc(c.name)}">${tr`Join this club`}</button>`}<button class="old" data-page="clubs">${tr`All clubs`}</button>`;
-      });
+      }, 'clubs');
     },
     player() {
       return online(rows => {
         const p = rows.find(p => p.uid === arg); if (!p) return `<p>${tr`This sailor is no longer in the register.`}</p><button class="old" data-page="players">${tr`All players`}</button>`;
         const times = window.RACES.map(R => [R, ['4', '6', '7'].map(k => p.bests[game.bestKey(R.id, k)])]).filter(([, t]) => t.some(Boolean));
-        return `<div id="card2"><figure><img alt="${tr`Boat of ${esc(p.name)}`}" src="${boat(p)}"><div>${tr`${sail(p)} on the water`}</div></figure><table><tbody>${[[tr`Name`, esc(p.name)], [tr`Overall rank`, `${p.rank}.`], [tr`Points`, p.points], [tr`Club`, p.clubId ? club(p) : '-'], [tr`Sail number`, sail(p)], [tr`Boat class`, 'ILCA ' + p.rig], [tr`Races sailed`, p.races], [tr`1st / 2nd / 3rd`, `${p.wins} / ${p.seconds} / ${p.thirds}`], [tr`Training stars`, tr`${p.stars} of ${window.LEVELS.length * 3}`]].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody></table></div>${p.motto ? `<h4>${tr`About me`}</h4><p>${esc(p.motto)}</p>` : ''}
+        return `<div id="card2"><figure><img alt="${tr`Boat of ${esc(p.name)}`}" src="${boat(p)}"><div>${tr`${sail(p)} on the water`}</div></figure><table><tbody>${[[tr`Name`, esc(p.name)], [tr`Overall rank`, ranked(p)], [tr`Points`, p.points], [tr`Club`, p.clubId ? club(p) : '-'], [tr`Sail number`, sail(p)], [tr`Boat class`, 'ILCA ' + p.rig], [tr`Races sailed`, p.races], [tr`1st / 2nd / 3rd`, `${p.wins} / ${p.seconds} / ${p.thirds}`], [tr`Training stars`, tr`${p.stars} of ${window.LEVELS.length * 3}`]].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody></table></div>${p.motto ? `<h4>${tr`About me`}</h4><p>${esc(p.motto)}</p>` : ''}
         <h4>${tr`Latest results`}</h4>${table([[tr`Date`, 'n'], [tr`Regatta`, ''], ['ILCA', 'n w'], [tr`Wind`, 'n w'], [tr`Place`, 'n'], [tr`Time`, 'n']], p.last.map(L => `<tr><td class="n">${day(L.d)}</td><td>${esc(raceOf(L.r).name)}</td><td class="n w">${L.c}</td><td class="n w">${tr`${L.k} kn`}</td><td class="n">${nth(L.p)}</td><td class="n">${time(L.t)}</td></tr>`), tr`No races sailed yet.`)}
         <h4>${tr`Best times`}</h4>${table([[tr`Regatta`, ''], ['ILCA 4', 'n'], ['ILCA 6', 'n'], ['ILCA 7', 'n']], times.map(([R, t]) => `<tr><td>${esc(R.name)}</td>${t.map(v => `<td class="n">${v ? time(v) : '-'}</td>`).join('')}</tr>`), tr`No times yet.`)}${p.uid === O.user.uid ? '' : blame(p)}<p><button class="old" data-page="players">${tr`All players`}</button></p>`;
-      });
+      }, 'uid:' + arg);
     },
     /** What is stored about a player, where, and how to get rid of it. Keep it true: whoever changes what the game sends or keeps changes this page too. */
     privacy() {
@@ -135,6 +136,7 @@
     }
   };
   const OFF = `<p>${tr`The online register is not connected yet. Accounts, players and clubs open as soon as it is.`}</p>`, SCORING = tr`Your best place at each regatta counts: 10 points for a win, then 7, 5, 3, 2 and 1. Easy rivals give half. The club race does not count.`, FAIR = tr`This is a friendly ranking: every player's own device reports the results, and nobody checks them.`;
+  const ranked = p => p.rank ? `${p.rank}.` : `> ${O.MOST}.`;
   const sail = p => `${esc(p.nat)} ${esc(p.num || '218604')}`.trim(), mine = p => O.user && p.uid === O.user.uid ? ' class="me"' : '', link = (page, id, text) => `<button class="lnk" data-page="${page}" data-arg="${esc(id)}">${esc(text)}</button>`, sailor = p => link('player', p.uid, p.name), club = p => link('club', p.clubId, p.club);
   /** Something on a player's page is rude. The person who runs the game gets to see it, and here it disappears at once. */
   let naming = '';
@@ -146,14 +148,15 @@
   const boats = {}, boat = p => { const k = [p.rig, p.nat, p.num].join(); return boats[k] || (boats[k] = game.photoOf(p)); };
   let failed = '';
   /** A page made from the register: asks to log in, waits for it, or shows it. */
-  function online(view) {
+  /** view: draws the page from the rows. what: which part of the register it needs, see Online.list. */
+  function online(view, what = 'top') {
     if (!O.on) return OFF; if (!O.user) return O.loading && !O.auth ? `<p>${tr`Opening the register...`}</p>` : `<p>${tr`Players and clubs are for registered sailors.`}</p><button class="old" data-page="account">${tr`Log in or create an account`}</button>`;
-    const rows = O.table(); if (failed) { const why = failed; failed = ''; return `<p class="bad">${esc(why)}</p><button class="old" data-page="${page}" data-arg="${esc(arg || '')}">${tr`Try again`}</button>`; }
-    if (!rows || Date.now() - O.rowsAt > 5 * 60e3) { if (!online.busy) online.busy = O.list().catch(e => { failed = O.say(e); }).then(() => { online.busy = null; fill(); }); if (!rows) return `<p>${tr`Opening the register...`}</p>`; }
+    const rows = O.table(what); if (failed) { const why = failed; failed = ''; return `<p class="bad">${esc(why)}</p><button class="old" data-page="${page}" data-arg="${esc(arg || '')}">${tr`Try again`}</button>`; }
+    if (!O.fresh_(what)) { if (!online.busy) online.busy = O.list(what).catch(e => { failed = O.say(e); }).then(() => { online.busy = null; fill(); }); if (!rows) return `<p>${tr`Opening the register...`}</p>`; }
     return view(rows);
   }
   function news() { const G = game.log, L = G[G.length - 1]; return L && !L.q ? tr`${esc(name())} finished ${nth(place(L))} at ${esc((raceOf(L.r) || { name: L.r }).name)} in ${time(L.t)}` : tr`Welcome aboard! Entries are open for all regattas`; }
-  function title() { return page === 'player' ? ((O.table() || []).find(p => p.uid === arg) || { name: tr`Sailor` }).name : page === 'club' ? (O.clubs(O.table() || []).find(c => c.id === arg) || { name: tr`Club` }).name : page === 'account' ? (O.user ? tr`My account` : form === 'join' ? tr`Create an account` : tr`Log in`) : PAGES.find(q => q[0] === page)[1]; }
+  function title() { return page === 'player' ? (O.user?.uid === arg ? O.me() : O.find(arg) || { name: tr`Sailor` }).name : page === 'club' ? (O.clubs(O.table('clubs') || []).find(c => c.id === arg) || { name: tr`Club` }).name : page === 'account' ? (O.user ? tr`My account` : form === 'join' ? tr`Create an account` : tr`Log in`) : PAGES.find(q => q[0] === page)[1]; }
   const menu = () => PAGES.map(([k, n]) => `<button data-page="${k}"${k === (SUB[page] || page) ? ' aria-current="page"' : ''}>${k === 'account' && O.user ? tr`My account` : n}</button>`).join('') + `<button data-do="races">${tr`Enter a regatta`}</button><button data-do="close">${tr`Main menu`}</button>`;
   /** Draws the current page again in place, when something arrived from the register. */
   function fill() { if ($('site').hidden || !$('smain')) return; if (page === 'card' && !game.profile.photo) snap(); const body = VIEW[page](); $('smain').innerHTML = `<h2>${esc(title())}</h2>${body}`; $('snav').querySelector('div').innerHTML = menu(); }
@@ -189,7 +192,7 @@
       S.onsubmit = e => {
         e.preventDefault(); const v = id => $(id).value; if (e.target.id === 'sform') return save();
         if (e.target.id === 'delform') return work(() => O.remove(v('a-pass')), () => { form = 'login'; show('account'); note(tr`Your account has been deleted.`, true); });
-        if (e.target.id === 'blform') { const r = (O.table() || []).find(p => p.uid === arg), what = e.target.querySelector(':checked')?.value; naming = ''; if (r) { window.Report.send({ uid: r.uid, ...r.raw }, what); O.rows = O.rows.map(q => q.uid === r.uid ? O.read(q.uid, { ...q, ...q.raw }) : q); fill(); } return; }
+        if (e.target.id === 'blform') { const r = O.find(arg), what = e.target.querySelector(':checked')?.value; naming = ''; if (r) { window.Report.send({ uid: r.uid, ...r.raw }, what); O.unname(r.uid); fill(); } return; }
         if (form === 'join' && window.Words.rude(v('a-name'))) { note(tr`Please choose another name. Children play here too.`); $('a-name').focus(); return; }
         const mail = v('a-mail').trim(), pass = v('a-pass'), who = form === 'join' && v('a-name'); work(() => form === 'join' ? O.join(who, mail, pass) : O.login(mail, pass), () => { form = 'login'; show(who ? 'card' : 'players'); });
       }; document.querySelector('#snav [aria-current]').focus({ preventScroll: true });
