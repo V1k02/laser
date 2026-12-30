@@ -80,6 +80,7 @@
   class Sea {
     constructor(wind) { this.build(wind); }
     build(wind) {
+      if (wind.swell) return this.roll(wind);
       const U = wind.mean, lp = 2.4 + .72 * U, hs = (.036 * U + .0012 * U * U) * (wind.chop || 1);
       const L = [1.9, 1.42, 1.13, .92, .71, .52, .37, .26], W = [.45, .8, 1, .85, .6, .42, .28, .2];
       const spread = [8, -16, 5, 27, -32, 40, -12, -48];
@@ -87,6 +88,16 @@
       this.hs = hs;
       this.c = L.map((l, i) => {
         const lam = l * lp, k = 2 * PI / lam, a = W[i] / norm * hs / 4, d = to + spread[i] * D;
+        return { k, a, dx: sin(d), dz: -cos(d), w: sqrt(G * k), ph: this.c ? this.c[i].ph : i * 2.1, q: min(.75, .16 / (k * a + 1e-6)) };
+      });
+    }
+    /** Two long swells of nearly the same length, so that waves come in groups, grow and fade. swell: both lengths and the height, in metres. */
+    roll(wind) {
+      const [p, q, hs] = wind.swell, to = wind.from + PI;
+      const S = [[p, 1, 0], [q, .9, 5], [p * .8, .2, -9], [q * .45, .1, 20], [4, .06, -24], [3, .05, 30], [2.2, .04, -12], [1.6, .03, -40]];
+      const norm = sqrt(S.reduce((n, w) => n + w[1] * w[1], 0)); this.hs = hs;
+      this.c = S.map(([lam, w, a0], i) => {
+        const k = 2 * PI / lam, a = w / norm * hs * .705, d = to + a0 * D;
         return { k, a, dx: sin(d), dz: -cos(d), w: sqrt(G * k), ph: this.c ? this.c[i].ph : i * 2.1, q: min(.75, .16 / (k * a + 1e-6)) };
       });
     }

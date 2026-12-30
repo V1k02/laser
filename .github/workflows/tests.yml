@@ -1,7 +1,8 @@
-# Runs the tests of tests/ on every push, and on a pull request.
+# Runs the tests of tests/ on every push to main, and on a pull request.
 name: Tests
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:

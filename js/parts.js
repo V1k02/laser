@@ -8,7 +8,7 @@
 
   /* Where a part is found in the model. h: fittings moulded into the hull mesh, by material and position; s: patches of the sail, as fractions of the foot and the luff. */
   const h = (mats, f) => ({ in: 'HullMesh', mats, f }), of = (name, mats, f) => ({ in: name, mats, f }), rope = (...r) => ({ rope: r }), s = (f, cut) => ({ cloth: f, cut }), hw = (...n) => ({ hw: n });   // f picks the triangles roughly, cut trims them to the line
-  const seat = (x, y, z) => x < .02 && x > -1.42 && Math.abs(z) > .28 && y > .235, slope = x => .230 + (x + .044) * .173;      // slope: from the daggerboard down to the cockpit, LEDGE_Z in build_models.py
+  const seat = (x, y, z) => x < .02 && x > -1.42 && Math.abs(z) > .28 && y > .235, slope = x => .230 + (x + .044) * .173;      // slope: from the daggerboard down to the cockpit, LEDGE_Z in assemblemodels.py
   /* view: how many metres to show, then the bearing and height to look from, in degrees. 180 is from astern, -90 from port. */
   const PARTS = [
     { group: tr`Hull` },
@@ -102,7 +102,7 @@
   const LIST = PARTS.filter(p => p.id), GROUPS = PARTS.filter(p => p.group).map(p => p.group);
   { let g = ''; for (const p of PARTS) p.group ? g = p.group : p.in = g; }
 
-  let G, S, from = false, on = false, pick = null, over = null, want = {}, ctl = {}, seen = null, wander = true;
+  let G, S, fit = null, from = false, on = false, pick = null, over = null, want = {}, ctl = {}, seen = null, wander = true;
   const cam = { az: -128, el: 12, size: 1, to: null, T: null, off: [0, 0], free: [1, 1], zoom: 1, pan: [0, 0, 0], home: true };
 
   /* ---------- the room and the boat in it ---------- */
@@ -115,13 +115,13 @@
     const r = document.createElement('canvas'); r.width = r.height = 256; const q = r.getContext('2d'), k = q.createRadialGradient(128, 128, 0, 128, 128, 128); [[0, '#fff'], [.45, '#999'], [1, '#000']].forEach(p => k.addColorStop(...p)); q.fillStyle = k; q.fillRect(0, 0, 256, 256);
     const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: ground, roughness: .9, transparent: true, alphaMap: new THREE.CanvasTexture(r), depthWrite: false })); floor.position.y = -.98; floor.receiveShadow = true; floor.renderOrder = -1; scene.add(floor);
     const view = new BoatView({ scene, sun, cam: eye, u: game.world.u }, game.models, { ...game.view.opt }); view.wake.update = () => {}; view.wake.mesh.visible = false; view.close = true;
-    return { scene, eye, view, light };
+    return { scene, eye, view, light, floor };
   }
   function build(game) {
-    const { scene, eye, view, light } = studio(game);
+    const { scene, eye, view, light, floor } = studio(game);
     view.g.children[1].visible = false; view.sailor.pose = function () { this.handA.set(-.12, .43, -.52); this.handF.set(-.22, .25, -.05); };   // nobody aboard: the extension lies on the side deck, the sheet on the floor
     view.taleAt = i => { const a = view.tales[i].m.geometry.attributes.position.array; return V(a[0], a[1], a[2]); };
-    S = { scene, eye, view, light, ray: new THREE.Raycaster(), solid: [], meshes: [], n: 0, own: {} };
+    S = { scene, eye, view, light, floor, ray: new THREE.Raycaster(), solid: [], meshes: [], n: 0, own: {} };
     /* one shell per part: the same moving vertices, only its own triangles. Hidden until chosen, but always there to be tapped. */
     const u = S.u = { uA: { value: 1 }, uPad: { value: .003 } }, mat = (ghost, cut) => new THREE.ShaderMaterial({ uniforms: { ...u, uG: { value: ghost ? .30 : 1 } }, transparent: true, depthTest: !ghost, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
       vertexShader: 'uniform float uPad; varying vec3 vN; varying vec2 vU; void main(){ vU = uv; vN = normalMatrix * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * uPad, 1.0); }',
@@ -153,10 +153,10 @@
   }
   /** Sets the boat as the sliders say. Nothing blows it about, so only the parts that were moved move. */
   function rig(dt) {
-    const v = S.view, b = v.b, k = RM ? 1 : 1 - Math.exp(-dt * 7);
+    const v = S.view, b = v.b, k = RM ? 1 : 1 - Math.exp(-dt * 7), loose = {}; if (fit) { fit.pose(b, loose); want = loose; }
     for (const q in ctl) ctl[q] += ((want[q] ?? REST[q]) - ctl[q]) * k;
-    Object.assign(b.ctl, ctl, { tiller: 0 }); P.sailShape(b.ctl, b.load, b.shape); b.boom = P.sheetLimit(ctl.sheet); b.rudder = -(ctl.tiller * 2 - 1) * 34 * D;
-    v.update(b, dt, true); v.lines.trav = V(-1.62, .300, -.24);
+    Object.assign(b.ctl, ctl, { tiller: 0 }); P.sailShape(b.ctl, b.load, b.shape); if (!fit) b.boom = P.sheetLimit(ctl.sheet); b.rudder = -(ctl.tiller * 2 - 1) * 34 * D;
+    v.update(b, dt, true); v.lines.trav = V(-1.62, .300, -.24); fit?.tick(dt);
   }
 
   /* ---------- finding what was tapped ---------- */
@@ -185,10 +185,10 @@
     cam.zoom = z; cam.home = wander = false; for (const i of [0, 1, 2]) { const c = cam.T.getComponent(i); const at = c + cam.pan[i]; cam.pan[i] = clamp(at + m[i] * u - m[4 + i] * v, Math.min(REACH[i][0], at), Math.max(REACH[i][1], at)) - c; }
   }
   function look(dt) {
-    const e = S.eye, w = G.w, h = G.h, box = $('ppanel').getBoundingClientRect(), side = box.width < w * .7, k = RM || cam.jump ? 1 : 1 - Math.exp(-dt * 5), top = side ? 0 : $('phead').offsetHeight * .7; cam.jump = false;
+    const aim = fit && fit.aim, e = S.eye, w = G.w, h = G.h, box = $('ppanel').getBoundingClientRect(), side = box.width < w * .7, k = RM || cam.jump ? 1 : 1 - Math.exp(-dt * 5), top = side ? 0 : $('phead').offsetHeight * .7; cam.jump = false;
     const free = side ? [box.left / w, 1] : [1, (box.top - top) / h], off = side ? [(w - box.left) / 2, 0] : [0, (h - box.top - top) / 2];
     for (const i of [0, 1]) { cam.free[i] += (free[i] - cam.free[i]) * k; cam.off[i] += (off[i] - cam.off[i]) * k; }
-    const T = pick ? pick.at(S.view) : HOME.at(), z = pick ? [pick.view[0] * (pick.view[0] > 4 ? 1.1 : .95), pick.view[0]] : HOME.size, t = 2 * Math.tan(15 * D); if (!cam.T) cam.T = T.clone(); cam.T.lerp(T, k);
+    const T = aim ? V(...aim[0]) : pick ? pick.at(S.view) : HOME.at(), z = aim ? aim[1] : pick ? [pick.view[0] * (pick.view[0] > 4 ? 1.1 : .95), pick.view[0]] : HOME.size, t = 2 * Math.tan(15 * D); if (!cam.T) cam.T = T.clone(); cam.T.lerp(T, k);
     if (pick && pick.big && pick.id === 'sail') cam.T.lerp(HOME.at(), k);
     const d = Math.max(z[0] / (t * cam.free[1]), z[1] / (t * (w / h) * cam.free[0])); cam.d = cam.d === undefined ? d : cam.d + (d - cam.d) * k;
     if (cam.to) { cam.az += (cam.to[0] - cam.az) * k; cam.el += (cam.to[1] - cam.el) * k; } else if (wander && !RM && !pick) cam.az += dt * 5;
@@ -198,6 +198,7 @@
   }
   /** Dots mark what can be tapped: only parts in sight, and never two on top of each other. */
   function dots() {
+    if (fit) { for (const p of LIST) if (!p.dot.hidden) p.dot.hidden = true; $('ptag').hidden = true; return; }
     const w = G.w, h = G.h, e = S.eye, gap = TOUCH ? 34 : 26, box = $('ppanel').getBoundingClientRect(), head = $('phead').getBoundingClientRect(), taken = [];
     for (let i = 0; i < 4; i++) { const p = LIST[S.n++ % LIST.length], A = p.at(S.view), d = A.distanceTo(e.position), r = S.ray; r.set(e.position, A.clone().sub(e.position).normalize()); r.far = d - .09; p.clear = !r.intersectObjects(S.solid.filter(m => m.userData.part !== p), false).length; r.far = Infinity; }
     for (const p of LIST) { const A = p.at(S.view).project(e); p.sx = (A.x + 1) / 2 * w; p.sy = (1 - A.y) / 2 * h; p.can = A.z < 1 && p.sx > 12 && p.sy > 12 && p.sx < w - 12 && p.sy < h - 12 && !(p.sx > box.left - 8 && p.sx < box.right + 8 && p.sy > box.top - 8 && p.sy < box.bottom + 8) && !(p.sy < head.bottom && p.sx < head.right && p.sx > head.left); }
@@ -220,11 +221,26 @@
   }
   function list() {
     $('ppanel').className = 'pan all'; $('pfoot').hidden = $('pwork').hidden = true;
-    $('pbody').innerHTML = `<h3 tabindex="-1">${TOUCH ? tr`Tap any part of the boat` : tr`Click any part of the boat`}</h3><p>${TOUCH ? tr`Drag to turn it. Use two fingers to move it and pinch to zoom.` : tr`Drag to turn it, drag with the right button to move it and scroll to zoom.`} ${tr`You can also pick a part here.`}</p>${GROUPS.map(g => `<h4>${g}</h4><div class="chips">${LIST.filter(p => p.in === g).map(p => `<button data-part="${p.id}"${seen.has(p.id) ? ' class="seen"' : ''}>${p.name}</button>`).join('')}</div>`).join('')}`; $('pbody').scrollTop = 0;
+    $('pbody').innerHTML = `<h3 tabindex="-1">${TOUCH ? tr`Tap any part of the boat` : tr`Click any part of the boat`}</h3><p>${TOUCH ? tr`Drag to turn it. Use two fingers to move it and pinch to zoom.` : tr`Drag to turn it, drag with the right button to move it and scroll to zoom.`} ${tr`You can also pick a part here.`}</p><button id="prig"><b>${tr`Rig the boat`}</b> ${tr`Take it all apart and put it together again.`}</button>${GROUPS.map(g => `<h4>${g}</h4><div class="chips">${LIST.filter(p => p.in === g).map(p => `<button data-part="${p.id}"${seen.has(p.id) ? ' class="seen"' : ''}>${p.name}</button>`).join('')}</div>`).join('')}`; $('pbody').scrollTop = 0;
   }
   /** The bearing nearest to where the camera is, so it never swings the long way round. */
   const near = az => az + Math.round((cam.az - az) / 360) * 360;
   const step = n => choose(LIST[(LIST.indexOf(pick) + n + LIST.length) % LIST.length]);
+
+  /* ---------- putting the boat together (js/rigup.js) ---------- */
+  function rigUp(yes) {
+    if (fit) fit.end(); fit = null; $('pnext').textContent = tr`Next`; want = {}; pick = over = null; light(); const b = S.view.b; b.load = .45; b.aws = 5; for (const q of b.st) q.fill = 1;
+    if (yes) { fit = new window.RigUp(S); aimed = null; fitted(); } else { $('phead').firstElementChild.textContent = tr`Boat parts`; choose(null); } $('pbody').querySelector('h3').focus({ preventScroll: true });
+  }
+  let aimed = null;
+  /** Its panel, and the camera to the step. */
+  function fitted() {
+    $('phead').firstElementChild.textContent = tr`Rig the boat`; $('ppanel').className = 'pan one rig'; $('pbody').innerHTML = fit.html(); $('pbody').scrollTop = 0; $('pwork').hidden = true; $('pfoot').hidden = false; $('pnext').hidden = !fit.now; $('pnext').textContent = tr`Next step`;
+    const a = fit.aim; if (a !== aimed) { aimed = a; cam.to = [near(a[2]), a[3]]; cam.zoom = 1; cam.home = true; wander = false; }
+    const lit = fit.now && LIST.find(p => p.id === fit.now.lit); for (const p of LIST) p.shells.forEach(o => { o.visible = p === lit; });
+  }
+  function tried(id) { const ok = fit.pick(id); fitted(); if (ok) { $('pnext').focus({ preventScroll: true }); } else $('pbody').querySelector('.rigs button:not([disabled])')?.focus({ preventScroll: true }); }
+  function onward() { fit.ask(); fitted(); $('pbody').querySelector(fit.over ? 'h3' : '.rigs button').focus({ preventScroll: true }); }
 
   function hands() {
     const v = $('pview'), F = new Map(); let moved = 0, wide = 0, shift = false; const gap = () => { const [a, b] = [...F.values()]; return Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])); };
@@ -236,31 +252,31 @@
       else if (shift) slide(dx, dy, 0, 0);
       else if (moved > 6) { cam.to = null; wander = false; cam.az += dx * .35; cam.el = clamp(cam.el + dy * .3, -14, 82); }
     };
-    v.onpointerup = e => { if (F.has(e.pointerId) && F.size === 1 && !shift && moved <= (e.pointerType === 'mouse' ? 6 : 12)) { const p = find(e.clientX, e.clientY, e.pointerType !== 'mouse'); if (p) choose(p); else if (pick) choose(null); } F.delete(e.pointerId); wide = 0; };
+    v.onpointerup = e => { if (F.has(e.pointerId) && F.size === 1 && !shift && moved <= (e.pointerType === 'mouse' ? 6 : 12)) { const p = find(e.clientX, e.clientY, e.pointerType !== 'mouse'); if (fit) ; else if (p) choose(p); else if (pick) choose(null); } F.delete(e.pointerId); wide = 0; };
     v.onpointercancel = e => { F.delete(e.pointerId); wide = 0; }; v.onpointerleave = () => { S.mouse = null; if (over) { over = null; light(); } };
     v.oncontextmenu = e => e.preventDefault();
     v.addEventListener('wheel', e => { e.preventDefault(); wander = false; cam.zoom = clamp(cam.zoom * Math.exp(e.deltaY * .0012), Math.min(.3, cam.zoom), Math.max(1.8, cam.zoom)); }, { passive: false });
-    $('pbody').onclick = e => { const b = e.target.closest('[data-part]'); if (b) { choose(LIST.find(p => p.id === b.dataset.part)); $('pbody').querySelector('h3').focus({ preventScroll: true }); } };
-    $('pprev').onclick = () => step(-1); $('pnext').onclick = () => step(1); $('pall').onclick = () => choose(null); $('pback').onclick = () => window.Parts.close();
+    $('pbody').onclick = e => { const r = e.target.closest('[data-step],[data-go],#prig'); if (r) { r.id ? rigUp(true) : r.dataset.step ? tried(r.dataset.step) : r.dataset.go === 'again' ? rigUp(true) : (window.Parts.close(true), G.openLevel(window.LEVELS.findIndex(l => l.id === 'leave-and-land'))); return; } const b = e.target.closest('[data-part]'); if (b) { choose(LIST.find(p => p.id === b.dataset.part)); $('pbody').querySelector('h3').focus({ preventScroll: true }); } };
+    $('pprev').onclick = () => step(-1); $('pnext').onclick = () => fit ? onward() : step(1); $('pall').onclick = () => fit ? rigUp(false) : choose(null); $('pback').onclick = () => window.Parts.close();
   }
 
   window.Parts = {
     LIST, studio,
     get on() { return on; },
-    open(game, home) {
+    open(game, home, assemble) {
       from = home; $('pback').textContent = home ? tr`Main menu` : tr`Training`;
       G = game; if (!S) { build(game); hands(); seen = new Set(); }
       const v = S.view, o = game.view.opt; v.b = new P.Boat({ rig: game.me.rig.id, heading: Math.PI / 2 }); Object.assign(v.b, { u: 0, aws: 5, load: .45, boom: .2, st: v.b.st.map(q => ({ ...q, fill: 1, sep: 0, dir: 1 })) }); v.setNumber(o.number, o.nat); v.wear(o.kit);
       ctl = { ...REST }; pick = over = null; wander = true; Object.assign(cam, { az: -128, el: 12, to: null, zoom: 1, pan: [0, 0, 0], home: true, T: null, d: undefined, jump: true }); S.light.castShadow = game.world.light.castShadow; S.scene.environment = game.world.env;
-      $('levels').hidden = true; $('parts').hidden = false; on = true; list(); light(); game.sound.hush(); $('pbody').querySelector('h3').focus({ preventScroll: true });
+      $('levels').hidden = true; $('parts').hidden = false; on = true; list(); light(); game.sound.hush(); if (assemble) { rigUp(true); return; } $('pbody').querySelector('h3').focus({ preventScroll: true });
     },
-    close() { on = false; $('parts').hidden = true; if (!from) G.openSchool(true); },
-    key(e) { if (e.code === 'Escape') pick ? choose(null) : this.close(); else if (e.target.id !== 'pslide' && (e.code === 'ArrowRight' || e.code === 'ArrowLeft')) { e.preventDefault(); step(e.code === 'ArrowRight' ? 1 : -1); } },
+    close(quiet) { if (fit) { fit.end(); fit = null; $('pnext').textContent = tr`Next`; $('phead').firstElementChild.textContent = tr`Boat parts`; } on = false; $('parts').hidden = true; if (!from && !quiet) G.openSchool(true); },
+    key(e) { if (fit) { if (e.code === 'Escape') rigUp(false); } else if (e.code === 'Escape') pick ? choose(null) : this.close(); else if (e.target.id !== 'pslide' && (e.code === 'ArrowRight' || e.code === 'ArrowLeft')) { e.preventDefault(); step(e.code === 'ArrowRight' ? 1 : -1); } },
     frame(dt) {
-      rig(dt); look(dt); S.rest = (S.rest || 0) - dt; if (S.mouse && !TOUCH && S.rest <= 0) { S.rest = .08; const p = find(...S.mouse); S.mouse = null; if (p !== over) { over = p; light(); $('pview').style.cursor = p ? 'pointer' : ''; } }
+      rig(dt); look(dt); S.rest = (S.rest || 0) - dt; if (S.mouse && !TOUCH && !fit && S.rest <= 0) { S.rest = .08; const p = find(...S.mouse); S.mouse = null; if (p !== over) { over = p; light(); $('pview').style.cursor = p ? 'pointer' : ''; } }
       S.t = (S.t || 0) + dt; const p = pick || over; if (p) { S.u.uA.value = (p.big ? .42 : 'cloth' in p.src[0] ? .62 : .92) * (RM ? 1 : .86 + .14 * Math.sin(S.t * 4)); S.u.uPad.value = p.line || p.src[0].rope ? .004 : .0015; }
       dots(); const r = G.renderer; r.shadowMap.needsUpdate = true; r.render(S.scene, S.eye);
     },
-    choose, find, state: () => ({ pick, over, S, cam, ctl })
+    choose, find, rigUp, state: () => ({ pick, over, S, cam, ctl, fit })
   };
 })();

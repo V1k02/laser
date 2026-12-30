@@ -75,5 +75,5 @@
       }
     }
   }
-  window.Signals = { LENGTHS, Office, Mast, flying, row, svg, NAME };
+  window.Signals = { CLASS, LENGTHS, Office, Mast, flying, row, svg, NAME };
 })();

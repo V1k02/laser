@@ -7,7 +7,7 @@
     [tr`Body`, [['lean', tr`Hike while held`, 'ShiftLeft', 'ShiftRight'], ['hike+', tr`Move further out`, 'KeyE'], ['hike-', tr`Move in`, 'KeyQ'], ['roll', tr`Roll, or push the boom out`, 'KeyX']]],
     [tr`Each rope directly`, [['vang+', tr`Vang on#key`, 'KeyR'], ['vang-', tr`Vang off#key`, 'KeyF'], ['cunningham+', tr`Cunningham on#key`, 'KeyT'], ['cunningham-', tr`Cunningham off#key`, 'KeyG'], ['outhaul+', tr`Outhaul on#key`, 'KeyY'], ['outhaul-', tr`Outhaul off#key`, 'KeyH'], ['board+', tr`Daggerboard down`, 'KeyB'], ['board-', tr`Daggerboard up`, 'KeyN']]],
     [tr`Views`, [['view', tr`Next view`, 'KeyC'], ['view0', tr`Chase view`, 'Digit1'], ['view1', tr`Helm view`, 'Digit2'], ['view2', tr`Sail view`, 'Digit3'], ['view3', tr`Overhead`, 'Digit4']]],
-    [tr`Game`, [['pause', tr`Pause`, 'KeyP'], ['up', tr`Right a capsized boat`, 'Space']]]
+    [tr`Game`, [['pause', tr`Pause`, 'KeyP'], ['up', tr`Right a capsized boat`, 'Space'], ['hail', tr`Call “Room to tack!”, or answer it`, 'KeyV']]]
   ];
   const START = {}, NAME = {}; for (const [, list] of ACTIONS) for (const [id, name, a, b = ''] of list) { START[id] = [a, b]; NAME[id] = name; }
   const PAIR = { back: 'up', up: 'back' };                            // one key may do both: a boat lying on its side has no mainsheet to go back to

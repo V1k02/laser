@@ -11,7 +11,8 @@ for (const id of ids) {
   wind.boats = [me, ...rivals.map(r => r.b)]; let late = 0; const N0 = rivals.length + 1, log = Array.from({ length: N0 }, () => []), caps = Array(N0).fill(0), off = [], legs = Array(N0).fill(0), h = 1 / 120, all = [[me, g.race, 'You'], ...rivals.map(r => [r.b, r, r.name])]; let give = 0, soft = false;
   for (let i = 0; i < 120 * 1300 && !all.every(a => a[1].done || a[1].dnf); i++) {
     wind.step(h); sea.step(h);
-    if (i % 12 === 0) { const N = g.nv = g.guidance(), U = g.race.ump, hd = !N ? -62 * P.D : N.dir ?? -62 * P.D; me.want = hd; if (U && !g.race.done && !process.env.BLIND) { const a = Rules.avoid(U, 0, hd, wind.dir(me.x)); me.want = a.hd; soft = a.slow; } }      // hold below the line, then steer where the arrow points
+    if (i % 12 === 0) { const N = g.nv = g.guidance(), U = g.race.ump, hd = !N ? -62 * P.D : N.dir ?? -62 * P.D; me.want = hd; if (U && !g.race.done && !process.env.BLIND) { const a = Rules.avoid(U, 0, hd, wind.dir(me.x)); me.want = a.hd; soft = a.slow; }
+      if (U && U.asked(0) && !g.over) g.over = { hd: wind.dir(me.x) + (Math.sign(me.twa) || 1) * 45 * P.D, end: g.race.t + 6 }; if (g.over) if (g.race.t < g.over.end) me.want = g.over.hd; else g.over = null; }      // hold below the line, then steer where the arrow points
     const round = g.race.ump ? Rules.spin(g.race, me, rivals.map(r => r.b), g.race.t, C.floats.map(f => f.p).concat([C.boat])) : null; if (round !== null) me.want = round;
     const guide = P.rigGuide(kn, me.twa, P.RIGS[rig]); for (const k in guide) me.ctl[k] = guide[k]; const hold = !g.nv || g.nv.dir === null || g.race.done; me.ctl.autoSheet = !hold && !g.nv.early && !(soft && round === null); if (hold) me.ctl.sheet = .15; else if (!me.ctl.autoSheet) me.ctl.sheet = .3; if (me.capsized) { if (me.capsized > 3) me.rightUp(); } else P.helm(me, me.want); me.assist = Math.abs(me.twa) < 40 * P.D ? 1 : 0;
     all.forEach(([b, r], k) => { const c = !!b.capsized; if (k) r.act(h, wind, g.race.t, g.race); b.step(h, wind, sea); if (!c && b.capsized) caps[k]++; });
@@ -23,6 +24,6 @@ for (const id of ids) {
   const turns = g.race.calls.filter(e => e.turns).map(e => `${e.t.toFixed(0)}s ${all[e.i][2]} ${e.turns} (${e.why}${e.k === 'forced' ? ', forced' : ''}${e.j !== undefined ? ', ' + all[e.j][2] : ''})`);
   { const p = g.log[0].o.indexOf('You'), n = Shop.pays(g.log[0]) + (p ? 0 : Shop.FIRST); if (g.race.coins !== n || Shop.purse(g) !== n) { bad++; console.log('FAIL coins', g.race.coins, 'for place', p + 1); } }
   all.forEach(([b, r, n], k) => { if (r.dnf && k && ++late < 2) { console.log('  ' + n.padEnd(7), log[k].join(' ').padEnd(26), 'out of time'); return; } if (!r.done || r.owe || r.dsq) bad++; console.log('  ' + n.padEnd(7), log[k].join(' ').padEnd(26), r.done ? `finish ${r.done.toFixed(0)}s` : `NOT FINISHED at leg ${r.leg} (${b.x.toFixed(0)}, ${b.z.toFixed(0)})`, 'start', (off[k] ?? 0).toFixed(1), 'capsizes', caps[k], r.owe ? `OWES ${r.owe}` : '', r.dsq ? 'DISQUALIFIED' : ''); });
-  if (turns.length) console.log('   penalties:', turns.join(', ')); if (process.env.V) console.log('   ', [...new Set(said)].join(' | '));
+  if (turns.length) console.log('   penalties:', turns.join(', ')); const cried = g.race.calls.filter(e => e.k === 'hail').map(e => `${e.t.toFixed(0)}s ${all[e.i][2]} to ${all[e.j][2]}`); if (cried.length) console.log('   room to tack:', cried.join(', ')); if (process.env.V) console.log('   ', [...new Set(said)].join(' | '));
 }
 console.log(bad ? `${bad} did not finish cleanly` : 'all finished');

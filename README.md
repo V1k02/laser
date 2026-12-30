@@ -112,7 +112,7 @@ Badges show what you can do on the water, from the first win to a race at every 
 
 ## Penalties, wind and the replay
 
-An umpire watches every race. Breaking a right-of-way rule costs two penalty turns and touching a mark costs one; a turn is a tack and a gybe, both turning the same way. A boat that finishes with turns still to do is disqualified, unless it does them within 45 seconds and crosses the line again. Settings can switch the penalties off, except online, where every player's game judges that player's own boat.
+An umpire watches every race. It knows the rules when boats meet (10 to 13), the limits on the boat with right of way (14 to 17), room at marks and at the start (18, 19), calling for room to tack (20), boats that start too early or are doing their turns (21), capsized boats (22), and pumping, rocking and sculling (42). Breaking one of them costs two penalty turns and touching a mark costs one; a turn is a tack and a gybe, both turning the same way. A boat that finishes with turns still to do is disqualified, unless it does them within 45 seconds and crosses the line again. Settings can switch the penalties off, except online, where every player's game judges that player's own boat.
 
 Everybody waits below the line and sheets in so as to cross it just after the gun. The panel says when to go, and when to slow down because the wind would bring you there too soon.
 
@@ -138,9 +138,9 @@ The browsers connect to each other with [PeerJS](https://peerjs.com). Its free p
 
 ## Training
 
-Thirty-six levels, from finding the wind to roll tacks and sailing by the lee. Each one explains a skill, shows it being sailed, then hands you the boat and scores your attempt. The demonstrations are not recordings: a virtual player sails them through the same controls and physics as you. Long straight stretches play up to three times as fast, marked with two arrows on the small map; turns never do.
+Forty-two levels, from finding the wind and leaving a beach to roll tacks, riding waves and sailing by the lee. Each one explains a skill, shows it being sailed, then hands you the boat and scores your attempt. The demonstrations are not recordings: a virtual player sails them through the same controls and physics as you. Long straight stretches play up to three times as fast, marked with two arrows on the small map; turns never do.
 
-Four groups are sailed among other boats. Right of way covers the Racing Rules of Sailing 2025-2028: port and starboard (10), windward and leeward (11), clear astern (12), tacking (13), avoiding contact and changing course (14, 16), room at a mark (18) and no room at the start. Race situations covers dirty wind, the lee bow, and attack and defence downwind. A boat that should have kept clear, but made the other one avoid her, has to start again. Penalties covers one turn for touching a buoy, two for a foul, and a penalty at the finish (31, 44). Wind and tactics covers tacking on shifts, sailing toward a wind that keeps turning, the side with more wind, and the better end of the starting line. There another boat makes the opposite choice, and lines on the water, square to the wind, show who is ahead. In the level about the windy side the dark water is drawn more plainly than it looks in reality.
+Four groups are sailed among other boats. Right of way covers the Racing Rules of Sailing 2025-2028: port and starboard (10), windward and leeward (11), clear astern (12), tacking (13), avoiding contact and changing course (14, 16), room at a mark (18), no room at the start, and calling for room to tack (20). Two levels are about the start itself: holding a place on the line in a full fleet, and going back when flag X shows that you started too early. Race situations covers dirty wind, the lee bow, and attack and defence downwind. A boat that should have kept clear, but made the other one avoid her, has to start again. Penalties covers one turn for touching a buoy, two for a foul, and a penalty at the finish (31, 44). Wind and tactics covers tacking on shifts, sailing toward a wind that keeps turning, the side with more wind, the better end of the starting line, and the better buoy of a gate. There another boat makes the opposite choice, and lines on the water, square to the wind, show who is ahead. The level about waves has a long swell of its own (`Sea.roll` in `js/physics.js`), sized so that the chosen sail can catch it. In the level about the windy side the dark water is drawn more plainly than it looks in reality.
 
 Boats take each other's wind everywhere, in races too. The shadow lies opposite the *apparent* wind of the boat that makes it, ten boat lengths long in light air and five in a strong wind, and a boat close ahead to leeward heads you. In training the shadow is drawn on the water in red. See `shadow` and `spoil` in `js/physics.js`.
 
@@ -212,6 +212,8 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - `js/atlas.js`: the page of the map: markers, card, flights, hands and keys.
 - `js/globe.js`: draws the map. Sheets of finer and finer data lie in each other (world, Europe or a region, the wider area, the water itself) and fade in on the way down; hills are drawn higher from far away than from close up.
 - `js/wonder.js`: the magic close by: the light of the hour and the long shadows of the hills, mist and clouds, trees, houses and lamps set out in small steps while the map is in flight, everything that moves, rockets, and the soft picture with its glow (left out when the graphics quality is low). From far away none of it is drawn.
+- `js/beach.js`: the beach of the lesson about leaving and landing.
+- `js/rigup.js`: "Rig the boat" in the boat parts: the steps, what each one needs first, and the parts flying into place.
 - `js/shores.js`: the land around the boat at a destination, from the two finest sheets. Mountains up to 50 km away are drawn near and small, in exactly the same place in the picture. `chart` tells the game how far the shore is.
 - `js/relief.js`: the map on the chart table; `js/ashore.js` (`dive`, `rise`) moves the camera to it and back.
 - `atlas/`: what `tools/atlas` makes: for every sheet a picture with the light in it (`.webp`, and `-s` for phones) and its heights, depths and distances to the shore (`.bin`), listed in `atlas.json`; `-l` says where woods and towns are around a place. 26 MB in all; the world and Europe take 2.7 MB, a place about 1.5 MB more when it is chosen, and less on a phone.
@@ -285,6 +287,8 @@ node tests/helm.js               # tacks, gybes and sailing by the lee as a play
 node tests/real.js               # the boat against a real one: speeds, what each line does, what goes wrong in a strong wind
 node tests/lee.js                # by the lee against a dead run and a broad reach
 node tests/school.js              # sails every training level
+node tests/rigup.js              # rigging the boat: there is always a step that can be done, and a wrong one says why
+node tests/rules.js              # the umpire: situations for every rule it knows, and what it must not punish
 node tests/race.js garda         # one regatta: three rivals, and a boat that only follows the arrows (no name runs all)
 BOATS=10 LEVEL=2 node tests/race.js garda   # the same with a bigger fleet and strong rivals (0 easy, 1 medium)
 START=300 node tests/race.js garda           # with the start of five minutes
