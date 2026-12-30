@@ -19,7 +19,7 @@
     return venues === window.RACES.length ? tr`Master` : wins.length >= 5 ? 'I.' : G.length >= 5 && G.some(L => place(L) < 3) ? 'II.' : G.length ? 'III.' : tr`None yet`;
   }
   const table = (head, rows, empty) => rows.length ? `<table><thead><tr>${head.map(([t, c]) => `<th${c ? ` class="${c}"` : ''}>${t}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>` : `<p>${empty}</p>`;
-  const resultRow = (L, i) => `<tr><td class="n w">${i}.</td><td class="n">${day(L.d)}</td><td>${esc((raceOf(L.r) || { name: L.r }).name)}${L.b ? ` <span class="new">${tr`BEST`}</span>` : ''}</td><td class="n w">${L.c || 7}</td><td class="n w">${tr`${L.k} kn`}</td><td class="n">${L.q ? `<abbr title="${[tr`Disqualified`, tr`Did not finish`, tr`Retired from the race`][L.q - 1] || ''}">${['DSQ', 'DNF', 'RET'][L.q - 1] || ''}</abbr>` : nth(place(L))}</td><td class="n">${time(L.t)}</td></tr>`;
+  const resultRow = (L, i, p = 0) => `<tr><td class="n w">${i}.</td><td class="n">${day(L.d)}</td><td>${esc((raceOf(L.r) || { name: L.r }).name)}${L.b ? ` <span class="new">${tr`BEST`}</span>` : ''}</td><td class="n w">${L.c || 7}</td><td class="n w">${tr`${L.k} kn`}</td><td class="n">${L.q ? `<abbr title="${[tr`Disqualified`, tr`Did not finish`, tr`Retired from the race`][L.q - 1] || ''}">${['DSQ', 'DNF', 'RET'][L.q - 1] || ''}</abbr>` : nth(p || place(L))}</td><td class="n">${time(L.t)}</td></tr>`;
   const RESULTS = [[tr`No.`, 'n w'], [tr`Date`, 'n'], [tr`Regatta`, ''], ['ILCA', 'n w'], [tr`Wind`, 'n w'], [tr`Place`, 'n'], [tr`Time`, 'n']];
   /** A pennant for each badge, in the colours of signal flags. */
   const PEN = [['#1d4f9c', '#fff'], ['#c8261c', '#fff'], ['#fff', '#1d4f9c'], ['#f2c21b', '#1d4f9c'], ['#c8261c', '#f2c21b'], ['#f2c21b', '#c8261c'], ['#1b1d20', '#f2c21b'], ['#fff', '#c8261c'], ['#1d4f9c', '#f2c21b'], ['#f2c21b', '#1b1d20'], ['#c8261c', '#1d4f9c']];
@@ -30,9 +30,12 @@
       return `<div id="card2"><figure><img id="snap" alt="${tr`Your boat`}" src="${p.photo || ''}"><div>${tr`${`${esc(p.nat || '')} ${esc(p.num || '218604')}`.trim()} on the water`}</div><button class="old" data-do="photo">${tr`New photo`}</button> <button class="old" data-do="who">${tr`Choose your sailor`}</button></figure><table><tbody>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody></table></div>${p.motto ? `<h4>${tr`About me`}</h4><p>${esc(p.motto)}</p>` : ''}${window.Hello.guest(game) ? `<p>${tr`Your progress is saved only in this browser. If its data is cleared, it is gone.`} <button class="lnk" data-page="account" data-form="join">${tr`Create an account`}</button></p>` : ''}${p.name ? '' : `<p><button class="old" data-page="edit">${tr`Fill in my details`}</button></p>`}<h4>${tr`Latest results`}</h4>${table(RESULTS, G.map((L, i) => resultRow(L, i + 1)).reverse().slice(0, 5), tr`No races sailed yet. Finish a race and it is listed here.`)}`;
     },
     results() {
-      const G = game.log, Q = game.cups, S = window.Season, L = window.Fleet.LEVELS;
+      const G = game.log, Q = game.cups, S = window.Season, L = window.Fleet.LEVELS, H = window.Reel?.heads || [];
+      const again = q => `<td><button class="lnk" data-do="watch" data-arg="${q.d}">${tr`Watch`}</button></td>`;
+      const reels = H.length ? `<h4>${tr`Watch again`}</h4><p>${tr`Your last ${window.Reel.MOST} races are kept in this browser.`}</p>${table([...RESULTS, ['', '']],
+        H.map((q, i) => resultRow({ ...q, k: Math.round(q.kn) }, i + 1, q.p).replace(/<\/tr>$/, `${again(q)}</tr>`)))}` : '';
       const cups = Q.length ? `<h4>${tr`Championships`}</h4>${table([[tr`Date`, 'n'], [tr`Regatta`, ''], ['ILCA', 'n w'], [tr`Rivals`, 'w'], [tr`Races#count`, 'n w'], [tr`Place`, 'n'], [tr`Points`, 'n']], [...Q].reverse().map(q => `<tr><td class="n">${day(q.d)}</td><td>${esc((raceOf(q.r) || { name: q.r }).name)}</td><td class="n w">${q.c}</td><td class="w">${L[q.l].name}</td><td class="n w">${q.n}</td><td class="n">${tr`${S.nth(q.p)} of ${q.b}#place`}</td><td class="n">${q.s}</td></tr>`))}<h4>${tr`Races#count`}</h4>` : '';
-      return `${cups}<p>${G.length ? G.length === 1 ? tr`One finished race.` : tr`${G.length} finished races, newest first.` : ''}</p>${table(RESULTS, G.map((L, i) => resultRow(L, i + 1)).reverse(), tr`No races sailed yet. Finish a race and it is listed here.`)}`;
+      return `${cups}<p>${G.length ? G.length === 1 ? tr`One finished race.` : tr`${G.length} finished races, newest first.` : ''}</p>${table(RESULTS, G.map((L, i) => resultRow(L, i + 1)).reverse(), tr`No races sailed yet. Finish a race and it is listed here.`)}${reels}`;
     },
     ranking() {
       /* not everybody sails every race, so the average place counts */
@@ -96,7 +99,7 @@
         [tr`A fault of the game: the message, the place in the code, the version, the kind of browser and how often. Not whose it was`, tr`To repair it. You can switch this off in Settings, Screen`, tr`The person who runs the game, who deletes it when it is repaired`],
       ];
       return p(tr`You can play without giving any details. There are no advertisements, nothing is sold, and nobody watches what you do in the game. This page says what is stored, where, and how to get rid of it.`)
-        + h(tr`In your browser`) + p(tr`Your progress, settings and language stay in the storage of this browser, because the game needs them. There are no cookies for advertising or statistics. Clearing the browser's data for this site removes all of it.`)
+        + h(tr`In your browser`) + p(tr`Your progress, your last ten races, settings and language stay in the storage of this browser, because the game needs them. There are no cookies for advertising or statistics. Clearing the browser's data for this site removes all of it.`)
         + p(tr`The browser also keeps the files of the game, so that it opens faster and works without a connection. They hold nothing about you.`)
         + h(tr`When you open the game`) + p(tr`The game comes from GitHub Pages. GitHub notes the internet address of every visitor for security.`)
         + h(tr`With an account`) + table([[tr`What`, ''], [tr`What for`, ''], [tr`Who sees it`, '']], kept.map(r => `<tr>${r.map(t => `<td>${t}</td>`).join('')}</tr>`), '')
@@ -149,7 +152,7 @@
       <div id="shead">${LOGO}<div><strong>${tr`Catspaw Sailing`}</strong><span>${tr`Register of sailors, results and rankings`}</span></div></div><div id="snews"><b>${tr`NEWS`}</b><div><span>${news()}</span></div></div>
       <div id="scols"><nav id="snav" aria-label="${tr`Profile pages`}"><h4>${tr`Menu`}</h4><div>${menu()}</div><div id="sbox"><h4>${tr`Visitors`}</h4><p>${tr`You are visitor no.`}</p><span id="count">${String(game.visits).padStart(6, '0').split('').map(c => `<i>${c}</i>`).join('')}</span></div></nav>
       <div id="smain"></div></div><div id="sfoot"><p>${tr`Best viewed at 800 × 600 with a fair wind`}</p><p>${tr`Last updated ${day(d)}`}</p></div></div>`;
-    fill(); $('site').scrollTop = 0; if (p === 'account') O.recheck?.().catch(() => {});
+    fill(); $('site').scrollTop = 0; if (p === 'results') window.Reel?.list().then(() => { if (page === 'results' && !$('site').hidden) fill(); }); if (p === 'account') O.recheck?.().catch(() => {});
   }
   const note = (t, good) => { const n = $('note'); if (n) n.innerHTML = t ? `<p class="${good ? 'good' : 'bad'}" role="alert">${esc(t)}</p>` : ''; };
   /** Runs something that talks to the server, with the buttons off while it does. */
@@ -168,7 +171,7 @@
     /** where: a page to open at, or 'join' for a new account. */
     open(g, where) {
       game = g; const S = $('site'); g.visits++; if (!g.profile.photo || g.profile.look !== LOOK) snap(); else g.save(); S.hidden = false; if (where === 'join') { form = 'join'; where = 'account'; } show(VIEW[where] ? where : 'card');
-      S.onclick = e => { const b = e.target.closest('[data-page],[data-do]'); if (!b) return; if (b.dataset.page) { if (b.dataset.form) form = b.dataset.form; show(b.dataset.page, b.dataset.arg); (document.querySelector('#f-name') || document.querySelector('#snav [aria-current]')).focus({ preventScroll: true }); return; } const a = b.dataset.do; if (a === 'week') { window.Clubhouse.close(); game.openRaces(); game.openBrief(window.Week.race().R.id, true); return; } if (a === 'who') return window.Shop.open(game, 'who'); if (a === 'photo') { snap(); $('snap').src = game.profile.photo; } else if (a === 'form') { form = b.dataset.arg; show('account'); } else if (a === 'join') { game.profile.club = b.dataset.arg; game.profile.at = Date.now(); game.save(); fill(); }
+      S.onclick = e => { const b = e.target.closest('[data-page],[data-do]'); if (!b) return; if (b.dataset.page) { if (b.dataset.form) form = b.dataset.form; show(b.dataset.page, b.dataset.arg); (document.querySelector('#f-name') || document.querySelector('#snav [aria-current]')).focus({ preventScroll: true }); return; } const a = b.dataset.do; if (a === 'week') { window.Clubhouse.close(); game.openRaces(); game.openBrief(window.Week.race().R.id, true); return; } if (a === 'who') return window.Shop.open(game, 'who'); if (a === 'watch') return window.Reel.watch(+b.dataset.arg); if (a === 'photo') { snap(); $('snap').src = game.profile.photo; } else if (a === 'form') { form = b.dataset.arg; show('account'); } else if (a === 'join') { game.profile.club = b.dataset.arg; game.profile.at = Date.now(); game.save(); fill(); }
         else if (a === 'blame') { naming = b.dataset.arg || ''; fill(); $('blform')?.querySelector('input').focus(); } else if (a === 'confirm') work(() => O.confirm(), () => { fill(); note(tr`The link is on its way. Look among the unwanted messages too.`, true); });
         else if (a === 'logout') work(() => O.logout(), () => show('account')); else if (a === 'forgot') { const m = $('a-mail'); if (!m.value || !m.checkValidity()) { note(tr`Type your email above first.`); m.focus(); } else work(() => O.forgot(m.value), () => { fill(); note(tr`If there is an account with this email, a link to set a new password is on its way.`, true); }); }
         else { this.close(); if (a === 'races') game.openRaces(); } };

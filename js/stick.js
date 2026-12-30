@@ -30,7 +30,7 @@
     });
     return best;
   }
-  const FIND = 'button,a[href],input,select,textarea,summary,[tabindex="0"]', MENUS = ['hello', 'trouble', 'keep', 'quit', 'settings', 'card', 'room', 'regattas', 'levels', 'result', 'lesson', 'over', 'site', 'parts', 'shop', 'atlas', 'replay', 'clist', 'cwinds', 'home'];
+  const FIND = 'button,a[href],input,select,textarea,summary,[tabindex="0"]', MENUS = ['share', 'hello', 'trouble', 'keep', 'quit', 'settings', 'card', 'room', 'regattas', 'levels', 'result', 'lesson', 'over', 'site', 'parts', 'shop', 'atlas', 'replay', 'clist', 'cwinds', 'home'];
   const box = e => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { const s = getComputedStyle(p); if (/auto|scroll/.test(s.overflowY + s.overflowX) && (p.scrollHeight > p.clientHeight + 2 || p.scrollWidth > p.clientWidth + 2)) return p; } return null; };
   const top = (e, r) => { const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2; if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false; const t = document.elementFromPoint(x, y); return !!t && (e.contains(t) || t.contains(e) && t !== document.body || t.closest('label')?.contains(e)); };
   /** Everything that can be pressed now: not covered by a panel, or only scrolled out of sight. */

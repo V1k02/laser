@@ -2,8 +2,8 @@
 // browser: those with a real browser; needs Playwright, and serves the game itself. A name runs that one, for example: node tests/run.js words "layout use"
 const { spawn } = require('child_process'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), root = path.join(__dirname, '..');
 const QUICK = ['words', 'lang', 'names', 'files check', 'signals', 'rules', 'rigup', 'looks', 'flow', 'turtle', 'skies', 'coins', 'cup', 'week', 'register', 'care', 'hike', 'rooms', 'replay garda', 'school', 'helm', 'lee', 'real', 'race garda', 'race slovan', 'START=300 BOATS=10 LEVEL=2 race kiel'];
-const BROWSER = ['start en', 'start sk', 'offline', 'steer en', 'stick', 'layout en screens', 'layout sk use', 'smooth warm', 'load store', 'load gaps', 'boathouse sk', 'online room', 'online heir', 'online open', 'clubesc', 'club en', 'map en rest', 'map sk fingers'];
-const PORT = new Set(['start', 'steer', 'stick', 'layout', 'smooth', 'load', 'boathouse', 'online', 'clubesc', 'club', 'map']);
+const BROWSER = ['start en', 'start sk', 'offline', 'steer en', 'stick', 'reel', 'layout en screens', 'layout sk use', 'smooth warm', 'load store', 'load gaps', 'boathouse sk', 'online room', 'online heir', 'online open', 'clubesc', 'club en', 'map en rest', 'map sk fingers'];
+const PORT = new Set(['start', 'steer', 'stick', 'reel', 'layout', 'smooth', 'load', 'boathouse', 'online', 'clubesc', 'club', 'map']);
 const TYPE = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', woff2: 'font/woff2', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', json: 'application/json', webmanifest: 'application/manifest+json' };
 const want = process.argv.slice(2), list = !want.length || want[0] === 'quick' ? QUICK : want[0] === 'browser' ? BROWSER : want;
 

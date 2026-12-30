@@ -1117,7 +1117,7 @@
     'You. The person who runs the game could open it to repair something': 'Ty. Prevádzkovateľ hry ho môže otvoriť, ak treba niečo opraviť',
     'You can play without giving any details. There are no advertisements, nothing is sold, and nobody watches what you do in the game. This page says what is stored, where, and how to get rid of it.': 'Hrať sa dá bez zadania akýchkoľvek údajov. Nie sú tu reklamy, nič sa nepredáva a nikto nesleduje, čo v hre robíš. Táto stránka hovorí, čo sa ukladá, kam a ako sa to dá zmazať.',
     'In your browser': 'V tvojom prehliadači',
-    'Your progress, settings and language stay in the storage of this browser, because the game needs them. There are no cookies for advertising or statistics. Clearing the browser\'s data for this site removes all of it.': 'Tvoj postup, nastavenia a jazyk zostávajú v úložisku tohto prehliadača, lebo ich hra potrebuje. Nepoužívajú sa žiadne reklamné ani štatistické cookies. Keď v prehliadači vymažeš údaje tejto stránky, zmizne všetko.',
+    'Your progress, your last ten races, settings and language stay in the storage of this browser, because the game needs them. There are no cookies for advertising or statistics. Clearing the browser\'s data for this site removes all of it.': 'Tvoj postup, posledných desať rozjázd, nastavenia a jazyk zostávajú v úložisku tohto prehliadača, lebo ich hra potrebuje. Nepoužívajú sa žiadne reklamné ani štatistické cookies. Keď v prehliadači vymažeš údaje tejto stránky, zmizne všetko.',
     'When you open the game': 'Keď hru otvoríš',
     'The game comes from GitHub Pages. GitHub notes the internet address of every visitor for security.': 'Hra beží na GitHub Pages. GitHub si z bezpečnostných dôvodov zapisuje IP adresu každého návštevníka.',
     'With an account': 'S účtom',
@@ -2473,6 +2473,15 @@
     'Red and green telltales on the sail stream straight back when the air flows well.': 'Červené a zelené špiónky na plachte vejú rovno dozadu, keď vzduch prúdi správne.',
     'Training teaches all of this step by step, in {} levels.': 'Tréning ťa toto všetko naučí krok za krokom, v {} úrovniach.',
     '{} changes the view and {} pauses. You can change every key in Settings.': '{} mení pohľad a {} pozastaví hru. Všetky klávesy sa dajú zmeniť v nastaveniach.',
-    'Sailing on nine small cards. Take a look.': 'Plachtenie na deviatich kartičkách. Pozri sa.'
+    'Sailing on nine small cards. Take a look.': 'Plachtenie na deviatich kartičkách. Pozri sa.',
+    /* Races kept to be watched again, and the picture of a result */
+    'Share the result': 'Zdieľať výsledok',
+    'Nobody else\'s name is on the picture.': 'Na obrázku nie je meno nikoho iného.',
+    'Send to somebody': 'Poslať niekomu',
+    'Save the picture': 'Uložiť obrázok',
+    'Share': 'Zdieľať',
+    'Watch again': 'Pozrieť znova',
+    'Watch': 'Pozrieť',
+    'Your last {} races are kept in this browser.': 'V tomto prehliadači sú uložené posledné rozjazdy, najviac {}.'
   };
 })();

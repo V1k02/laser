@@ -210,6 +210,7 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - `js/week.js`: the race of the week, the goals and the badges. All of it follows from the date, so nothing has to be fetched.
 - `js/howto.js`: "How to sail", nine small cards with drawings.
 - `js/stick.js`: game controllers and steering by tilting the phone. A controller moves the focus in menus, works like its own set of keys on the water and walks in the club.
+- `js/reel.js`: the last ten races, kept in the browser's database to be watched again from the profile, and the picture of a result to send to somebody (no names of others on it).
 - `js/helm.js`: the steering dial of phones and tablets.
 - `js/arrange.js`: the player's own layout and its editor. Until something is moved the style sheet places everything (`body` without the class `laid`); after that each piece is fixed at its distance from the nearest edges. A new piece of the sailing screen needs a line in the list at the top and a place in the `.laid` rules of `index.html`.
 - `js/i18n.js`: the two languages. Any text shown to the player is written as ``tr`Gust in ${n}` `` and looked up in `js/sk.js`; a word that needs two translations carries a note, as in ``tr`Tack#corner` ``. EN / SK on the main menu switches, and the choice is remembered in the browser.
@@ -307,6 +308,7 @@ node tests/week.js               # race of the week, goals, badges, and the ghos
 RIG=7 node tests/helm.js         # the same with another sail: 4, 6 (default) or 7; works for every test above
 node tests/replay.js             # a recorded race: the gains and losses add up to the gap at the finish
 node tests/stick.js 8123         # a made-up game controller in the menus, on the water and in the club, and a tilted phone (the same needs)
+node tests/reel.js 8123          # a race kept in the browser, watched again from the profile, and its picture (the same needs)
 node tests/steer.js 8123 en      # steering with a thumb: real touches on a phone and a tablet, and that nothing covers the dial (needs Playwright, and a web server on that port)
 node tests/layout.js 8123 en     # the player's own layout: real fingers and a mouse move, resize and hide pieces, and untouched ones stay put on nine screens (needs Playwright, and a web server on that port)
 node tests/start.js 8123 en      # the first visit, a race that closes by itself or is left, a guest's progress and the privacy page (Playwright and a web server)
