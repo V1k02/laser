@@ -12,4 +12,8 @@ for (let n = 0; n < 300; n++) {
 }
 check(!wrong, `always one step that can be done, and every way ends with the boat rigged (${turns} taps)`); check(few >= 2, 'more than one to choose from until near the end'); check(!twice, 'no step offered twice at once'); check(!mute, 'a wrong step says why, a right one says how');
 const r = fresh(); while (!r.over) { r.pick(r.next().find(q => r.can(q)).id); r.ask(); } check(!r.missed && r.html().includes('Every step'), 'no mistakes, and it says so');
-const pos = id => STEPS.findIndex(q => q.id === id); check(STEPS.every(q => q.needs.every(n => pos(n) < pos(q.id))), 'the usual order meets every need'); console.log(bad ? bad + ' FAILED' : 'all ok'); process.exit(bad ? 1 : 0);
+const pos = id => STEPS.findIndex(q => q.id === id); check(STEPS.every(q => q.needs.every(n => pos(n) < pos(q.id))), 'the usual order meets every need'); 
+check(STEPS.map(q => q.id).join(' ') === 'joint sail up boom vang strap outhaul cunningham sheet rudder plug launch board hang', 'the order a sailor uses: boom on its pin, vang, strap, outhaul, cunningham, mainsheet, and the rudder under the traveller until the boat floats');
+const need = id => { const all = new Set(), add = q => STEPS.find(z => z.id === q).needs.forEach(n => { all.add(n); add(n); }); add(id); return all; };
+check(need('strap').has('vang') && need('outhaul').has('vang') && !need('outhaul').has('strap') && need('hang').has('launch') && need('hang').has('rudder') && need('launch').has('rudder'), 'the boom is not lifted before the vang holds it, the outhaul before the strap is no mistake, and the rudder is hung on only afloat');
+console.log(bad ? bad + ' FAILED' : 'all ok'); process.exit(bad ? 1 : 0);

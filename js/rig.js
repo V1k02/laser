@@ -558,7 +558,7 @@
     hole: V(.479, .428, 0), base: V(.986, .362, 0)
   });              // made with the first boat: three.js loads after this file
   // up the mast from its foot: gooseneck, vang tang, bottom of the sail. TILL: height of the tiller
-  const GOOSE = .945, TANG = .445, SAIL = .995, TILL = .335;
+  const GOOSE = .945, TANG = .445, SAIL = .995, TILL = .335, REST = -.229;      // REST: how the boom slopes when its end lies on the stern, radians
   const VANE = [.300, .850];                                          // the pin of the wind vane: in front of the mast, and up the mast from its foot
   const RAKE = Math.atan(135 / 341), LIFT = .36;                     // lean of the daggerboard, and how far it comes up before it meets the vang
   /* Blocks: groove of the wheel, hook to axle, axle to becket. The same numbers as in build_blocks. */
@@ -845,7 +845,7 @@
       /* the boom turns with the mast, about its middle. d: metres aft of that, y above the boom's middle, s to starboard of it */
       const sb = ms, cb = mc, dir = V(-cb, 0, sb), side = V(sb, 0, cb), bs = b.boom >= 0 ? 1 : -1, M = this.mastAt(GOOSE, b);
       this.down += (sh.down * (1 - smooth(11 * D, 20 * D, Math.abs(b.boom))) * (1 - .9 * this.sailor.duck) - this.down) * (1 - Math.exp(-dt * 10));
-      const dn = this.down, rise = P.boomRise(sh, b.load, dn), sr = Math.sin(rise), cr = Math.cos(rise);
+      const dn = this.down, foot = P.boomRise(sh, b.load, dn), lay = this.loose ? this.loose.lay : 0, rise = lerp(foot, REST, lay), sr = Math.sin(rise), cr = Math.cos(rise);
       const onBoom = (d, y = 0, s = 0) => M.clone().addScaledVector(dir, d * cr - y * sr).addScaledVector(side, s).setY(M.y + d * sr + y * cr - this.bow * (d / 2.6) ** 2);
       /* tight traveller: its block slides along the line to the corner under the boom, and is only lifted a little by the sheet */
       const E = AT.trav, half = .487, over = TILL + .0158, tw = .0160 / Math.cos(b.rudder), tan = -Math.tan(b.rudder);
@@ -882,6 +882,7 @@
         for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (chain(m).gap > .056 && chain(m).P1.y > .3) lo = m; else hi = m; }
         T = chain(lo * dn);
       }
+      if (lay) T.load.lerp(side.clone().negate(), lay).normalize();      // its end block lies on its side on the deck
       const bow = this.bow;
       for (const { g, p0, plain } of this.boomParts) {
         if (few && !plain) continue;
@@ -897,7 +898,7 @@
       this.sailor.pose(b, te, rat, dt, { M, dir, side, under: d => onBoom(d, -.045).y });
       if (!few) window.Looks.sway(this, b, dt);
       this.ext.position.copy(te); this.ext.quaternion.setFromUnitVectors(V(1, 0, 0), this.sailor.handA.clone().sub(te).normalize());
-      this.shapeSail(b, dt, t, bs, rise);
+      this.shapeSail(b, dt, t, bs, foot);
       if (few) this.lead(b, onBoom, T); else this.rigging(b, { M, dir, side, onBoom, T, over, tw });
       this.uni.uSunV.value.copy(this.world.sun).transformDirection(this.world.cam.matrixWorldInverse);
       this.uni.uWrinkle.value = clamp(.10 + .55 * sh.bend + .25 * Math.min(1, b.load) - .95 * b.ctl.cunningham, 0, .5);
@@ -1066,13 +1067,13 @@
       for (const k in m) for (const r of m[k]) this.rope[r].mesh.material.emissive.setHex(k === id || k === too ? LINES[k] : 0);
     }
     shapeSail(b, dt, t, bs, rise) {
-      const A = this.arr, sh = b.shape, k = 1 - Math.exp(-dt * 9), n = b.rig.strips.length, p = V(), lim = P.leeLimit(sh.leech);
+      const A = this.arr, sh = b.shape, k = 1 - Math.exp(-dt * 9), n = b.rig.strips.length, p = V(), lim = P.leeLimit(sh.leech), loose = this.loose ? this.loose.swing : 0;      // loose: not tied to the boom yet (js/rigup.js)
       this.shake += (smooth(lim - 9, lim - 3, b.past) - this.shake) * k;      // too far by the lee: the wind gets behind the leech and it shakes
       for (let j = 0; j <= NV; j++) {
         const h = j / NV, f = clamp(h * n - .5, 0, n - 1), i0 = Math.floor(f), i1 = Math.min(n - 1, i0 + 1), w = f - i0, s0 = b.st[i0], s1 = b.st[i1];
         const fill = lerp(s0.fill, s1.fill, w), dir = lerp(s0.dir || bs, s1.dir || bs, w) * Math.max(fill, .12);
         this.belly[j] += (dir - this.belly[j]) * k; this.flut[j] += ((1 - fill) - this.flut[j]) * k;
-        const th = b.boom + bs * P.twistAt(sh, h), c = b.rig.chordAt(h) * (1 - .02 * (1 - b.ctl.outhaul) * (1 - h)), ct = Math.cos(th), st = Math.sin(th),
+        const th = b.boom + loose + bs * P.twistAt(sh, h), c = b.rig.chordAt(h) * (1 - .02 * (1 - b.ctl.outhaul) * (1 - h)), ct = Math.cos(th), st = Math.sin(th),
           cam = P.camberAt(sh, h) * c, dp = sh.draft;
         this.mastAt(SAIL + h * b.rig.luff * .999, b, p);
         const fl = this.flut[j] * c * .085 * Math.min(1.5, .4 + b.aws / 8) * (1 - .55 * (sh.taut || 0)), foot = Math.exp(-h * 28), y0 = p.y;

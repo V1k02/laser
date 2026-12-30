@@ -80,7 +80,7 @@
     { id: 'tack', name: tr`Tack#corner`, src: [s((u, y) => u < .3 && y < .16, 'u / .21 + y / .115 < 1.0')], at: v => v.at(1, 1), view: [1.7, -100, 12],
       does: tr`The front bottom corner of the sail, where mast and boom meet. Turning through the wind is called a tack too.`, use: tr`The cunningham goes through the metal ring here.` },
     { id: 'clew', name: tr`Clew`, src: [s((u, y) => u > .68 && y < .18, '(1.0 - u) / .23 + y / .135 < 1.0')], at: v => v.at(18, 1), view: [2, -125, 10], ctl: 'outhaul', ends: [tr`Loose#rope`, tr`Tight#rope`],
-      does: tr`The back bottom corner of the sail. The outhaul pulls on it.`, use: tr`Tie it down close to the boom with a short rope around the boom, loose enough to still slide.` },
+      does: tr`The back bottom corner of the sail. The outhaul pulls on it.`, use: tr`Strap it close to the boom with a Velcro strap or a short rope, loose enough to still slide.` },
     { id: 'battens', name: tr`Battens`, src: [s((u, y) => [[.26, .65], [.49, .59], [.72, .51]].some(([q, p]) => Math.abs(y - q) < .034 && u > p), '(abs(y - .26) < .0085 && u > .70) || (abs(y - .49) < .0085 && u > .64) || (abs(y - .72) < .0085 && u > .56)')], at: v => v.at(17, 16), view: [4, -112, 4],
       does: tr`Thin strips in pockets that hold the back edge of the sail in shape.`, use: tr`Slide them in with the thin, bendy end towards the mast, and make sure the pocket holds them in.` },
     { id: 'window', name: tr`Window`, src: [s((u, y) => u > .1 && u < .61 && y > .06 && y < .235, 'length(max(abs(vec2((u - .36) / 2.0, y - .1475)) - vec2(.0775, .035), 0.0)) < .0225')], at: v => v.at(7, 5), view: [2.4, -100, 6],
