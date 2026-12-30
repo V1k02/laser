@@ -314,18 +314,27 @@
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
       const land = new THREE.Mesh(g, this.turf ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })); land.userData.land = true; shore.add(land);
       let s = 77; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-      const put = (name, n, test) => {
-        const parts = []; models[name].traverse(o => { if (o.isMesh) parts.push(o); });
-        const ms = [], q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-        for (let t = 0; ms.length < n && t < n * 60; t++) {
+      /* The shore is planted in slices, so that only what is in the picture is drawn. */
+      const SLICES = 12, tint = new THREE.Color();
+      const put = (parts, n, test, colours) => {
+        const ms = Array.from({ length: SLICES }, () => []), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0); let count = 0;
+        for (let t = 0; count < n && t < n * 60; t++) {
           const a = lerp(-1.7, 1.7, rnd()), r = lerp(1000, 1900, rnd() ** 1.6), h = this.coastHeight(a, r), k = test(a, r, h);
-          if (k) ms.push(new THREE.Matrix4().compose(new THREE.Vector3(Math.sin(a) * r, h - .4, -Math.cos(a) * r), q.setFromAxisAngle(up, rnd() * 6.28).clone(), new THREE.Vector3(k, k * (.8 + .4 * rnd()), k)));
+          if (!k) continue; count++;
+          const at = new THREE.Vector3(Math.sin(a) * r, h - .4, -Math.cos(a) * r), size = new THREE.Vector3(k, k * (.8 + .4 * rnd()), k);
+          ms[Math.min(SLICES - 1, (a + 1.7) / 3.4 * SLICES | 0)].push(new THREE.Matrix4().compose(at, q.setFromAxisAngle(up, rnd() * 6.28), size));
         }
-        for (const p of parts) { const im = new THREE.InstancedMesh(p.geometry, p.material, ms.length); ms.forEach((m, i) => im.setMatrixAt(i, m)); im.frustumCulled = false; shore.add(im); }
+        for (const slice of ms) for (const p of parts) {
+          if (!slice.length) continue; const im = new THREE.InstancedMesh(p.geometry, p.material, slice.length);
+          slice.forEach((m, i) => { im.setMatrixAt(i, m); if (colours) { const v = .74 + .42 * ((i * 7919) % 101) / 101; im.setColorAt(i, tint.setRGB(v * (.92 + .16 * ((i * 31) % 17) / 17), v, v * .94)); } });
+          im.computeBoundingSphere(); shore.add(im);
+        }
       };
+      const meshes = name => { const parts = []; models[name].traverse(o => { if (o.isMesh) parts.push(o); }); return parts; };
       const town = (a, r) => P.noise(a * 1.9 + .2, r / 2600);
-      put('House', 130, (a, r, h) => h > 3.5 && h < 42 && town(a, r) > .54 ? 1.15 : 0);
-      put('Tree', 3600, (a, r, h) => h > 4 && h < 120 && P.noise(a * 3.1, r / 260) > .47 ? 1.5 + rnd() * 1.4 : 0);
+      put(meshes('House'), 130, (a, r, h) => h > 3.5 && h < 42 && town(a, r) > .54 ? 1.15 : 0);
+      const leaves = this.leaves ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide });      // the light trees of the destinations: the shore is never nearer than a few hundred metres
+      put([{ geometry: window.Shores.tree('leaf'), material: leaves }], 3600, (a, r, h) => h > 4 && h < 120 && P.noise(a * 3.1, r / 260) > .47 ? 1.4 + rnd() * 1.3 : 0, true);
       const la = -.62; let lr = 950; while (this.coastHeight(la, lr) < 4 && lr < 1500) lr += 6;
       const L = models.Lighthouse; L.position.set(Math.sin(la) * lr, this.coastHeight(la, lr) - .5, -Math.cos(la) * lr); L.scale.setScalar(1.5); shore.add(L);
     }

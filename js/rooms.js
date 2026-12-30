@@ -5,8 +5,8 @@
    Room: who is in it, the shared clock, the messages. Remote: somebody else's boat. Rooms: the page. Nothing that arrives is trusted: numbers are checked, names escaped. */
 (function () {
   'use strict';
-  const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', SRI = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-  const VERSION = 3, MOST = 6, LETTERS = 'BCDFGHJKLMNPQRSTVWXZ23456789', LONG = 5, LEAD = 40.5;   // VERSION: raise it when boats sail differently, so that nobody races an older game. LEAD: seconds from the button to the gun
+  const LIB = 'lib/peerjs/peerjs.min.js';                           // version 1.5.5
+  const VERSION = 4, MOST = 6, LETTERS = 'BCDFGHJKLMNPQRSTVWXZ23456789', LONG = 5, LEAD = 40.5;   // VERSION: raise it when boats sail differently, so that nobody races an older game. LEAD: seconds from the button to the gun
   const P = window.Phys, { clamp, wrap } = P, KINDS = ['4', '6', '7'], $ = id => document.getElementById(id);
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), fin = (v, a, b, or = 0) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : or;
   const code = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, LONG);
@@ -18,12 +18,12 @@
   const LIMIT = { x: 900, z: 900, heading: 7, u: 12, v: 6, r: 6, heel: 3.2, p: 9, boom: 3.2, crewY: 2, capsized: 1e5, righting: 9, body: 2, push: 1, assist: 1 }, SIZE = 1 + BODY.length + CTL.length + 6;
   const short = v => Math.round(v * 1000) / 1000;
   /** o: how far round the course, as in Course.track, and the penalty turns still to do. Everybody judges only their own boat (js/rules.js). */
-  function pack(b, o, t) { return [t, ...BODY.map(k => +b[k]), ...CTL.map(k => +b.ctl[k]), (b.ctl.autoHike ? 1 : 0) + (b.ctl.autoSheet ? 2 : 0), o.leg, o.ok ? 1 : 0, o.thru ? 1 : 0, (o.owe || 0) + (o.dsq ? 8 : 0), o.done || 0].map(short); }
+  function pack(b, o, t) { return [t, ...BODY.map(k => +b[k]), ...CTL.map(k => +b.ctl[k]), (b.ctl.autoHike ? 1 : 0) + (b.ctl.autoSheet ? 2 : 0), o.leg, o.ok ? 1 : 0, o.thru ? 1 : 0, (o.owe || 0) + (o.dsq ? 8 : 0) + (o.dnf ? 16 : 0), o.done || 0].map(short); }
   function unpack(a) {
     if (!Array.isArray(a) || a.length !== SIZE || !a.every(v => typeof v === 'number' && isFinite(v))) return null;
     const s = { t: a[0], b: {}, ctl: {} }; let i = 1; for (const k of BODY) s.b[k] = clamp(a[i++], -LIMIT[k], LIMIT[k]); for (const k of CTL) s.ctl[k] = clamp(a[i++], k === 'tiller' ? -1 : 0, 1);
     s.b.capsized = Math.max(0, s.b.capsized); s.b.righting = Math.max(0, s.b.righting); s.b.body = Math.max(0, Math.round(s.b.body)); s.b.assist = Math.max(0, s.b.assist);
-    s.ctl.autoHike = !!(a[i] & 1); s.ctl.autoSheet = !!(a[i++] & 2); s.leg = Math.max(0, Math.floor(a[i++])); s.ok = a[i++] === 1; s.thru = a[i++]; const w = Math.max(0, Math.floor(a[i++])); s.owe = Math.min(4, w & 7); s.dsq = !!(w & 8); s.done = Math.max(0, a[i]); return s;
+    s.ctl.autoHike = !!(a[i] & 1); s.ctl.autoSheet = !!(a[i++] & 2); s.leg = Math.max(0, Math.floor(a[i++])); s.ok = a[i++] === 1; s.thru = a[i++]; const w = Math.max(0, Math.floor(a[i++])); s.owe = Math.min(4, w & 7); s.dsq = !!(w & 8); s.dnf = !!(w & 16); s.done = Math.max(0, a[i]); return s;
   }
 
   class Remote {
@@ -36,7 +36,7 @@
       for (const k of ['u', 'v', 'r', 'p', 'crewY']) b[k] += (q[k] - b[k]) * (far ? 1 : .6);
       if (q.body && !b.body) { b.bodyT = 0; b.bodySide = b.face; } if (!!q.capsized !== !!b.capsized || Math.abs(q.righting - b.righting) > .5) { b.capsized = q.capsized; b.righting = q.righting; }
       b.body = q.body; b.push = q.push; b.assist = q.assist; Object.assign(b.ctl, s.ctl);
-      this.leg = Math.min(s.leg, legs - 1); this.ok = s.ok; this.thru = s.thru; if (s.owe > (this.owe || 0)) this.owed = t; this.owe = s.owe; this.dsq = s.dsq; if (s.done && !this.done) this.done = s.done;
+      this.leg = Math.min(s.leg, legs - 1); this.ok = s.ok; this.thru = s.thru; if (s.owe > (this.owe || 0)) this.owed = t; this.owe = s.owe; this.dsq = s.dsq; this.dnf = s.dnf; if (s.done && !this.done) this.done = s.done;
     }
     act(dt) {
       const b = this.b, k = Math.min(1, dt * 6); for (const i in this.e) { const d = this.e[i] * k; this.e[i] -= d; b[i] += d; }
@@ -123,7 +123,7 @@
   const Rooms = {
     room: null, code: '', peer: null, busy: false, keep: false,
     boot(game) {
-      this.game = game; $('toroom').onclick = () => this.open(); $('rback').onclick = () => { this.leave(); game.openRaces(); };
+      this.game = game; $('toroom').onclick = () => this.open(); $('rback').onclick = () => { this.leave(); game.openRaces(); }; $('rpriv').onclick = () => window.Clubhouse.open(game, 'privacy');
       $('rmake').onclick = () => this.make(); $('rdoor').onsubmit = e => { e.preventDefault(); this.join(); }; $('rcode').oninput = e => { const v = code(e.target.value); if (v !== e.target.value) e.target.value = v; };
       $('rshare').onclick = () => this.share(); $('rgo').onclick = () => { if (this.room && this.room.host && this.room.list.length > 1) this.room.start(); };
       for (const k of ['race', 'kn', 'rig']) $('r-' + k).onchange = e => this.room && this.room.set({ [k]: k === 'kn' ? +e.target.value : e.target.value });
@@ -139,7 +139,7 @@
     wait(on) { this.busy = on; for (const id of ['rmake', 'rjoin']) $(id).disabled = on; $('rsay').textContent = on ? tr`Connecting...` : tr`Sail against friends, everyone on their own device.`; },
     who() { const G = this.game, p = G.profile, name = window.Online.tidy($('rname').value, 24); if (!name) { this.err(tr`Type your name first.`); $('rname').focus(); return null; } if (!p.name) { p.name = name; p.at = Date.now(); G.save(); } return { name, nat: p.nat, num: p.num || '', rig: G.me.rig.id, kit: window.Shop.kit(G) }; },
     lib() {
-      return this.loading || (this.loading = new Promise((ok, no) => { if (window.Peer) return ok(); const s = document.createElement('script'); s.src = LIB; s.integrity = SRI; s.crossOrigin = 'anonymous'; s.onload = () => ok(); s.onerror = () => { s.remove(); this.loading = null; no({ type: 'network' }); }; document.head.append(s); }));
+      return this.loading || (this.loading = new Promise((ok, no) => { if (window.Peer) return ok(); const s = document.createElement('script'); s.src = LIB; s.onload = () => ok(); s.onerror = () => { s.remove(); this.loading = null; no({ type: 'network' }); }; document.head.append(s); }));
     },
     /** A line to PeerJS's server. window.PEER_SERVER can name another one: { host, port, path }. */
     async line(id) {

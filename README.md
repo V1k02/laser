@@ -4,6 +4,10 @@ A single-handed dinghy sailing simulator in the browser, built with Three.js and
 
 **Play:** https://v1k02.github.io/laser/
 
+## The first visit
+
+The game asks once whether you have sailed before. A newcomer goes straight to the first lesson with the sail set for them, and the main menu then offers the next lesson until the first twelve are done. Everybody else gets every rope in hand. Settings change it at any time.
+
 ## Controls
 
 | Control | Keys |
@@ -26,6 +30,8 @@ Every key can be changed in Settings, under Keys. `js/keys.js` holds the list, a
 The buttons under the speed bring up each line: drag its handle down for more, up for less. You can also press the ropes and the daggerboard on the boat itself.
 
 Race opens a list of regattas modelled on real events, grouped by water: Slnečné jazerá in Senec, Sĺňava in Piešťany, Liptovská Mara, the rest of Europe and overseas. Each has its own wind, water, shore and course. Those at places that are still locked say what opens them and lead to the map. The names and clubs are real; the wind strengths are estimates, and the courses are standard shapes at a much shorter length, not the ones the clubs set. Picking one shows the course map before the start. While racing, a map, an arrow with the next mark and its distance, arrows on the water and a beacon show where to go; the arrows on the water are off at first and can be turned on in Settings, under Screen.
+
+A race closes some time after the first boat is home: 60 % of her time, at least two minutes and at most ten. Whoever is still out then did not finish (DNF). Leaving a race that has started asks first and is noted as retired (RET). Neither earns coins.
 
 Profile is a page in the manner of a sailing association website from about 2003: a sailor's card with a photo of your boat, every finished race, a ranking against the rivals, best times and training stars. The boat class is chosen there: all three share the hull, and only the sail (4.70, 5.76 or 7.06 m²) and the lower mast change. The ILCA 6 is the default. Its sail has blue corners and the ILCA 4 orange ones, as on the real sails; the ILCA 7 is all white. Rivals sail the same class as you, and best times are kept per class. Country letters and sail number entered there appear on the sail. It is stored in the browser, and in the player's account if they have one.
 
@@ -166,7 +172,7 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - `js/replay.js`: the recording of a race, the analysis of gains and losses, and the replay page.
 - `js/school.js`: the training levels, the boats sailing in them, demonstrations and scoring.
 - `js/parts.js`: Boat parts, at the top of Training. The boat on its own, every part tappable, with its name, purpose and use. A part is a set of triangles of the model, picked by material and position in the `PARTS` list, so changing `blender/models.glb` can move a part out of its rule; the console then warns.
-- `js/club.js`: the profile pages.
+- `js/club.js`: the profile pages, and the privacy page. Whoever changes what the game stores or sends has to change that page too.
 - `js/rooms.js`: online races: the room, the messages between browsers, the shared clock and the other players' boats.
 - `js/online.js`: accounts, saving to the account, players and clubs. `js/firebase-config.js` names the Firebase project; `firestore.rules` decides who may read and write what.
 - `js/shop.js`: coins and the shop. The balance is not stored but counted from the race log and the stars (`earned`) less what was paid (`have`), so two devices can be merged without losing or doubling anything; only the coins of online races, which are not in the log, are kept as one total per device (`gain`). `SHELF` lists what is for sale, and `wear` in `js/rig.js` puts it on a boat.
@@ -176,6 +182,8 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - `js/unpack.js`: opens the squeezed geometry, in a worker. `blender/squeeze.mjs` is the other direction. Every point is stored as the difference from what its neighbours suggest, which makes the club a third smaller without losing anything; the boats are rounded to 0.03 mm.
 - `js/models.bin`: the boats and the sailor. `js/models.js` is the same for a page opened straight from disk.
 - `fonts/`: Barlow and Barlow Semi Condensed ([SIL Open Font License](fonts/OFL.txt)), here so that the first picture does not wait for another server.
+- `lib/`: [Three.js](https://threejs.org) 0.170 and [PeerJS](https://peerjs.com) 1.5.5, unchanged, each with its MIT licence. They are here so that opening the game asks no other server than its own.
+- `js/hello.js`: the question on the first visit, the next lesson for a newcomer, and what a guest is told about keeping their progress.
 - `js/marina.js`: draws the club. It takes `club/`, adds the baked light to Three.js materials, and draws the sun with one still shadow map (it moves along when the player leaves the yard for the meadow), the water with its mirror image, haze, light shafts, flags, gulls, butterflies, and the glow around bright things. It is only started when the club is shown.
 - `js/ashore.js`: the player in the club: walking (a grid of floor heights, and the shortest way on it), the things to use, what is written on the boards, the menu and the loading screen.
 - `club/`: what `blender/club` makes: `club.bin` (geometry), `club.json` (what is where), light maps, and textures in two sizes, `hi` for computers and `lo` for phones. What stands in the shop and in the boathouse are parcels of their own (`shop`, `works`), fetched once the club is on the screen; the doors stay shut until then.
@@ -199,7 +207,7 @@ Until this is done the game works as before, and the online pages say that they 
 
 ## Run and test
 
-Open `index.html`, or serve the folder with any static server. Three.js loads from a CDN, so you need to be online.
+Serve the folder with any static server, or open `index.html` from disk; from disk Three.js comes from a CDN, so you need to be online.
 
 ```
 node tests/polar.js polar        # speed at each wind strength and angle
@@ -215,6 +223,7 @@ RIG=7 node tests/helm.js         # the same with another sail: 4, 6 (default) or
 node tests/replay.js             # a recorded race: the gains and losses add up to the gap at the finish
 node tests/steer.js 8123 en      # steering with a thumb: real touches on a phone and a tablet, and that nothing covers the dial (needs Playwright, and a web server on that port)
 node tests/layout.js 8123 en     # the player's own layout: real fingers and a mouse move, resize and hide pieces, and untouched ones stay put on nine screens (needs Playwright, and a web server on that port)
+node tests/start.js 8123 en      # the first visit, a race that closes by itself or is left, a guest's progress and the privacy page (Playwright and a web server)
 node tests/smooth.js 8123        # nothing stutters at the start: Auto graphics on pretended phones, and no shader or picture is made at the moment something is first drawn (needs Playwright, and a web server on that port)
 node tests/names.js              # no method is overwritten by a value of the same name
 node tests/lang.js               # every text has a Slovak translation, and none is left over

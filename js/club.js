@@ -4,7 +4,7 @@
   'use strict';
   const $ = id => document.getElementById(id), esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const time = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, day = d => { d = new Date(d); return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`; };
-  const PAGES = [['card', tr`Sailor's card`], ['results', tr`Results`], ['ranking', tr`Me and my rivals`], ['records', tr`Best times`], ['training', tr`Training record`], ['players', tr`Players`], ['clubs', tr`Clubs`], ['edit', tr`Edit my details`], ['account', tr`Log in`]];
+  const PAGES = [['card', tr`Sailor's card`], ['results', tr`Results`], ['ranking', tr`Me and my rivals`], ['records', tr`Best times`], ['training', tr`Training record`], ['players', tr`Players`], ['clubs', tr`Clubs`], ['edit', tr`Edit my details`], ['account', tr`Log in`], ['privacy', tr`Privacy`]];
   const SUB = { player: 'players', club: 'clubs' };                 // pages without a menu entry of their own, and the one they belong to
   const CLUBS = ['Jachtársky klub Tatran', 'Yacht Club Sĺňava Piešťany', 'Yachtclub Slávia STU'];   // offered while typing
   const LOGO = '<svg viewBox="0 0 120 84" aria-hidden="true"><circle cx="92" cy="17" r="12"/><path d="M6 36c9-8 18-8 27 0s18 8 27 0 18-8 27 0 18 8 27 0M18 54c8-7 16-7 24 0s16 7 24 0 16-7 24 0M32 71c7-6 14-6 21 0s14 6 21 0"/></svg>';
@@ -15,16 +15,16 @@
   const place = L => L.o.indexOf('You') + 1, raceOf = id => window.RACES.find(R => R.id === id), nth = n => [tr`1st`, tr`2nd`, tr`3rd`, tr`4th`][n - 1], name = () => game.profile.name || tr`Unnamed sailor`, starsOf = () => window.LEVELS.reduce((s, L) => s + (game.stars[L.id] || 0), 0);
   /** Performance class, as old sailing registers had it. */
   function grade() {
-    const G = game.log, wins = G.filter(L => place(L) === 1), venues = new Set(wins.map(L => L.r)).size;
+    const G = game.log.filter(L => !L.q), wins = G.filter(L => place(L) === 1), venues = new Set(wins.map(L => L.r)).size;
     return venues === window.RACES.length ? tr`Master` : wins.length >= 5 ? 'I.' : G.length >= 5 && G.some(L => place(L) < 3) ? 'II.' : G.length ? 'III.' : tr`None yet`;
   }
   const table = (head, rows, empty) => rows.length ? `<table><thead><tr>${head.map(([t, c]) => `<th${c ? ` class="${c}"` : ''}>${t}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>` : `<p>${empty}</p>`;
-  const resultRow = (L, i) => `<tr><td class="n w">${i}.</td><td class="n">${day(L.d)}</td><td>${esc((raceOf(L.r) || { name: L.r }).name)}${L.b ? ` <span class="new">${tr`BEST`}</span>` : ''}</td><td class="n w">${L.c || 7}</td><td class="n w">${tr`${L.k} kn`}</td><td class="n">${L.q ? `<abbr title="${tr`Disqualified`}">DSQ</abbr>` : nth(place(L))}</td><td class="n">${time(L.t)}</td></tr>`;
+  const resultRow = (L, i) => `<tr><td class="n w">${i}.</td><td class="n">${day(L.d)}</td><td>${esc((raceOf(L.r) || { name: L.r }).name)}${L.b ? ` <span class="new">${tr`BEST`}</span>` : ''}</td><td class="n w">${L.c || 7}</td><td class="n w">${tr`${L.k} kn`}</td><td class="n">${L.q ? `<abbr title="${[tr`Disqualified`, tr`Did not finish`, tr`Retired from the race`][L.q - 1] || ''}">${['DSQ', 'DNF', 'RET'][L.q - 1] || ''}</abbr>` : nth(place(L))}</td><td class="n">${time(L.t)}</td></tr>`;
   const RESULTS = [[tr`No.`, 'n w'], [tr`Date`, 'n'], [tr`Regatta`, ''], ['ILCA', 'n w'], [tr`Wind`, 'n w'], [tr`Place`, 'n'], [tr`Time`, 'n']];
   const VIEW = {
     card() {
       const p = game.profile, G = game.log, c = n => G.filter(L => place(L) === n).length, s = starsOf(), rows = [[tr`Name`, esc(name())], [tr`Boat class`, `<select id="rig" aria-label="${tr`Boat class`}">${Object.values(window.Phys.RIGS).reverse().map(R => `<option value="${R.id}"${R === game.me.rig ? ' selected' : ''}>${R.name}${R.id === '4' ? ' (4.7)' : R.id === '6' ? ' (Radial)' : ' (Standard)'}</option>`).join('')}</select><small>${RIG[game.me.rig.id]}</small>`], [tr`Club`, esc(p.club || '-')], [tr`Sail number`, `${esc(p.nat || '')} ${esc(p.num || '218604')}`], [tr`Performance class`, grade()], [tr`Races sailed`, G.length], [tr`1st / 2nd / 3rd`, `${c(1)} / ${c(2)} / ${c(3)}`], [tr`Training stars`, tr`${s} of ${window.LEVELS.length * 3}`], [tr`Registered since`, G.length ? day(G[0].d) : day(Date.now())]];
-      return `<div id="card2"><figure><img id="snap" alt="${tr`Your boat`}" src="${p.photo || ''}"><div>${tr`${`${esc(p.nat || '')} ${esc(p.num || '218604')}`.trim()} on the water`}</div><button class="old" data-do="photo">${tr`New photo`}</button></figure><table><tbody>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody></table></div>${p.motto ? `<h4>${tr`About me`}</h4><p>${esc(p.motto)}</p>` : ''}${p.name ? '' : `<p><button class="old" data-page="edit">${tr`Fill in my details`}</button></p>`}<h4>${tr`Latest results`}</h4>${table(RESULTS, G.map((L, i) => resultRow(L, i + 1)).reverse().slice(0, 5), tr`No races sailed yet. Finish a race and it is listed here.`)}`;
+      return `<div id="card2"><figure><img id="snap" alt="${tr`Your boat`}" src="${p.photo || ''}"><div>${tr`${`${esc(p.nat || '')} ${esc(p.num || '218604')}`.trim()} on the water`}</div><button class="old" data-do="photo">${tr`New photo`}</button></figure><table><tbody>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody></table></div>${p.motto ? `<h4>${tr`About me`}</h4><p>${esc(p.motto)}</p>` : ''}${window.Hello.guest(game) ? `<p>${tr`Your progress is saved only in this browser. If its data is cleared, it is gone.`} <button class="lnk" data-page="account" data-form="join">${tr`Create an account`}</button></p>` : ''}${p.name ? '' : `<p><button class="old" data-page="edit">${tr`Fill in my details`}</button></p>`}<h4>${tr`Latest results`}</h4>${table(RESULTS, G.map((L, i) => resultRow(L, i + 1)).reverse().slice(0, 5), tr`No races sailed yet. Finish a race and it is listed here.`)}`;
     },
     results() { const G = game.log; return `<p>${G.length ? G.length === 1 ? tr`One finished race.` : tr`${G.length} finished races, newest first.` : ''}</p>${table(RESULTS, G.map((L, i) => resultRow(L, i + 1)).reverse(), tr`No races sailed yet. Finish a race and it is listed here.`)}`; },
     ranking() {
@@ -39,12 +39,12 @@
       return `<form id="sform" autocomplete="off"><table><tbody>${FIELDS.map(([k, n, m]) => `<tr><th><label for="f-${k}">${n}</label></th><td><input id="f-${k}" maxlength="${m}" value="${esc(game.profile[k] || '')}"${k === 'num' ? ' inputmode="numeric" placeholder="218604"' : k === 'nat' ? ' placeholder="SVK" autocapitalize="characters"' : k === 'club' ? ' list="known"' : ''}></td></tr>`).join('')}</tbody></table><datalist id="known">${known.map(c => `<option value="${esc(c)}">`).join('')}</datalist><button class="old" type="submit">${tr`Save`}</button><button class="old" type="button" data-page="card">${tr`Cancel`}</button></form><p>${tr`Country letters and sail number appear on your sail.`} ${O.user ? tr`Everything on this page is shown to other players who are logged in.` : tr`Your details stay in this browser unless you create an account.`}</p>`;
     },
     players() {
-      return online(rows => `<p>${rows.length === 1 ? tr`One registered sailor.` : tr`${rows.length} registered sailors.`} ${SCORING}</p>${table([[tr`Rank`, 'n'], [tr`Sail no.`, 'n w'], [tr`Sailor`, ''], [tr`Club`, ''], ['ILCA', 'n w'], [tr`Races#count`, 'n w'], [tr`Wins`, 'n w'], [tr`Points`, 'n']], rows.map(p => `<tr${mine(p)}><td class="n">${p.rank}.</td><td class="n w">${sail(p)}</td><td>${sailor(p)}</td><td>${p.clubId ? club(p) : '-'}</td><td class="n w">${p.rig}</td><td class="n w">${p.races}</td><td class="n w">${p.wins}</td><td class="n">${p.points}</td></tr>`))}`);
+      return online(rows => `<p>${rows.length === 1 ? tr`One registered sailor.` : tr`${rows.length} registered sailors.`} ${SCORING} ${FAIR}</p>${table([[tr`Rank`, 'n'], [tr`Sail no.`, 'n w'], [tr`Sailor`, ''], [tr`Club`, ''], ['ILCA', 'n w'], [tr`Races#count`, 'n w'], [tr`Wins`, 'n w'], [tr`Points`, 'n']], rows.map(p => `<tr${mine(p)}><td class="n">${p.rank}.</td><td class="n w">${sail(p)}</td><td>${sailor(p)}</td><td>${p.clubId ? club(p) : '-'}</td><td class="n w">${p.rig}</td><td class="n w">${p.races}</td><td class="n w">${p.wins}</td><td class="n">${p.points}</td></tr>`))}`);
     },
     clubs() {
       return online(rows => {
         const C = O.clubs(rows), me = O.clubId(game.profile.club);
-        return `<p>${tr`A club has the points of its best ${O.COUNTED} sailors.`} ${SCORING}</p>${table([[tr`Rank`, 'n'], [tr`Club`, ''], [tr`Sailors`, 'n'], [tr`Best sailor`, 'w'], [tr`Wins`, 'n w'], [tr`Points`, 'n']], C.map(c => `<tr${c.id === me ? ' class="me"' : ''}><td class="n">${c.rank}.</td><td>${club({ clubId: c.id, club: c.name })}</td><td class="n">${c.members.length}</td><td class="w">${sailor(c.members[0])}</td><td class="n w">${c.wins}</td><td class="n">${c.points}</td></tr>`), tr`No clubs yet. Enter yours under Edit my details and it appears here.`)}${me ? '' : `<p>${tr`You are not in a club. Open one and join it, or enter a new one.`}</p><button class="old" data-page="edit">${tr`Enter my club`}</button>`}`;
+        return `<p>${tr`A club has the points of its best ${O.COUNTED} sailors.`} ${SCORING} ${FAIR}</p>${table([[tr`Rank`, 'n'], [tr`Club`, ''], [tr`Sailors`, 'n'], [tr`Best sailor`, 'w'], [tr`Wins`, 'n w'], [tr`Points`, 'n']], C.map(c => `<tr${c.id === me ? ' class="me"' : ''}><td class="n">${c.rank}.</td><td>${club({ clubId: c.id, club: c.name })}</td><td class="n">${c.members.length}</td><td class="w">${sailor(c.members[0])}</td><td class="n w">${c.wins}</td><td class="n">${c.points}</td></tr>`), tr`No clubs yet. Enter yours under Edit my details and it appears here.`)}${me ? '' : `<p>${tr`You are not in a club. Open one and join it, or enter a new one.`}</p><button class="old" data-page="edit">${tr`Enter my club`}</button>`}`;
       });
     },
     club() {
@@ -62,6 +62,27 @@
         <h4>${tr`Best times`}</h4>${table([[tr`Regatta`, ''], ['ILCA 4', 'n'], ['ILCA 6', 'n'], ['ILCA 7', 'n']], times.map(([R, t]) => `<tr><td>${esc(R.name)}</td>${t.map(v => `<td class="n">${v ? time(v) : '-'}</td>`).join('')}</tr>`), tr`No times yet.`)}<p><button class="old" data-page="players">${tr`All players`}</button></p>`;
       });
     },
+    /** What is stored about a player, where, and how to get rid of it. Keep it true: whoever changes what the game sends or keeps changes this page too. */
+    privacy() {
+      const h = t => `<h4>${t}</h4>`, p = t => `<p>${t}</p>`, out = (url, t) => `<a href="https://${url}" target="_blank" rel="noopener">${t}</a>`;
+      const kept = [
+        [tr`Email and password`, tr`To log in`, tr`Only you. The password is stored scrambled, nobody can read it`],
+        [tr`Internet address and kind of browser`, tr`Google uses them against misuse and keeps them for a few weeks`, tr`Google`],
+        [tr`Name, country letters, sail number, club, About me, results, stars and best times`, tr`For the ranking`, tr`Everyone who is logged in`],
+        [tr`Saved progress`, tr`To have it on your other devices`, tr`You. The person who runs the game could open it to repair something`],
+      ];
+      return p(tr`You can play without giving any details. There are no advertisements, nothing is sold, and nobody watches what you do in the game. This page says what is stored, where, and how to get rid of it.`)
+        + h(tr`In your browser`) + p(tr`Your progress, settings and language stay in the storage of this browser, because the game needs them. There are no cookies for advertising or statistics. Clearing the browser's data for this site removes all of it.`)
+        + h(tr`When you open the game`) + p(tr`The game comes from GitHub Pages. GitHub notes the internet address of every visitor for security.`)
+        + h(tr`With an account`) + table([[tr`What`, ''], [tr`What for`, ''], [tr`Who sees it`, '']], kept.map(r => `<tr>${r.map(t => `<td>${t}</td>`).join('')}</tr>`), '')
+        + p(tr`Accounts run on Firebase, a service of Google. Google handles the login in the United States and takes part in the EU-U.S. Data Privacy Framework. The reason in law is that you asked for the account (Article 6(1)(b) of the GDPR). For protection against misuse it is a legitimate interest (Article 6(1)(f)).`)
+        + h(tr`In online races`) + p(tr`A free service called PeerJS introduces the players' browsers to each other. After that they talk to each other directly, so people in the room could find out your internet address. They see your name, sail number and boat. Nothing of it is kept after the race.`)
+        + h(tr`How long, and how to delete it`) + p(`${tr`An account stays until you delete it. Delete my account, on the page My account, removes you from the register and deletes the saved progress at once. Google removes the login from its backups within 180 days.`} <button class="lnk" data-page="account">${O.user ? tr`My account` : tr`Log in`}</button>`)
+        + h(tr`Your rights`) + p(tr`You can see and change your details yourself under Edit my details. You can also ask for a copy, a correction or deletion, or object to the use. If something is wrong, you can complain to the data protection authority of your country. In Slovakia it is ${out('dataprotection.gov.sk', 'Úrad na ochranu osobných údajov')}.`)
+        + h(tr`Under 16`) + p(tr`Ask your parent or guardian before you create an account, and use a nickname.`)
+        + h(tr`Contact`) + p(tr`This is a hobby project. Write to the person who runs it at ${out('github.com/V1k02/laser/issues', 'github.com/V1k02/laser/issues')}. That page is public, so leave private details out and ask for another way to talk.`)
+        + p(tr`Last changed on ${day(Date.UTC(2026, 11, 30))}.`);
+    },
     account() {
       if (!O.on) return OFF; const u = O.user, field = (id, label, type, more) => `<tr><th><label for="${id}">${label}</label></th><td><input id="${id}" type="${type}" required ${more}></td></tr>`;
       if (u) return `<table><tbody><tr><th>${tr`Logged in as`}</th><td>${esc(u.email)}</td></tr><tr><th>${tr`Shown to others as`}</th><td>${esc(name())}</td></tr><tr><th>${tr`Progress`}</th><td>${O.state === 'saving' ? tr`Saving...` : O.state === 'error' ? `${tr`Not saved.`} ${esc(O.trouble)}` : O.at ? tr`Saved to your account at ${new Date(O.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : tr`Saved to your account`}</td></tr></tbody></table>
@@ -69,11 +90,11 @@
         <h4>${tr`Delete my account`}</h4><p>${tr`This removes you from the register and deletes your saved progress online. Results in this browser stay.`}</p><form id="delform"><table><tbody>${field('a-pass', tr`Password`, 'password', 'autocomplete="current-password"')}</tbody></table><button class="old" type="submit">${tr`Delete my account`}</button></form>`;
       const join = form === 'join';
       return `<p>${join ? tr`With an account your progress follows you to other devices, and you are listed among the players and clubs.` : tr`Log in to see the other players and the clubs, and to get your progress on this device.`}</p><form id="accform"><table><tbody>${join ? field('a-name', tr`Name`, 'text', `maxlength="40" autocomplete="nickname" value="${esc(game.profile.name || '')}"`) : ''}${field('a-mail', tr`Email`, 'email', 'autocomplete="email" autocapitalize="none"')}${field('a-pass', tr`Password`, 'password', join ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"')}</tbody></table>
-        ${join ? `<p>${tr`Other players see your name, club, sail number, About me and results. A nickname is fine. They never see your email.`}</p>` : ''}<div id="note"></div><button class="old" type="submit">${join ? tr`Create account` : tr`Log in`}</button></form>
+        ${join ? `<label class="tick"><input type="checkbox" id="a-age" required> ${tr`I am 16 or older, or my parent or guardian agrees to this account.`}</label>` : ''}${join ? `<p>${tr`Other players see your name, club, sail number, About me and results. A nickname is fine. They never see your email.`} <button class="lnk" type="button" data-page="privacy">${tr`What is stored, and where`}</button></p>` : ''}<div id="note"></div><button class="old" type="submit">${join ? tr`Create account` : tr`Log in`}</button></form>
         <h4>${join ? tr`Already registered?` : tr`New here?`}</h4><p><button class="lnk" data-do="form" data-arg="${join ? 'login' : 'join'}">${join ? tr`Log in` : tr`Create an account`}</button></p>${join ? '' : `<p><button class="lnk" data-do="forgot">${tr`I forgot my password`}</button></p>`}`;
     }
   };
-  const OFF = `<p>${tr`The online register is not connected yet. Accounts, players and clubs open as soon as it is.`}</p>`, SCORING = tr`Your best place at each regatta counts: 10 points for a win, 7, 5 and 3 after that. The club race does not count.`;
+  const OFF = `<p>${tr`The online register is not connected yet. Accounts, players and clubs open as soon as it is.`}</p>`, SCORING = tr`Your best place at each regatta counts: 10 points for a win, 7, 5 and 3 after that. The club race does not count.`, FAIR = tr`This is a friendly ranking: every player's own device reports the results, and nobody checks them.`;
   const sail = p => `${esc(p.nat)} ${esc(p.num || '218604')}`.trim(), mine = p => O.user && p.uid === O.user.uid ? ' class="me"' : '', link = (page, id, text) => `<button class="lnk" data-page="${page}" data-arg="${esc(id)}">${esc(text)}</button>`, sailor = p => link('player', p.uid, p.name), club = p => link('club', p.clubId, p.club);
   const boats = {}, boat = p => { const k = [p.rig, p.nat, p.num].join(); return boats[k] || (boats[k] = game.photoOf(p)); };
   let failed = '';
@@ -109,9 +130,10 @@
     game.view.setNumber(p.num || '218604', p.nat); snap(); show('card');
   }
   window.Clubhouse = {
-    open(g) {
-      game = g; const S = $('site'); g.visits++; if (!g.profile.photo || g.profile.look !== LOOK) snap(); else g.save(); S.hidden = false; show('card');
-      S.onclick = e => { const b = e.target.closest('[data-page],[data-do]'); if (!b) return; if (b.dataset.page) { show(b.dataset.page, b.dataset.arg); (document.querySelector('#f-name') || document.querySelector('#snav [aria-current]')).focus({ preventScroll: true }); return; } const a = b.dataset.do; if (a === 'photo') { snap(); $('snap').src = game.profile.photo; } else if (a === 'form') { form = b.dataset.arg; show('account'); } else if (a === 'join') { game.profile.club = b.dataset.arg; game.profile.at = Date.now(); game.save(); fill(); }
+    /** where: a page to open at, or 'join' for a new account. */
+    open(g, where) {
+      game = g; const S = $('site'); g.visits++; if (!g.profile.photo || g.profile.look !== LOOK) snap(); else g.save(); S.hidden = false; if (where === 'join') { form = 'join'; where = 'account'; } show(VIEW[where] ? where : 'card');
+      S.onclick = e => { const b = e.target.closest('[data-page],[data-do]'); if (!b) return; if (b.dataset.page) { if (b.dataset.form) form = b.dataset.form; show(b.dataset.page, b.dataset.arg); (document.querySelector('#f-name') || document.querySelector('#snav [aria-current]')).focus({ preventScroll: true }); return; } const a = b.dataset.do; if (a === 'photo') { snap(); $('snap').src = game.profile.photo; } else if (a === 'form') { form = b.dataset.arg; show('account'); } else if (a === 'join') { game.profile.club = b.dataset.arg; game.profile.at = Date.now(); game.save(); fill(); }
         else if (a === 'logout') work(() => O.logout(), () => show('account')); else if (a === 'forgot') { const m = $('a-mail'); if (!m.value || !m.checkValidity()) { note(tr`Type your email above first.`); m.focus(); } else work(() => O.forgot(m.value), () => { fill(); note(tr`If there is an account with this email, a link to set a new password is on its way.`, true); }); }
         else { this.close(); if (a === 'races') game.openRaces(); } };
       S.onchange = e => { if (e.target.id !== 'rig') return; game.setRig(e.target.value); game.profile.at = Date.now(); snap(); show('card'); $('rig').focus({ preventScroll: true }); };
@@ -122,7 +144,7 @@
       }; document.querySelector('#snav [aria-current]').focus({ preventScroll: true });
     },
     /** Something changed online. Never pulls a form away from someone who is typing. */
-    refresh() { if (!game || work.on || $('site').hidden || page === 'edit' || document.activeElement?.closest?.('#smain form')) return; if (!game.profile.photo) snap(); fill(); },
+    refresh() { if (!game || work.on || $('site').hidden || page === 'edit' || page === 'privacy' || document.activeElement?.closest?.('#smain form')) return; if (!game.profile.photo) snap(); fill(); },
     close() { $('site').hidden = true; $('site').innerHTML = ''; }
   };
 })();

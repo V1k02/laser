@@ -54,6 +54,7 @@
   const Online = window.Online = {
     user: null, state: '', at: 0, rows: null, rowsAt: 0, trouble: '',
     get on() { return !!(window.FIREBASE && window.FIREBASE.apiKey); },
+    get known() { return !!store.get(); },                          // somebody has an account in this browser
     say: e => SAY[e && e.code] || SAY[String(e && e.code).replace('firestore/', '')] || tr`Something went wrong. Check the connection and try again.`,
     changed() { const C = window.Clubhouse; if (C) C.refresh(); },
     /** On page load: only someone who has an account here needs the library. */

@@ -78,6 +78,8 @@
     const dx = L.b[0] - L.a[0], dz = L.b[1] - L.a[1], t = ((x1 - L.a[0]) * dx + (z1 - L.a[1]) * dz) / (dx * dx + dz * dz); return t > 0 && t < 1 ? (s1 > 0 ? 1 : -1) : 0;
   }
   /** Follows one boat round. o: { leg, ok, done, thru }. Returns what just happened: start, thru, back, wrong, leg, finish or ''. */
+  /** How long the finish stays open after the first boat, in whole half minutes. A real championship gives 20 minutes for a race of about 50. */
+  const window_ = first => Math.min(600, Math.max(120, Math.round(first * .6 / 30) * 30));
   function track(C, o, b, t) {
     const x0 = o.px ?? b.x, z0 = o.pz ?? b.z, x1 = b.x, z1 = b.z; o.px = x1; o.pz = z1; if (t < 0 || o.done) return '';
     if (!o.ok) { if (crossed(C.start, x0, z0, x1, z1) === 1) { o.ok = true; return 'start'; } return ''; }
@@ -202,5 +204,5 @@
   }
 
   const COURSES = Object.fromEntries(RACES.map(R => [R.id, build(R)]));
-  Object.assign(window, { RACES, COURSES, COURSE: COURSES.club, Course: { track, route, points, whole, along, away, crossed, drawCourse, nameOf, orderText, lengthOf, Guide, arrow } });
+  Object.assign(window, { RACES, COURSES, COURSE: COURSES.club, Course: { track, window: window_, route, points, whole, along, away, crossed, drawCourse, nameOf, orderText, lengthOf, Guide, arrow } });
 })();

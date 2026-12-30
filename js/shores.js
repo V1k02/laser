@@ -118,5 +118,5 @@
     return { p, group, dist: K.dist, away: K.away, F: K.F, /** What stands far off is drawn near and small. */ tick(eye) { for (const o of afar) { const [x, y, z, k] = o.userData.far; o.position.set(lerp(eye.x, x, k), lerp(eye.y, y, k), lerp(eye.z, z, k)); o.scale.setScalar(o.userData.size * k); } },
       dispose() { for (const t of bag) t.dispose(); group.traverse(o => { if (o.userData.own) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.userData.own || o.userData.mat) o.material.dispose(); }); } };
   }
-  window.Shores = { read, make, chart };
+  window.Shores = { read, make, chart, tree };
 })();

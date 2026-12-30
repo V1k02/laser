@@ -16,7 +16,7 @@
     step(t) {
       if (this.over) return;
       for (const q of this.boats) {                                 // the moments that count are kept to the exact time
-        const o = q.o; if (o.ok && q.start === null && t > 0) { q.start = t; this.ver++; } if (o.leg > q.leg) { q.leg = o.leg; q.at[o.leg - 1] = t; } if (o.done && !q.done) { q.done = o.done; q.dsq = !!o.dsq; q.at[this.C.legs.length - 1] = o.done; this.ver++; } if (o.gone) q.gone = true;
+        const o = q.o; if (o.ok && q.start === null && t > 0) { q.start = t; this.ver++; } if (o.leg > q.leg) { q.leg = o.leg; q.at[o.leg - 1] = t; } if (o.dnf && !q.dnf) { q.dnf = q.gone = true; this.ver++; } if (o.done && !q.done && !o.dnf) { q.done = o.done; q.dsq = !!o.dsq; q.at[this.C.legs.length - 1] = o.done; this.ver++; } if (o.gone) q.gone = true;
       }
       if (t < this.next) return; this.next += STEP; if (this.next <= t) this.next = t + STEP; this.t.push(t); const w = this.wind; this.shift.push(w.shift ? w.shift() : 0);
       for (const q of this.boats) {
@@ -118,7 +118,7 @@
     /** Works out the story and writes the lists. */
     read() {
       const R = this.R, A = this.A = analyse(R, 0, this.ref), her = esc(this.names[this.ref]), L = R.C.legs, name = i => i < 0 ? tr`Start` : window.Course.nameOf(L[i]); this.ver = R.ver; this.end = R.t.length; const both = R.boats[0].done && R.boats[this.ref].done;
-      $('rsum').textContent = !both ? tr`Not everybody has finished yet` : A.final > 0 ? tr`You finished ${sec(A.final)} s behind ${this.names[this.ref]}` : tr`You finished ${sec(A.final)} s ahead of ${this.names[this.ref]}`;
+      $('rsum').textContent = this.R.boats[0].dnf ? tr`You did not finish` : !both ? tr`Not everybody has finished yet` : A.final > 0 ? tr`You finished ${sec(A.final)} s behind ${this.names[this.ref]}` : tr`You finished ${sec(A.final)} s ahead of ${this.names[this.ref]}`;
       $('rkeys').innerHTML = A.moments.map((m, i) => `<li><button data-m="${i}" class="${m.v < 0 ? 'up' : 'down'}"><i>${i + 1}</i><span>${this.tell(m, her)}<small>${mmss(Math.max(0, R.t[m.k]))}, ${name(m.leg)}</small></span><b>${signed(m.v)}</b></button></li>`).join('') || `<li class="none">${tr`No big differences. You sailed almost the same race.`}</li>`;
       const rows = CAUSES.map(c => [c, A.diff[c]]).filter(r => Math.abs(r[1]) >= .05).sort((a, b) => a[1] - b[1]), top = Math.max(3, ...rows.map(r => Math.abs(r[1])));
       $('rparts').innerHTML = rows.map(([c, v]) => `<tr><th scope="row">${CAUSE[c]}</th><td class="bar"><i class="${v < 0 ? 'up' : 'down'}" style="width:${(Math.abs(v) / top * 50).toFixed(1)}%"></i></td><td>${signed(v)}</td></tr>`).join('') + `<tr class="all"><th scope="row">${tr`Together`}</th><td></td><td>${signed(A.final)}</td></tr>`;
@@ -152,7 +152,7 @@
     spot(q, k = this.k) { const i = Math.min(Math.floor(k), q.f.length - 2), u = k - i, a = q.f[i], b = q.f[i + 1]; return { x: lerp(a[X], b[X], u), z: lerp(a[Z], b[Z], u), h: a[HD] + wrap(b[HD] - a[HD]) * u, f: u > .5 ? b : a }; },
     list() {
       const R = this.R, k = Math.round(this.k), rows = R.boats.map((q, i) => ({ q, i, gap: this.A.gap[i][k], f: q.f[k] })).sort((a, b) => (a.q.dsq || 0) - (b.q.dsq || 0) || a.gap - b.gap);
-      return rows.map(({ q, i, gap, f }) => `<li${i ? '' : ' class="me"'}><i style="background:${this.col[i]}"></i><span>${esc(this.names[i])}</span><span>${q.done && R.t[k] >= q.done ? q.dsq ? tr`Disqualified` : tr`Finished` : f[STATE] & CAPS ? tr`Capsized#list` : f[STATE] & TURNS ? tr`Penalty turns` : tr`${window.num(f[SOG] * KN, 1)} kn`}</span><b>${gap < .05 ? tr`Leads` : '+' + tr`${sec(gap)} s`}</b></li>`).join('');
+      return rows.map(({ q, i, gap, f }) => `<li${i ? '' : ' class="me"'}><i style="background:${this.col[i]}"></i><span>${esc(this.names[i])}</span><span>${q.done && R.t[k] >= q.done ? q.dsq ? tr`Disqualified` : tr`Finished` : q.dnf && k > R.t.length - 3 ? tr`Did not finish` : f[STATE] & CAPS ? tr`Capsized#list` : f[STATE] & TURNS ? tr`Penalty turns` : tr`${window.num(f[SOG] * KN, 1)} kn`}</span><b>${gap < .05 ? tr`Leads` : '+' + tr`${sec(gap)} s`}</b></li>`).join('');
     },
     map() {
       const q = this.game.ctx('rmapc'); if (!q) return; const [g, w, h] = q, { R, A } = this, C = R.C, k = Math.min(Math.floor(this.k), R.t.length - 1), me = this.spot(R.boats[0]), her = this.spot(R.boats[this.ref]); let [x0, x1, z0, z1] = this.box, s, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; const pad = [24, 58];
