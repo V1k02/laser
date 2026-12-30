@@ -118,7 +118,7 @@
   /* lines that can look after themselves; touching one by hand takes it back */
   const AUTO = { sheet: 'autoSheet', vang: 'autoVang', cunningham: 'autoCunningham', outhaul: 'autoOuthaul', hike: 'autoHike' };
   /* what the player can change about the screen; null means pick by screen size */
-  const UI = { gfx: 'auto', sharp: 100, shadow: true, mirror: true, style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, look: 'turn', club: null, hide: ['route'], lay: null, keys: {}, signs: {}, snd: false, vol: {}, awake: true, buzz: true, faults: true, v: 2 };      // v: settings from before the arrows were off by default have none
+  const UI = { gfx: 'auto', sharp: 100, shadow: true, mirror: true, style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, look: 'turn', tilt: false, tilt0: 0, club: null, hide: ['route'], lay: null, keys: {}, signs: {}, snd: false, vol: {}, awake: true, buzz: true, faults: true, v: 2 };      // v: settings from before the arrows were off by default have none
   const SCENES = ['sea', 'race', 'club', 'map'], DETAIL = 'catspaw-detail';      // what Auto knows about each scene, and where that is kept: on this device only
   const GFX = { low: { sharp: 50, shadow: false, mirror: false }, medium: { sharp: 70, shadow: true, mirror: true }, high: { sharp: 100, shadow: true, mirror: true } };
   const WINDS = [[6, tr`Light#wind`], [11, tr`Steady#wind`], [16, tr`Fresh#wind`], [21, tr`Strong#wind`]];
@@ -196,7 +196,7 @@
       $('settabs').addEventListener('keydown', e => { const i = tabs.indexOf(e.target), n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key]; if (i < 0 || n === undefined) return; e.preventDefault(); const b = tabs[(n + tabs.length) % tabs.length]; this.showTab(b.id.slice(2)); b.focus(); });
       this.showTab('sail');
       $('setdone').onclick = () => this.settings(false); $('set').onclick = $('set2').onclick = () => this.settings(true);
-      $('sail').onclick = () => this.setSail(false); $('racing').onclick = () => this.openRaces(); $('mapb').onclick = () => window.Atlas.open(this); $('prof').onclick = () => window.Clubhouse.open(this); $('hangar').onclick = () => window.Bench.open(this); $('learn').onclick = () => { $('card').hidden = false; }; $('gohome').onclick = () => this.quit(() => this.goHome());
+      $('sail').onclick = () => this.setSail(false); $('racing').onclick = () => this.openRaces(); $('mapb').onclick = () => window.Atlas.open(this); $('prof').onclick = () => window.Clubhouse.open(this); $('hangar').onclick = () => window.Bench.open(this); $('learn').onclick = () => window.HowTo.open(); $('gohome').onclick = () => this.quit(() => this.goHome());
       for (const b of $('lang').children) { b.setAttribute('aria-checked', b.dataset.lang === LANG.now); b.onclick = () => LANG.set(b.dataset.lang); }
       $('week').onclick = e => { if (e.target.closest('[data-week]')) this.openBrief(window.Week.race().R.id, true); };
       $('racelist').onclick = e => { const b = e.target.closest('[data-race],[data-map]'); if (b) b.dataset.map ? this.showMap(b.dataset.map) : this.openBrief(b.dataset.race); }; $('tomap').onclick = () => this.showMap(); $('overn').onclick = $('resultn').onclick = e => this.showMap(e.currentTarget.dataset.id); $('racehome').onclick = () => { $('regattas').hidden = true; }; $('bback').onclick = () => { if (window.Atlas?.on) $('regattas').hidden = true; else this.openRaces(); }; $('bgo').onclick = () => { const K = this.pick; K.how = Season.go(this, K.R, K.how); this.setSail(K); }; $('bfleet').onclick = e => { const b = e.target.closest('button'); if (b) Season.pick(this, this.pick.R, b); }; $('cupgo').onclick = e => this.openBrief(e.currentTarget.dataset.race);
@@ -217,7 +217,7 @@
     /** Reset touches only the section on show. */
     resetTab() {
       if (this.tab === 'snd') { this.ui.vol = this.sound.vol = {}; if (this.sound.ac) this.sound.mix(); this.applyUI(); return; }
-      const keys = { gfx: ['gfx', 'sharp', 'shadow', 'mirror'], ctl: ['style', 'size', 'rope', 'pad', 'solid', 'flip', 'look'], show: ['hide', 'lay', 'club'] }[this.tab]; if (this.tab === 'ctl' && this.ui.flip) window.Arrange.mirror(this);
+      const keys = { gfx: ['gfx', 'sharp', 'shadow', 'mirror'], ctl: ['style', 'size', 'rope', 'pad', 'solid', 'flip', 'look', 'tilt', 'tilt0'], show: ['hide', 'lay', 'club'] }[this.tab]; if (this.tab === 'ctl' && this.ui.flip) window.Arrange.mirror(this);
       if (this.tab === 'keys') { Keys.ask(null); Keys.load({}); Keys.changed(); return; }
       if (keys) { for (const k of keys) this.ui[k] = k === 'hide' ? [...UI.hide] : UI[k]; this.applyUI(); if (this.tab === 'show') window.Ashore?.choice(); return; }
       for (const e of $('p-sail').querySelectorAll('[type=checkbox]')) { e.checked = e.id === 'a-hike' || e.id === 'a-coach' || e.id === 'a-rules'; e.dispatchEvent(new Event('change')); }
@@ -289,7 +289,7 @@
       this.applyGfx(); this.showGfx();
       const u = this.ui, small = this.small.matches, off = k => !window.Arrange.on && u.hide.includes(k), v = { style: u.style ?? (small ? 'compact' : 'full'), size: u.size ?? (small ? 90 : 100), rope: u.rope ?? (small ? 80 : 100), pad: u.pad, solid: u.solid, flip: u.flip, look: u.look }, S = document.body.style, C = document.body.classList;
       for (const [k, n] of [['size', '--k'], ['rope', '--p'], ['pad', '--g'], ['solid', '--o']]) { S.setProperty(n, v[k] / 100); $('u-' + k).value = v[k]; $('o-' + k).textContent = v[k] + '%'; }
-      for (const [k] of window.Sound.PARTS) { const n = this.sound.level(k); $('u-v-' + k).value = n; $('o-v-' + k).textContent = n + '%'; } window.Device.show(u); window.Report.show(u);
+      for (const [k] of window.Sound.PARTS) { const n = this.sound.level(k); $('u-v-' + k).value = n; $('o-v-' + k).textContent = n + '%'; } window.Device.show(u); window.Report.show(u); window.Stick.sign();
       C.toggle('compact', v.style === 'compact'); C.toggle('flip', v.flip);
       for (const b of document.querySelectorAll('#setui [data-k]')) b.setAttribute('aria-checked', b.dataset.v === (b.dataset.k === 'flip' ? (v.flip ? '1' : '0') : v[b.dataset.k]));
       const club = window.Ashore?.wanted(this); for (const b of document.querySelectorAll('#setmenu [data-k]')) b.setAttribute('aria-checked', b.dataset.v === (club ? '1' : '0'));
@@ -469,7 +469,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const flags = { ...Object.fromEntries(Object.entries(AUTO).map(([id, f]) => ['a-' + id, v => this.me.ctl[f] = v])), 'a-coach': v => this.assist.coach = v, 'a-push': v => this.assist.push = v, 'a-rules': v => { this.assist.rules = v; if (this.race && this.race.ump) { this.race.ump.easy = !this.race.net && !v; if (!v && !this.race.net) this.race.owe = 0; } } };
       for (const k in flags) $(k).addEventListener('change', e => { flags[k](e.target.checked); this.save(); });
       $('wind').addEventListener('input', e => this.setWind(+e.target.value));
-      $('race').onclick = () => this.level ? this.tryLevel() : this.quit(() => this.race && this.race.net || window.Rooms.room ? window.Rooms.open() : this.openRaces()); $('cam').onclick = () => this.nextCam(); $('help').onclick = $('close').onclick = () => { $('card').hidden = !$('card').hidden; this.menu(false); };
+      $('race').onclick = () => this.level ? this.tryLevel() : this.quit(() => this.race && this.race.net || window.Rooms.room ? window.Rooms.open() : this.openRaces()); $('cam').onclick = () => this.nextCam(); $('help').onclick = () => { window.HowTo.open(); this.menu(false); }; window.HowTo.boot();
       $('snd').onclick = () => this.setSound(!this.sound.want);
       $('pause').onclick = () => this.setPause(!this.paused); $('righting').onclick = () => this.me.rightUp(); $('hail').onclick = () => this.shout();
       $('guide').onclick = () => { const g = P.rigGuide(this.me.tws * KN, this.me.twa, this.me.rig); for (const k in g) this.me.ctl[k] = g[k]; this.me.ctl.sheet = this.me.idealSheet(); };
@@ -493,8 +493,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
         if (this.home || !$('settings').hidden) { if (e.code === 'Enter' && this.home && $('settings').hidden && $('card').hidden && !e.target.closest?.('button,input')) this.setSail(false); if (e.code === 'Escape') { $('settings').hidden ? $('card').hidden = true : this.settings(false); } return; }
         const on = id => Keys.has(id, e.code); if (Keys.any(e.code)) { e.preventDefault(); this.keys[e.code] = 1; }
         if (e.repeat) return;
-        if (on('roll')) this.body(true); if (on('view')) this.nextCam(); for (let i = 0; i < 4; i++) if (on('view' + i)) this.setCam(i); if (on('pause')) this.setPause(!this.paused);
-        if (on('up') && this.me.capsized) { if (this.readyToRight()) this.me.rightUp(); } else if (on('back')) this.openRope('sheet', TOUCH); if (on('hail') && !e.repeat) this.shout();
+        const up = on('up') && !!this.me.capsized; for (const id of ['roll', 'view', 'view0', 'view1', 'view2', 'view3', 'pause', 'up', 'back', 'hail']) if (on(id) && !(up && id === 'back')) this.press(id);
         if (e.code === 'Escape') { $('card').hidden = true; this.menu(false); this.stowRope(); }
       });
       addEventListener('keyup', e => { this.keys[e.code] = 0; if (Keys.has('roll', e.code) && !this.home && !this.showing()) this.body(false); }); addEventListener('blur', () => { this.keys = {}; if (!this.showing()) this.body(false); });
@@ -517,6 +516,11 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       s.addEventListener('wheel', e => { e.preventDefault(); this.cams.zoom = clamp(this.cams.zoom * Math.exp(e.deltaY * .001), .35, 4); }, { passive: false });
     }
     /** The steering pad of a computer. On a phone or tablet it is a dial, js/helm.js. */
+    /** What a key or a button of a game controller does once, at the moment it goes down. */
+    press(id) {
+      if (id === 'roll') this.body(true); else if (id === 'view') this.nextCam(); else if (/^view\d$/.test(id)) this.setCam(+id[4]); else if (id === 'pause') this.setPause(!this.paused);
+      else if (id === 'up') { if (this.me.capsized && this.readyToRight()) this.me.rightUp(); } else if (id === 'back') this.openRope('sheet', TOUCH); else if (id === 'hail') this.shout();
+    }
     dragPad(pad) {
       const mv = e => { const r = pad.getBoundingClientRect(); this.pad = clamp(((e.clientX - r.left) / r.width - .5) * 2.3, -1, 1); };
       pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); mv(e); e.preventDefault(); }); pad.addEventListener('pointermove', e => { if (this.pad !== undefined) mv(e); });
@@ -539,7 +543,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       for (const c of CONTROLS) $('c-' + c.id).querySelector('small').textContent = keysOf(c.id).map(k => Keys.of(k)).join(' / ');
       for (const e of document.querySelectorAll('[data-keys]')) e.textContent = e.dataset.keys.split(' ').map(k => Keys.of(k)).join(', ');
       const k = id => Keys.of(id); $('righting').textContent = TOUCH || Keys.none('up') ? tr`Right the boat` : tr`Right the boat (${k('up')})`; $('steerkeys').textContent = tr`Steer: ${k('left')} ${k('right')} or drag`;
-      $('keyhelp').textContent = tr`Click a rope, and ${k('in')} and ${k('out')} work that one; ${k('back')} takes you back to the mainsheet. Hold ${k('lean')} to hike right out. In helm view you look around with the mouse.`; $('keyhelp2').textContent = tr`${k('view')} changes the view, ${k('pause')} pauses and ${k('up')} rights a capsized boat. You can change every key in Settings.`; this.ropeKeys();
+      window.HowTo.again(); this.ropeKeys();
     }
     stowRope(all) { if (!this.line) return; const id = this.line.id; this.line = undefined; if (TOUCH && id !== 'sheet' && !(this.level && this.me.ctl.autoSheet) && !all) return this.openRope('sheet', true); $('pull').hidden = true; this.view.glow(this.over); this.pressed(); }
     toggleRope(id) { this.line && this.line.id === id && this.line.pin ? this.stowRope() : this.openRope(id, true); }
@@ -944,7 +948,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       for (const q of CONTROLS) {
         const [more, less] = keysOf(q.id), mine = this.inHand() === q.id, flip = q.id === 'board'; let up = q.id !== 'sheet' && on(more), dn = q.id !== 'sheet' && on(less); if (mine) { up = up || on(flip ? 'out' : 'in'); dn = dn || on(flip ? 'in' : 'out'); }
         if ((up || dn) && (q.id !== 'sheet' || this.line && this.line.id === q.id)) this.openRope(q.id, false);
-        if (up || dn) this.setCtl(q.id, c[q.id] + (up ? 1 : -1) * dt * (q.id === 'sheet' ? (dn ? .75 : .45) : .5) * (up && q.id !== 'board' && !this.level && this.fitness ? this.fitness.haul : 1));      // stiff blocks: the rope comes in slowly
+        if (up || dn) this.setCtl(q.id, c[q.id] + (up ? 1 : -1) * dt * Math.max(...[more, less, ...(mine ? ['in', 'out'] : [])].map(id => Keys.much(id, k))) * (q.id === 'sheet' ? (dn ? .75 : .45) : .5) * (up && q.id !== 'board' && !this.level && this.fitness ? this.fitness.haul : 1));      // stiff blocks: the rope comes in slowly
       }
       this.leanOut(dt, on('lean') && !this.me.capsized);
     }
@@ -1002,7 +1006,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     /* ---------- frame ---------- */
     frame(now) {
       requestAnimationFrame(t => this.frame(t));
-      const gap = (now - this.last) / 1000, dt = Math.min(.1, gap), V = this.level; this.last = now; this.gap = Math.min(1, gap); if (dt <= 0) return; window.Ashore?.sync(); if (window.Parts?.on || window.Shop.on) { (window.Shop.on ? window.Shop : window.Parts).frame(dt); return; } if (window.Bench.on && !window.Bench.club) { window.Bench.frame(dt); return; } this.stand();
+      const gap = (now - this.last) / 1000, dt = Math.min(.1, gap), V = this.level; this.last = now; this.gap = Math.min(1, gap); if (dt <= 0) return; window.Stick?.step(dt); window.Ashore?.sync(); if (window.Parts?.on || window.Shop.on) { (window.Shop.on ? window.Shop : window.Parts).frame(dt); return; } if (window.Bench.on && !window.Bench.club) { window.Bench.frame(dt); return; } this.stand();
       if (window.Atlas?.on) { window.Atlas.frame(dt); if (!$('brief').hidden && !$('regattas').hidden) this.brief(dt); this.pace(dt); return; }
       if (window.Ashore?.on) { if (!$('brief').hidden && !$('regattas').hidden) this.brief(dt); window.Ashore.frame(dt); this.shown(); this.pace(dt); return; }
       const seen = $('site').hidden && !window.Ashore?.waiting; if (seen && !this.hot) { if (!this.first) $('rigging').hidden = false; this.warm(true); return; }      // the clock stands still behind the curtain until the water can be drawn

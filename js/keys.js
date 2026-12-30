@@ -25,8 +25,10 @@
       for (const k in seen || {}) if (typeof seen[k] === 'string' && /^\S{1,2}$/u.test(seen[k])) this.seen[k] = seen[k];
     },
     has(id, code) { return this.on[id].includes(code); },
-    held(id, keys) { const [a, b] = this.on[id]; return !!(keys[a] || keys[b]); },
-    none(id) { return !this.on[id][0] && !this.on[id][1]; },
+    held(id, keys) { return this.much(id, keys) > 0; },
+    /** How far it is pressed, 0 to 1: a trigger of a game controller can be half in (js/stick.js). */
+    much(id, keys) { const [a, b] = this.on[id]; return keys[a] || keys[b] ? 1 : keys['pad:' + id] || 0; },
+    none(id) { return !this.on[id][0] && !this.on[id][1] && !(window.Stick?.on && window.Stick.of(id)); },
     any(code) { return Object.values(this.on).some(k => k.includes(code)); },
     /** What is printed on a key. Letters differ between keyboards: where an English one has Y, a Slovak one has Z. */
     sign(code, side) {
@@ -35,7 +37,7 @@
       return this.seen[code] || SIGN[code] || code.replace(/^Key/, '');
     },
     /** The key for an action, to write into a sentence. */
-    of(id) { const k = this.on[id][0] || this.on[id][1]; return k ? this.sign(k) : '–'; },
+    of(id) { if (window.Stick?.on) { const t = window.Stick.of(id); if (t !== undefined) return t; } const k = this.on[id][0] || this.on[id][1]; return k ? this.sign(k) : '–'; },
     /** Learns what is printed on a key from what it types. */
     learn(e) {
       if (!/^Key|^Bracket|^Semi|^Quote|^Back[sq]|^Intl|^Comma|^Period|^Slash|^Minus|^Equal/.test(e.code) || !/^[^\s]$/u.test(e.key || '') || e.shiftKey && !/^\p{L}$/u.test(e.key)) return;

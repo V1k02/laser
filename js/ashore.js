@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id), D = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), RM = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const EYE = 1.66, HAND = 12, REACH = 3.4, INK = '#102d38', PAPER = '#f6f2e6', RED = '#c93a16', SEA = '#0f5a68';
   let G, S, W, room0 = 0, on = false, ready = false, gone = false, booted = false;
-  const me = { x: -13, z: -2, y: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, step: 0 }, keys = {}, stick = { id: null, x: 0, y: 0 }, view = { id: null }; let path = null, goal = null, turn = null, near = null, used = false;
+  const me = { x: -13, z: -2, y: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, step: 0 }, keys = {}, stick = { id: null, x: 0, y: 0 }, pad = { x: 0, y: 0, run: false }, view = { id: null }; let path = null, goal = null, turn = null, near = null, used = false;
 
   /* ---------- the floor: a height for every 15 cm, or nothing ---------- */
   function floor(q) { const h = new Float32Array(q.nx * q.ny); let o = 0; for (let i = 0; i < q.r.length; i += 2) { const v = q.r[i], n = q.r[i + 1]; if (v) h.fill(q.lo + v * q.q, o, o + n); o += n; } W = { ...q, h }; lock(); }
@@ -147,9 +147,17 @@
   }
   const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ'], has = (...k) => k.some(q => keys[q]) ? 1 : 0;
 
+  /** The sticks of a game controller (js/stick.js): walk with the left one, look with the right one. */
+  function hand(x, y, lx, ly, run, dt) {
+    pad.x = pad.y = 0; if (dip || !free()) return; if (x || y) { path = goal = turn = null; used = true; } pad.x = x; pad.y = y; pad.run = run;
+    if (lx || ly) { me.yaw -= lx * Math.abs(lx) ** .5 * 2.5 * dt; me.pitch = clamp(me.pitch - ly * Math.abs(ly) ** .5 * 1.7 * dt, -1.25, 1.25); turn = null; looked = S.t; }
+  }
+  /** Its first button uses what is in the middle of the picture, or else what stands near. */
+  function act() { if (dip || !free()) return; const t = aim() || near; if (t) choose(t); }
+
   /* ---------- walking ---------- */
   function move(dt) {
-    me.yaw += (has('ArrowLeft', 'KeyQ') - has('ArrowRight') + edge * .8) * dt * 1.9; let f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown') - stick.y, r = has('KeyD') - has('KeyA') + stick.x, v = has('ShiftLeft', 'ShiftRight') ? 4.4 : 2.6; const n = Math.hypot(f, r); if (n > 1) { f /= n; r /= n; }
+    me.yaw += (has('ArrowLeft', 'KeyQ') - has('ArrowRight') + edge * .8) * dt * 1.9; let f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown') - stick.y - pad.y, r = has('KeyD') - has('KeyA') + stick.x + pad.x, v = pad.run || has('ShiftLeft', 'ShiftRight') ? 4.4 : 2.6; const n = Math.hypot(f, r); if (n > 1) { f /= n; r /= n; }
     const s = Math.sin(me.yaw), c = Math.cos(me.yaw); let wx = (-s * f + c * r) * v, wz = (-c * f - s * r) * v;
     if (path) { let [x, z] = path[0], dx = x - me.x, dz = z - me.z, d = Math.hypot(dx, dz); if (d < (path.length > 1 ? .22 : .08)) { path.shift(); if (!path.length) { path = null; const t = goal; goal = null; if (t && !t.walk) { face(t); use(t); } wx = wz = 0; } } else { const left = path.reduce((q, p, i) => q + (i ? Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : d), 0), sp = Math.min(left > 9 ? 4.2 : 3, .5 + left * 2.6); wx = dx / d * sp; wz = dz / d * sp; if (view.id === null && S.t - looked > 1) { const to = goal && !goal.walk && left < 2.2 ? Math.atan2(-(goal.at[0] - me.x), -(goal.at[2] - me.z)) : Math.atan2(-dx, -dz); me.yaw += wrap(to - me.yaw) * (1 - Math.exp(-dt * 3.4)); me.pitch += (-.05 - me.pitch) * (1 - Math.exp(-dt * 1.6)); } } }
     if (turn && view.id === null) { const k = 1 - Math.exp(-dt * 7); me.yaw += wrap(turn[0] - me.yaw) * k; me.pitch += (turn[1] - me.pitch) * k; if (Math.abs(wrap(turn[0] - me.yaw)) < .004) turn = null; }
@@ -166,7 +174,7 @@
     for (const t of THINGS) { const p = v3().set(...t.at), d = Math.hypot(t.at[0] - me.x, t.at[2] - me.z), max = t.max ? t.max : t.id === 'sail' || t.walk ? 40 : room ? 12 : 11; if (t.r) p.y += Math.min(.5, t.r * .55); p.project(S.cam); let show = (t.in || 0) === room && d < max && p.z < 1 && Math.abs(p.x) < .96 && Math.abs(p.y) < .92; if (t.walk && d < 2.4 || t.id === 'dock' && me.z > .5) show = false; if (!room && !t.walk && t.id !== 'sail' && me.z < -8.5 && d > 5) show = false;
       const c = 1 - Math.hypot(p.x * .8, p.y * .6); const w = c * (t.reach ? .35 : 1.4 - d / 6); if (show && !t.walk && d < (t.reach || REACH) && c > .25 && w > score) { score = w; best = t; }
       if (t.pin.hidden !== !show) t.pin.hidden = !show; if (show) { t.px = (p.x * .5 + .5) * wide; t.py = (.5 - p.y * .5) * h; t.pin.style.transform = `translate(${t.px.toFixed(1)}px,${t.py.toFixed(1)}px)`; t.pin.classList.toggle('far', d > (t.big || t.walk ? 40 : room === 2 ? 3.8 : room === 3 ? 4.6 : 6.5)); } }
-    if (best !== near) { near?.pin?.classList.remove('near'); near = best; near?.pin?.classList.add('near'); const u = $('cuse'); u.hidden = !near; if (near) u.innerHTML = `${matchMedia('(pointer:coarse)').matches ? '' : '<kbd>E</kbd>'}${near.name}`; }
+    if (best !== near) { near?.pin?.classList.remove('near'); near = best; near?.pin?.classList.add('near'); const u = $('cuse'); u.hidden = !near; if (near) u.innerHTML = `${window.Stick?.on ? `<kbd>${window.Stick.of('lean')}</kbd>` : matchMedia('(pointer:coarse)').matches ? '' : '<kbd>E</kbd>'}${near.name}`; }
     if (held) over(aim()); $('chint').classList.toggle('gone', used);
   }
 
@@ -211,7 +219,7 @@
     sheet(g, w * .355, h * .07, w * .29, h * .40, .02, '#fff6c9', (a, b) => { g.fillStyle = RED; fit(g, tr`Wind today`, a * .8, a * .12); g.fillText(tr`Wind today`, a * .08, b * .27); g.fillStyle = INK; fit(g, tr`${kn} knots`, a * .8, a * .22); g.fillText(tr`${kn} knots`, a * .08, b * .60); FONT(g, a * .07, 500, 'Barlow,sans-serif'); wrapped(g, kn < 9 ? tr`Light. Sit forward and keep still.` : kn < 14 ? tr`Good for a first sail.` : kn < 19 ? tr`Hike hard and use the vang.` : tr`Strong. Wear your buoyancy aid and stay close.`, a * .08, b * .76, a * .86, a * .09, 2); });
     sheet(g, w * .67, h * .04, w * .30, h * .50, -.012, '#eef4f4', (a, b) => { g.fillStyle = SEA; fit(g, tr`Right of way`, a * .84, a * .12); g.fillText(tr`Right of way`, a * .08, b * .24); g.fillStyle = INK; FONT(g, a * .066, 500, 'Barlow,sans-serif'); let y = b * .36; for (const t of [tr`Port tack keeps clear of starboard tack.`, tr`On the same tack the windward boat keeps clear.`, tr`The boat behind keeps clear of the boat ahead.`]) { g.fillText('•', a * .07, y); y += wrapped(g, t, a * .13, y, a * .80, a * .085, 3) * a * .085 + a * .03; } });
     sheet(g, w * .36, h * .53, w * .27, h * .40, -.02, '#ffffff', (a, b) => { const q = G.profile.photo; if (q && S.photo?.src === q && S.photo.complete) g.drawImage(S.photo, a * .05, a * .05, a * .9, b * .74); else { g.fillStyle = '#7fb0bd'; g.fillRect(a * .05, a * .05, a * .9, b * .74); g.fillStyle = '#2f7f8e'; g.fillRect(a * .05, b * .55, a * .9, b * .24); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(a * .5, b * .16); g.lineTo(a * .5, b * .60); g.lineTo(a * .25, b * .60); g.fill(); if (q) { S.photo = new Image(); S.photo.onload = () => paint('Board_notice'); S.photo.src = q; } } g.fillStyle = INK; FONT(g, a * .075, 500, 'Barlow,sans-serif'); g.fillText(`${G.me.rig.name}${G.profile.num ? ' · ' + (G.profile.nat ? G.profile.nat + ' ' : '') + G.profile.num : ''}`, a * .07, b * .93); });
-    sheet(g, w * .67, h * .60, w * .29, h * .34, .03, '#fbe3d8', (a, b) => { g.fillStyle = RED; fit(g, tr`How to sail`, a * .84, a * .14); g.fillText(tr`How to sail`, a * .08, b * .36); g.fillStyle = INK; FONT(g, a * .07, 500, 'Barlow,sans-serif'); wrapped(g, tr`Steering, ropes and keys on one page. Take a look.`, a * .08, b * .56, a * .84, a * .095, 3); });
+    sheet(g, w * .67, h * .60, w * .29, h * .34, .03, '#fbe3d8', (a, b) => { g.fillStyle = RED; fit(g, tr`How to sail`, a * .84, a * .14); g.fillText(tr`How to sail`, a * .08, b * .36); g.fillStyle = INK; FONT(g, a * .07, 500, 'Barlow,sans-serif'); wrapped(g, tr`Sailing on nine small cards. Take a look.`, a * .08, b * .56, a * .84, a * .095, 3); });
     sheet(g, w * .05, h * .71, w * .25, h * .24, .035, '#e2ecd6', (a, b) => { g.fillStyle = '#2f5a34'; fit(g, tr`For sale: one sock, left`, a * .84, a * .1); g.fillText(tr`For sale: one sock, left`, a * .08, b * .42); g.fillStyle = INK; FONT(g, a * .075, 500, 'Barlow,sans-serif'); g.fillText(tr`Slightly wet. Ask at the bar.`, a * .08, b * .70); });
   };
   DRAW.Board_training = (g, w, h) => {
@@ -294,5 +302,5 @@
   }
   function frame(dt) { sync(); if (veil && (covered() || !--veil)) { veil = 0; wait(false); } const more = G.unseen(); if (covered()) { dirty = Object.keys(S.boards); if (more) Marina.draw(0); return; } if (dirty.length) paint(dirty.pop()); const still = !$('settings').hidden || !$('card').hidden; if (still) stop(); if (window.Bench.on || window.Bench.away) { stop(); furnish(); window.Bench.step(dt); ambient(dt); Marina.draw(dt); return; } move(dt); furnish(); ambient(dt); if ((tick += dt) > 20) { tick = 0; paint('Clock'); } Marina.draw(dt); if (!dip) return pins(); if (dip.way > 0 && dip.k >= 1 && (window.Atlas.ready || dip.t > 5)) { window.Atlas.veil(750); window.Atlas.open(G); } }
 
-  window.Ashore = { back: rise, sign: () => { if (booted) sign(); }, get dip() { return dip; }, wanted, get on() { return on; }, get waiting() { return !$('cwait').hidden; }, me, arrive, leave, choice, after, care, dress, frame, sync, key, paint, get things() { return THINGS; }, use: id => choose(THINGS.find(t => t.id === id)), route };
+  window.Ashore = { back: rise, sign: () => { if (booted) sign(); }, get dip() { return dip; }, wanted, get on() { return on; }, get waiting() { return !$('cwait').hidden; }, me, hand, act, arrive, leave, choice, after, care, dress, frame, sync, key, paint, get things() { return THINGS; }, use: id => choose(THINGS.find(t => t.id === id)), route };
 })();

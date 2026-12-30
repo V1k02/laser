@@ -93,10 +93,11 @@ h2{font:700 19px/1 var(--head);margin:0}
 #helm{display:none}
 #stick::after{content:"";position:absolute;bottom:-4px;left:-5px;width:19px;height:19px;border-radius:50%;background:var(--red)}
 
-#card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,calc(100vw - 32px));max-height:calc(100% - 32px);overflow:auto;padding:20px 24px;font-size:16px;line-height:1.45;z-index:6;touch-action:pan-y}
-#card h2{font-size:30px;margin-bottom:8px}#card p{margin:0 0 10px}#card dl{grid-template-columns:auto 1fr;gap:6px 16px;margin:0 0 14px}#card dt{font-weight:600;color:var(--ink)}#card dd{text-align:left;white-space:normal;font-weight:500}
-#card kbd{display:block;font:500 13px/1.2 Barlow,sans-serif;color:var(--dim)}
-#card label{display:flex;gap:8px;align-items:center;margin-bottom:14px}#card button{background:var(--sea);color:#fff;min-height:44px}
+#card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,calc(100vw - 24px));max-height:calc(100% - 24px);display:flex;flex-direction:column;font-size:17px;line-height:1.45;z-index:6;touch-action:pan-y}#card[hidden]{display:none}
+#card header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px 8px 24px;flex:none}#card h2{font-size:28px;margin:0;line-height:1.15}#close{width:44px;min-height:44px;padding:0;background:none;color:var(--ink);flex:none}#close svg{width:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;display:block;margin:auto}
+#hwbody{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:22px;align-items:center;padding:0 24px;overflow:auto;min-height:min(272px,44vh)}#hwbody figure{margin:0;background:#cfe1e1;border-radius:8px;overflow:hidden}#hwbody svg{display:block;width:100%;height:auto}#hwbody text{font-family:Barlow,sans-serif}#hwbody p{margin:0 0 10px}#hwbody kbd{display:inline-block;min-width:24px;padding:1px 6px;border:1px solid #b9c4c2;border-bottom-width:2px;border-radius:4px;background:#fff;font:600 14px/1.35 Barlow,sans-serif;text-align:center;color:var(--ink)}
+#hwbody ul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:7px}#hwbody li{display:grid;grid-template-columns:1fr auto;column-gap:10px;padding-left:14px;position:relative;line-height:1.3;font-size:16px}#hwbody li::before{content:'';position:absolute;left:0;top:3px;bottom:2px;width:5px;border-radius:3px;background:var(--c)}#hwbody li i{font-style:normal;grid-row:1;grid-column:2}#hwbody li span{grid-column:1/-1}
+#card footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 24px 18px;flex:none}#card footer button{min-width:112px;min-height:44px}#hwnext{background:var(--sea);color:#fff}#hwback:disabled{visibility:hidden}#hwn{color:var(--dim);font-variant-numeric:tabular-nums;font-size:15px}
 #load,#rigging{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#0d4754;color:#fff;z-index:9;padding:20px}
 #load h1,#rigging h1{display:block;font-size:58px;margin:0 0 6px}#load p,#rigging p{margin:0;font-size:17px}#rigging[hidden]{display:none}#rigging.off{opacity:0;pointer-events:none;transition:opacity .28s}
 
@@ -134,9 +135,10 @@ h2{font:700 19px/1 var(--head);margin:0}
   #right{left:var(--l);width:auto;padding:6px}#tiller{margin:0;height:calc(72px*var(--g))}#stick{height:80px}
   #pull{position:fixed;left:auto;right:var(--r);top:calc(var(--t) + 188px);height:calc((100vh - var(--t) - var(--b) - 324px - 72px*(var(--g) - 1))*var(--p));height:calc((100dvh - var(--t) - var(--b) - 324px - 72px*(var(--g) - 1))*var(--p))}#tag{padding:5px 0;font-size:13px;white-space:nowrap}#well{height:auto}
   #say{top:auto;bottom:calc(var(--b) + 20px + 72px*var(--g));max-width:calc(100vw - 20px)}:is(#say,#words,#acts)>*{font-size:15px;padding:6px 12px}
-  #card{padding:16px}
+  #card{font-size:16px}#card header{padding-left:16px}#hwbody{grid-template-columns:1fr;gap:12px;padding:0 16px;align-items:start}#hwbody figure svg{max-height:30vh}#card footer{padding:10px 16px 14px}
 }
 /* phones, sideways */
+@media(max-height:500px){#card{width:min(780px,calc(100vw - 24px));font-size:15px;line-height:1.38}#card header{padding-top:6px;padding-bottom:4px}#hwbody{grid-template-columns:minmax(0,4fr) minmax(0,8fr);align-items:start}#hwbody p{margin-bottom:8px}#hwbody ul{gap:5px;margin-bottom:8px}#hwbody li{font-size:15px;line-height:1.25}#card footer{padding:8px 24px 10px}}
 @media(max-height:500px){
   :root{--t:max(8px,env(safe-area-inset-top));--b:max(8px,env(safe-area-inset-bottom));--row:clamp(36px,12.5vh,44px);--sw:226px;--cw:226px;--pw:112px}
   h1,#speed dl,#chart,#cutbox,#pctv,.nw,.line small,#tag small{display:none}
@@ -472,7 +474,9 @@ body.tuning #club>*{visibility:hidden}
 #cwait{position:fixed;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;color:#fff;background:linear-gradient(#0d4754,#092f3b)}#cwait strong{font:700 clamp(54px,11vw,96px)/.95 var(--head);letter-spacing:-.02em}#cwait p{margin:0;font-size:18px}
 #cwaitbar{width:min(300px,70vw);height:6px;border-radius:3px;background:rgba(255,255,255,.22);overflow:hidden}#cwaitbar::after{content:"";display:block;height:100%;width:var(--v,0%);background:#ff8a5c;transition:width .2s}
 #csimple{margin-top:10px;min-height:44px;background:none!important;color:#fff;text-decoration:underline;text-underline-offset:5px;font-size:16px}
-#setui p{margin:6px 0 0;color:var(--dim);font-size:15px}#setmenu{margin-bottom:16px}#setmenu p{margin:8px 0 0;color:var(--dim)}
+#setui p{margin:6px 0 0;color:var(--dim);font-size:15px}#setstick p{margin:6px 0 10px;color:var(--dim);font-size:15px}#setstick summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}#setstick summary::before{content:'';width:9px;height:9px;margin:0 10px 0 3px;border:solid currentColor;border-width:0 2.5px 2.5px 0;rotate:-45deg;transition:rotate .15s}#setstick [open] summary::before{rotate:45deg}#setstick dl{margin:0;display:block}#setstick dl div{display:grid;grid-template-columns:116px 1fr;gap:12px;padding:7px 0;border-top:1px solid #dfe3dc}#setstick dt{font-weight:700;color:var(--ink)}#setstick dd{margin:0;text-align:left;font-weight:500}
+.padded :focus{outline:3px solid #ff8a5c;outline-offset:2px}.padded .ap:focus b{opacity:1}
+#setmenu{margin-bottom:16px}#setmenu p{margin:8px 0 0;color:var(--dim)}
 @media(max-width:600px){#chint{top:auto;bottom:calc(var(--b) + 92px);font-size:15px}.cpin span{font-size:16px}#club.touch #chint{bottom:calc(var(--b) + 146px)}#club.touch #cuse{left:auto;right:calc(var(--l) + 4px);transform:none}}
 @media(max-height:500px){#clist{grid-template-columns:repeat(3,minmax(120px,1fr))}#cuse,#cwinds{bottom:calc(var(--b) + 4px)}#cwinds{padding:10px}#cuse{min-height:46px}}
 @media(prefers-reduced-motion:reduce){#club *,#cwait *{transition:none!important}}
@@ -549,23 +553,15 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
   <section id="ebar" class="pan"><header id="egrip"><button id="eprev" aria-label="Previous piece"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4l-6 6 6 6"/></svg></button><b id="ename" aria-live="polite"></b><button id="enext" aria-label="Next piece"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4l6 6-6 6"/></svg></button></header>
     <p id="ehint"></p><div id="epick" hidden><label class="slide"><span>Size</span><output id="eout"></output><input type="range" id="esize" min="50" max="200" step="2"></label><div><button id="ehide"></button><button id="esplit"></button></div><p id="enote"></p></div>
     <footer><button id="eundo">Undo</button><button id="ereset">Reset</button><button id="edone">Done</button></footer></section></div>
-<section id="card" class="pan" hidden aria-label="How to sail"><h2>How to sail</h2>
-  <p>The wind blows from the top of the chart. You can't sail within about 40° of it, so zigzag upwind and trim the sail until it just stops luffing. Dark ruffled patches on the water are gusts.</p>
-  <p>The buttons under the speed bring up each line. Drag its handle down for more, up for less. You can also press the ropes and the daggerboard on the boat itself.</p>
-  <p>To tack, hold the turn until the bow passes through the wind, to gybe until the boom comes across, then let go. The boat settles on the new side. Let go just past dead downwind and you sail by the lee, which is faster than a straight run. The mainsheet stays where you left it, unless it is set to auto: in a strong wind, ease it a little and pull it back in as the boat speeds up.</p>
-  <p>In light wind, roll the boat with your weight: hold the roll button<span class="nk"> (<span data-keys="roll"></span>)</span> as you pass through the wind, and let go once the boom is across. Training in the main menu teaches this and 35 other skills.</p>
-  <dl><dt>Steer<kbd data-keys="left right"></kbd></dt><dd>Drag the red grip at the bottom, or use the keys.</dd><dt>Mainsheet<kbd data-keys="in out"></kbd></dt><dd>All the way in bends the boom down until the two blocks meet. Too far in stalls the sail, too far out makes it luff. In very light wind leave a gap between the blocks.</dd><dt>Vang<kbd data-keys="vang+ vang-"></kbd></dt><dd>More when it's windy: less twist, more mast bend, a flatter sail. Ease it on a reach, so the end of the boom stays out of the water.</dd><dt>Cunningham<kbd data-keys="cunningham+ cunningham-"></kbd></dt><dd>More when it's windy: stops the draft blowing aft and opens the head. Off in light air and downwind.</dd><dt>Outhaul<kbd data-keys="outhaul+ outhaul-"></kbd></dt><dd>Eased for power on reaches and runs, tighter upwind and in strong wind.</dd><dt>Hiking<kbd data-keys="hike+ hike-"></kbd></dt><dd>Lean out to keep the boat flat. Automatic unless you move it. Settings can also trim the sheet, vang, cunningham and outhaul for you.</dd><dt>Daggerboard<kbd data-keys="board+ board-"></kbd></dt><dd>Down upwind, part up on a run. In a strong wind leave some of it down, or the boat starts to roll.</dd></dl>
-  <p class="keys" id="keyhelp"></p>
-  <p class="keys" id="keyhelp2"></p>
-  <p>The dark tick on each button is the coach's suggested setting. On the sail, red and green telltales stream straight back when the flow is attached.</p>
-  <button id="close">Got it</button></section>
+<section id="card" class="pan" hidden role="dialog" aria-labelledby="hwh"><header><h2 id="hwh"></h2><button id="close" aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg></button></header>
+  <div id="hwbody" aria-live="polite"></div><footer><button id="hwback">Previous</button><span id="hwn"></span><button id="hwnext">Next</button></footer></section>
 
 <section id="settings" class="pan" hidden role="dialog" aria-label="Settings"><header><h2>Settings</h2><button id="reset">Reset</button><button id="setdone">Done</button></header>
   <div id="settabs" role="tablist" aria-label="Settings sections"><button role="tab" id="t-sail" aria-controls="p-sail">Sailing</button><button role="tab" id="t-gfx" aria-controls="p-gfx">Graphics</button><button role="tab" id="t-ctl" aria-controls="p-ctl">Controls</button><button role="tab" id="t-keys" class="keys" aria-controls="p-keys">Keys</button><button role="tab" id="t-snd" aria-controls="p-snd">Sound</button><button role="tab" id="t-show" aria-controls="p-show">Screen</button></div>
   <div id="setbody"><div role="tabpanel" id="p-sail" aria-labelledby="t-sail"><h3>Let the boat handle</h3><div class="checks"><label><input type="checkbox" id="a-sheet">Auto sheet</label><label><input type="checkbox" id="a-vang">Auto vang</label><label><input type="checkbox" id="a-cunningham">Auto cunningham</label><label><input type="checkbox" id="a-outhaul">Auto outhaul</label><label><input type="checkbox" id="a-hike">Auto hike</label></div>
   <h3>Help and steering</h3><div class="checks"><label class="wide"><input type="checkbox" id="a-coach">Coach tips and marks</label><label class="wide"><input type="checkbox" id="a-rules">Penalties in races</label><label class="wide"><input type="checkbox" id="a-push">Steer with the tiller, as on a real boat: the boat turns the other way</label></div><i id="windhome"></i></div>
   <div role="tabpanel" id="p-gfx" aria-labelledby="t-gfx" hidden><div id="setgfx"></div></div>
-  <div role="tabpanel" id="p-ctl" aria-labelledby="t-ctl" hidden><div id="setui"></div></div>
+  <div role="tabpanel" id="p-ctl" aria-labelledby="t-ctl" hidden><div id="setui"></div><div id="setstick"><div id="tiltbox"><h3>Tilting the phone</h3><div class="checks"><label class="wide"><input type="checkbox" id="a-tilt">Steer by tilting the phone</label></div><p id="tiltnote"></p><button id="tiltset" hidden>How I hold it now is straight ahead</button></div><h3>Game controller</h3><p></p><details><summary>What the buttons do</summary><dl></dl></details></div></div>
   <div role="tabpanel" id="p-keys" aria-labelledby="t-keys" hidden><p id="keynote" role="status"></p><div id="setkeys"></div></div>
   <div role="tabpanel" id="p-snd" aria-labelledby="t-snd" hidden><div class="checks"><label class="wide"><input type="checkbox" id="a-snd">Sound on</label></div><div id="setsnd"></div></div>
   <div role="tabpanel" id="p-show" aria-labelledby="t-show" hidden><button id="setlay" class="setbig"><svg viewBox="0 0 48 36" aria-hidden="true"><path d="M3 3h42v30H3z"/><path class="f" d="M8 8h11v7H8zM31 8h9v11h-9z"/><path class="g" d="M20 23h15v6H20z"/><path d="M27.5 19v14M20.5 26h14"/></svg><span><b>Customise the layout</b><small>Move, resize or hide anything on the sailing screen.</small></span></button><button id="setwho" class="setbig"><svg viewBox="0 0 48 36" aria-hidden="true"><circle cx="24" cy="13" r="7.5"/><path d="M9 34c1.5-8 7.5-11.5 15-11.5S37.5 26 39 34M15.5 11h20"/></svg><span><b>Choose your sailor</b><small>Woman or man, face, skin and hair.</small></span></button><div id="setmenu"></div><h3>This device</h3><div class="checks"><label class="wide" id="w-awake"><input type="checkbox" id="a-awake">Keep the screen on while sailing</label><label class="wide" id="w-buzz"><input type="checkbox" id="a-buzz">Vibrate in gusts and when boats touch</label></div><button id="fill2" hidden>Full screen</button><p id="offnote" hidden></p><div class="checks"><label class="wide"><input type="checkbox" id="a-fault">Send faults of the game to its author</label></div><p id="faultnote">Only with an account. A report says what went wrong and in which browser, and nothing about you.</p><button id="trouble1">Something does not work?</button><h3>Show while sailing</h3><div id="setshow" class="checks"></div></div></div></section>
@@ -694,7 +690,9 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
 <script src="js/tactics.js"></script>
 <script src="js/rules.js"></script>
 <script src="js/replay.js"></script>
+<script src="js/howto.js"></script>
 <script src="js/helm.js"></script>
+<script src="js/stick.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/signals.js"></script>
 <script src="js/device.js"></script>
@@ -735,7 +733,7 @@ try {
   const gltf = await new GLTFLoader().parseAsync(boats.buffer, ''), models = { cloneSkinned: clone };
   for (const o of [...gltf.scene.children]) models[o.name] = o;
   try { await Promise.race([Promise.all(['700 40px "Barlow Semi Condensed"', '600 40px "Barlow Semi Condensed"', '600 40px Barlow', '500 40px Barlow'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1500))]); } catch (e) { /* fallback font is fine */ }
-  window.game = new Game(models); Online.boot(window.game); Device.boot(window.game); Report.boot(window.game); if (!window.claude?.hot?.data?.pos) game.goHome(); else document.body.classList.remove('home'); Rooms.boot(window.game); Hello.open(window.game);
+  window.game = new Game(models); Online.boot(window.game); Device.boot(window.game); Stick.boot(window.game); Report.boot(window.game); if (!window.claude?.hot?.data?.pos) game.goHome(); else document.body.classList.remove('home'); Rooms.boot(window.game); Hello.open(window.game);
   const open = () => document.getElementById('load')?.remove(); if (Ashore.waiting) open(); else { game.first = open; setTimeout(open, 9000); } setTimeout(Files.tidy, 30000);      // the simple menu opens with the first picture of the water behind it
 } catch (e) {
   console.error(e);

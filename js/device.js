@@ -18,7 +18,7 @@
   const shakes = typeof navigator.vibrate === 'function' && matchMedia('(pointer: coarse)').matches; let last = -1e9;
   /** k: how strong a reason. One that comes on the heels of another is left out. */
   const NUDGE = { gust: [18, 40, 26], hit: [70], over: [40, 50, 120], horn: [160], foul: [40, 60, 40] };
-  function nudge(k) { if (!shakes || !game || game.ui.buzz === false || doc.hidden) return; const t = performance.now(); if (t - last < (k === 'gust' ? 5000 : 700)) return; last = t; try { navigator.vibrate(NUDGE[k]); } catch (e) { /* not allowed here */ } }
+  function nudge(k) { if (!(shakes || window.Stick?.on) || !game || game.ui.buzz === false || doc.hidden) return; const t = performance.now(); if (t - last < (k === 'gust' ? 5000 : 700)) return; last = t; if (window.Stick?.on) return window.Stick.shake(k); try { navigator.vibrate(NUDGE[k]); } catch (e) { /* not allowed here */ } }
   /** A gust reaches the boat: the wind is clearly above what it was over the last seconds. */
   let calm = 0; function feel(w, dt) { calm += (w - (calm || w)) * Math.min(1, dt / 5); if (!calm) calm = w; if (w > calm * 1.17 && w - calm > .9) { nudge('gust'); calm = w; } }
 
