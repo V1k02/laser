@@ -29,5 +29,25 @@ service cloud.firestore {
       allow create, update: if isMe(uid) && request.resource.data.keys().hasOnly(['data', 'updated'])
         && text(request.resource.data.data, 2, 400000) && request.resource.data.updated == request.time;
     }
+
+    // Only when the meeting server for online races is out of reach (js/post.js): who can be found under the name of a room, and the letters
+    // with which two browsers connect. Nobody can list the rooms, and a letter is read by its writer and by the one it is for.
+    match /meet/{name} {
+      function owner() { return get(/databases/$(database)/documents/meet/$(name)).data.uid; }
+      function place(d) { return name.matches('catspaw-[A-Z0-9]{5}') && d.keys().hasOnly(['uid', 'made']) && isMe(d.uid) && d.made == request.time; }
+      allow get: if request.auth != null;
+      allow create: if place(request.resource.data);
+      allow update: if place(request.resource.data) && (isMe(resource.data.uid) || resource.data.made < request.time - duration.value(150, 's'));
+      allow delete: if isMe(resource.data.uid);
+
+      match /calls/{call} {
+        allow list: if request.auth != null && request.query.limit <= 8 && isMe(owner());
+        allow get: if request.auth != null && (resource == null || isMe(resource.data.uid));
+        allow create: if request.resource.data.keys().hasOnly(['uid', 'name', 'offer', 'made']) && isMe(request.resource.data.uid)
+          && text(request.resource.data.name, 1, 64) && text(request.resource.data.offer, 1, 8000) && request.resource.data.made == request.time;
+        allow update: if isMe(owner()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer']) && text(request.resource.data.answer, 1, 8000);
+        allow delete: if isMe(resource.data.uid) || isMe(owner());
+      }
+    }
   }
 }

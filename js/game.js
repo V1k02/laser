@@ -427,7 +427,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const flags = { ...Object.fromEntries(Object.entries(AUTO).map(([id, f]) => ['a-' + id, v => this.me.ctl[f] = v])), 'a-coach': v => this.assist.coach = v, 'a-push': v => this.assist.push = v, 'a-rules': v => { this.assist.rules = v; if (this.race && this.race.ump) { this.race.ump.easy = !this.race.net && !v; if (!v && !this.race.net) this.race.owe = 0; } } };
       for (const k in flags) $(k).addEventListener('change', e => { flags[k](e.target.checked); this.save(); });
       $('wind').addEventListener('input', e => this.setWind(+e.target.value));
-      $('race').onclick = () => this.level ? this.tryLevel() : this.quit(() => this.race && this.race.net ? window.Rooms.open() : this.openRaces()); $('cam').onclick = () => this.nextCam(); $('help').onclick = $('close').onclick = () => { $('card').hidden = !$('card').hidden; this.menu(false); };
+      $('race').onclick = () => this.level ? this.tryLevel() : this.quit(() => this.race && this.race.net || window.Rooms.room ? window.Rooms.open() : this.openRaces()); $('cam').onclick = () => this.nextCam(); $('help').onclick = $('close').onclick = () => { $('card').hidden = !$('card').hidden; this.menu(false); };
       $('snd').onclick = () => { this.sound.on ? this.sound.stop() : this.sound.start(); $('snd').setAttribute('aria-pressed', this.sound.on); $('snd').textContent = this.sound.on ? tr`Sound on` : tr`Sound off`; };
       $('pause').onclick = () => this.setPause(!this.paused); $('righting').onclick = () => this.me.rightUp();
       $('guide').onclick = () => { const g = P.rigGuide(this.me.tws * KN, this.me.twa, this.me.rig); for (const k in g) this.me.ctl[k] = g[k]; this.me.ctl.sheet = this.me.idealSheet(); };
@@ -588,7 +588,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     /** The boat and the sailor wear what was bought. */
     dressed() { this.view.wear(window.Shop.look(window.Shop.kit(this))); this.soil(); }
     /** The dirt and the wear on the hull. The club's boats for the levels are clean. */
-    soil() { this.soiled = !this.level; this.view.grime(this.level || !this.care ? window.Grime.CLEAN : this.care.p); }
+    soil() { this.soiled = !this.lent(); this.view.grime(this.lent() || !this.care ? window.Grime.CLEAN : this.care.p); }
     /** here: only in this browser, not in the account yet. */
     save(here) { try { const { pos, ...s } = this.state(); localStorage.setItem('catspaw', JSON.stringify(s)); } catch (e) { /* storage is optional */ } if (!here) window.Online?.dirty(); }
     /** Takes over the player's details and results as they are in the account. */
@@ -630,7 +630,16 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       this.wind.plan.gun = this.wind.t + 40; const m = this.me, at = waiting(this.wind, net ? net.slot : undefined); this.turn = undefined; m.reset(...at, this.wind.from - 60 * D); const c = { ...m.ctl }; m.settle(this.wind.from); m.ctl.sheet = c.autoSheet ? m.ctl.sheet : .5; this.view.wake.clear();
       this.prime = null; this.shadow(!net && how.ghost !== 0 && (how.ghost || how.week !== undefined) ? window.Ghost.get(this.ghostKey(C.id, how)) : null); if (this.rivals.some(r => !r.view.ripe) || this.shade && !this.rvg.ripe) this.curtain(); this.race = { C, kn0, net, how, cup: net ? null : how.cup, t: -40, leg: 0, ok: false, done: 0, order: [] }; this.acc = 0; document.body.classList.toggle('versus', !!net); $('again').textContent = net ? tr`Back to the room` : how.cup ? tr`Next race` : tr`Race again`; this.cams.h = m.heading; this.cams.jump = 1; $('race').textContent = tr`Leave race`; document.body.classList.add('racing'); $('over').hidden = true; this.setPause(false);
       if (this.shade) this.say(tr`The half see-through boat is you in your best race, ${mmss(this.shade.q.t)}. The wind is the same as then.`, 8); else this.say(`${Tactics.forecast(this.wind.plan)} ${this.assist.coach && this.w > 600 && this.h > 500 ? Tactics.tip(this.wind.plan) : ''}`.trim(), 10);
+      if (net && net.back) this.comeBack(net.back);
     }
+    /** The page was loaded again in the middle of an online race: on from where the boat was last, at the time it is now. */
+    comeBack(q) {
+      const R = this.race, m = this.me, T = Math.min(q.now, 3600), h = 1 / 30; if (T < -38) return; for (let t = -40; t < T; t += h) { this.wind.step(h); this.sea.step(h); }
+      R.t = T; Object.assign(m, q.b, { u: 0, v: 0, r: 0, p: 0 }); Object.assign(m.ctl, q.ctl, { tiller: 0 }); Object.assign(R, { leg: Math.min(q.leg, R.C.legs.length - 1), ok: q.ok, thru: q.thru, owe: q.owe, dsq: q.dsq });
+      this.cams.h = m.heading; this.view.wake.clear(); this.say(tr`You are back in the race`, 4);
+    }
+    /** A boat lent by the club, always clean and in good order: in the levels, in the race of the week and in online races. */
+    lent() { return !!this.level || !!this.race && (!!this.race.net || this.race.how.week !== undefined); }
     /** The race from above, with everybody's track (js/replay.js). */
     replay() { const R = this.race; if (!R || !R.rec) return; this.keys = {}; this.sortOrder(); window.Replay.open(R.rec, ['#c93a16', ...this.rivals.map((r, i) => this.pool[i][2])], tr`Replay: ${R.C.race.name}`, R.order); }
     /** The same number gives the same gusts and the same waves: for everybody in an online race and in the race of the week, and for a race against one's own best. */
@@ -909,8 +918,8 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       if (run) {
         const still = V && this.rivals.length && (V.mode === 'read' || V.mode === 'shown') ? [m0, ...this.others()].map(b => [b, b.x, b.z]) : null;      // while the player reads, the boats sail on the spot
         if (V) this.levelFrame(run); this.home ? this.demo(run) : this.input(run); this.autoTrim(run); this.acc += run; const h = 1 / 120; this.wind.boats = this.rivals.length ? [this.me, ...this.others()] : null;
-        m0.wear = V || this.home || this.race && this.race.how.week !== undefined ? null : this.fitness;      // the player's own boat; levels and the race of the week are sailed on the club's
-        if ((this.smear = (this.smear || 0) - run) < 0 || this.soiled === !!V) { this.smear = 3; this.soil(); }
+        m0.wear = this.home || this.lent() ? null : this.fitness;
+        if ((this.smear = (this.smear || 0) - run) < 0 || this.soiled === this.lent()) { this.smear = 3; this.soil(); }
         while (this.acc >= h) {
           this.acc -= h; this.wind.step(h); this.sea.step(h); this.me.step(h, this.wind, this.sea);
           for (const r of this.rivals) if (!r.gone) { r.act(h, this.wind, this.race && this.race.t, this.race); r.b.step(h, this.wind, this.sea); }

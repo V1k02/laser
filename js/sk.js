@@ -1183,7 +1183,6 @@
     'Something went wrong. Check the connection and try again.': 'Niečo sa nepodarilo. Skontroluj pripojenie a skús to znova.',
     /* online races */
     'Connecting...': 'Pripájanie...',
-    'Sail against friends, everyone on their own device.': 'Pretekaj s priateľmi, každý na svojom zariadení.',
     'Type your name first.': 'Najprv napíš svoje meno.',
     'There is no room with this code. Check it with the person who made it.': 'Miestnosť s týmto kódom neexistuje. Over si ho u toho, kto ju vytvoril.',
     'This browser cannot connect to other players.': 'Tento prehliadač sa nevie pripojiť k iným hráčom.',
@@ -1205,7 +1204,6 @@
     '{} picks the race and starts it.': 'Preteky vyberá a štartuje {}.',
     '{} of {} boats': 'Lode: {} z {}',
     'Racing': 'Na trati',
-    'Made the room': 'Hostiteľ',
     'Everyone\'s own': 'Každý svoju',
     'Waiting for someone to join.': 'Čaká sa, kým sa niekto pripojí.',
     'Some boats are still racing. A new race ends theirs.': 'Niektoré lode sú ešte na trati. Nový štart im preteky ukončí.',
@@ -1220,7 +1218,6 @@
     'Join': 'Pripojiť sa',
     'Make a room': 'Vytvoriť miestnosť',
     'You get a code to send to the others. Up to six boats can race.': 'Dostaneš kód, ktorý pošleš ostatným. Pretekať môže najviac šesť lodí.',
-    'The players\' devices connect to each other directly, so people in the room could find out your internet address. Share the code only with people you know.': 'Zariadenia hráčov sa spájajú priamo, preto by ľudia v miestnosti mohli zistiť tvoju internetovú adresu. Kód posielaj len ľuďom, ktorých poznáš.',
     'Launching…': 'Spúšťame na vodu…',
     'The 3D view could not start. It needs WebGL 2 and a connection to load Three.js.': '3D pohľad sa nepodarilo spustiť. Potrebuje WebGL 2 a pripojenie na načítanie Three.js.',
     '3D view of your dinghy at sea. Drag to look around, scroll to zoom.': '3D pohľad na tvoju plachetnicu na mori. Ťahaním sa rozhliadneš, kolieskom priblížiš.',
@@ -2057,6 +2054,41 @@
     'To be earned': 'Treba si zaslúžiť',
     'This one has no price. It comes with the badge {}: {}': 'Tento kus nemá cenu. Dostaneš ho s odznakom {}: {}',
     /* the ghost at the start */
-    'The half see-through boat is you in your best race, {}. The wind is the same as then.': 'Polopriehľadná loď si ty v tvojej najlepšej jazde, {}. Vietor je rovnaký ako vtedy.'
+    'The half see-through boat is you in your best race, {}. The wind is the same as then.': 'Polopriehľadná loď si ty v tvojej najlepšej jazde, {}. Vietor je rovnaký ako vtedy.',
+    /* online rooms: open rooms, connections that break */
+    'You are back in the race': 'Si späť v pretekoch',
+    'Room': 'Miestnosť',
+    'Sail against others, everyone on their own device.': 'Pretekaj proti ostatným, každý na svojom zariadení.',
+    'You were taken out of this room.': 'Z tejto miestnosti ťa odobrali.',
+    '{} has lost the connection': '{}: stratené spojenie',
+    'Looking for open rooms...': 'Hľadám otvorené miestnosti...',
+    'All open rooms are taken just now.': 'Všetky otvorené miestnosti sú práve obsadené.',
+    'The connection is gone. Trying again...': 'Spojenie vypadlo. Skúšam znova...',
+    'Connected again': 'Spojenie je obnovené',
+    'You lead the room now': 'Teraz vedieš miestnosť ty',
+    'Somebody is here. The race starts in {}': 'Niekto prišiel. Preteky sa začnú o {}',
+    'The race starts in {}': 'Preteky sa začnú o {}',
+    'A race is on. The next one starts when all are in.': 'Práve sa preteká. Ďalšie preteky sa začnú, keď všetci dokončia.',
+    'Waiting for a second boat. Then the race starts by itself.': 'Čaká sa na druhú loď. Potom sa preteky začnú samy.',
+    'An open room. The races start by themselves.': 'Otvorená miestnosť. Preteky sa začínajú samy.',
+    'Connection lost': 'Stratené spojenie',
+    'Not back yet': 'Ešte sa nevrátili',
+    'Leads the room': 'Vedie miestnosť',
+    'Take {} out of the room': 'Odobrať z miestnosti: {}',
+    'Take out': 'Odobrať',
+    'The meeting time is every full hour. Next at {}: {}, {}.': 'Stretávame sa každú celú hodinu. Najbližšie o {}: {}, {}.',
+    'No open rooms at the moment. Quick start makes one, and others can find it.': 'Momentálne nie je otvorená žiadna miestnosť. Rýchly štart jednu vytvorí a ostatní ju nájdu.',
+    'Race whoever is here': 'Pretekaj s kýmkoľvek, kto je tu',
+    'In an open room the race starts by itself as soon as there are two boats.': 'V otvorenej miestnosti sa preteky začnú samy, keď sú tam dve lode.',
+    'Quick start': 'Rýchly štart',
+    'The players\' devices connect to each other directly, so people in the room could find out your internet address. Share the code only with people you know; in an open room you also meet people you do not know. They see your name, sail number and boat, and nobody can write messages.': 'Zariadenia hráčov sa spájajú priamo medzi sebou, takže ľudia v miestnosti by mohli zistiť tvoju internetovú adresu. Kód posielaj iba ľuďom, ktorých poznáš; v otvorenej miestnosti stretneš aj neznámych ľudí. Vidia tvoje meno, číslo plachty a loď a správy si nikto písať nemôže.',
+    'Anyone may join': 'Môže sa pridať ktokoľvek',
+    'Sail while you wait': 'Plachtiť počas čakania',
+    /* the second way to meet */
+    'The meeting server does not answer. Players with an account have a second way: log in and try again.': 'Server, cez ktorý sa hráči hľadajú, neodpovedá. Hráči s účtom majú druhú cestu: prihlás sa a skús to znova.',
+    /* open rooms */
+    'Open rooms': 'Otvorené miestnosti',
+    /* privacy: how players meet */
+    'An open room can be joined by anyone, a room with a code by those who have the code. If the free service does not answer, players with an account find each other through the game\'s own register. For that it holds what the two browsers need to connect, including the internet address, and deletes it a few seconds later. If the page is loaded again in the middle of a race, this browser remembers the room for three minutes.': 'Do otvorenej miestnosti sa môže pridať ktokoľvek, do miestnosti s kódom tí, čo majú kód. Ak bezplatná služba neodpovedá, hráči s účtom sa nájdu cez register hry. Ten vtedy uchová to, čo oba prehliadače potrebujú na spojenie, vrátane internetovej adresy, a o pár sekúnd to vymaže. Ak sa stránka počas pretekov načíta znova, tento prehliadač si miestnosť pamätá tri minúty.'
   };
 })();

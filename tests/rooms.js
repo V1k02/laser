@@ -1,6 +1,6 @@
 // node tests/rooms.js   Online races without a network: a host and guests on links that delay every message, clocks that disagree, bad data, and a whole race seen from every side
 const P = require('../js/physics.js'); globalThis.window = globalThis; window.Phys = P; globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {};
-require('../js/i18n.js'); require('../js/targets.js'); require('../js/races.js'); window.LEVELS = []; require('../js/online.js'); require('../js/rooms.js');
+require('../js/i18n.js'); require('../js/targets.js'); require('../js/races.js'); window.LEVELS = []; require('../js/online.js'); require('../js/room.js');
 const D = P.D; let bad = 0, clock = 5000, mail = []; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : JSON.stringify(x)); };
 /** Two ends of a connection. Messages arrive in order, after lag() milliseconds, as copies. */
 function pair(lag) {
@@ -9,7 +9,7 @@ function pair(lag) {
 }
 const post = (f, ms) => mail.push([clock + ms, f]), pass = (ms, each) => { for (const end = clock + ms; clock < end;) { clock += 5; for (let q; (q = mail.filter(m => m[0] <= clock).sort((a, b) => a[0] - b[0])).length;) { mail = mail.filter(m => m[0] > clock); q.forEach(m => m[1]()); } each && each(); } };
 globalThis.setTimeout = (f, ms) => post(f, ms);
-const seat = (host, me, ahead) => { const s = { log: [], news: [], left: [], goes: [] }; s.room = new Room(host, me, { changed() {}, go: g => s.goes.push(g), news: (i, d) => s.news.push([i, d]), left: i => s.left.push(i), lost: w => s.lost = w }, () => clock + ahead); s.ahead = ahead; return s; };
+const seat = (host, me, ahead) => { const s = { log: [], news: [], left: [], off_: [], back: [], goes: [] }; s.room = new Room(host, me, { changed() {}, go: g => s.goes.push(g), news: (i, d) => s.news.push([i, d]), left: i => s.left.push(i), away: i => s.off_.push(i), back: i => s.back.push(i), broken: b => { s.bye = b || null; s.broke = (s.broke || 0) + 1; }, mended: () => s.mended = (s.mended || 0) + 1, lost: w => s.lost = w }, () => clock + ahead); s.ahead = ahead; return s; };
 // a connection is added twice on purpose: PeerJS can report one two times
 const nap = (s, ms) => pass(ms, () => all.forEach(q => q !== s && !q.room.over && q.room.tick()));
 const joinTo = (H, G, lag) => { const [a, b] = pair(lag); H.room.add(a); H.room.add(a); G.room.join(b); G.wire = b; return G; }, jitter = m => () => m * (.7 + .6 * Math.random());
@@ -48,7 +48,35 @@ const order = s => [[s.R.done, all.indexOf(s)], ...s.them.map((r, i) => r && [r.
 
 /* coming and going */
 H.room.start(); pass(400, beat); A.room.out(A.room.n); pass(400, beat); ok('back in the room: the others see the boat go', H.left.includes(1) && B.left.includes(1) && !H.room.list[1].busy && H.room.list.length === 3); A.room.out(1); pass(300, beat); ok('an old race changes nothing', H.room.list.filter(s => s.busy).length === 2);
-A.room.close(); pass(800, beat); ok('a player who leaves is gone everywhere', H.room.list.length === 2 && B.room.list.length === 2); B.room.tick = () => {}; pass(21000, () => H.room.tick()); ok('silence for 20 s of a race counts as leaving', H.room.list.length === 1, H.room.list); ok('and that player is told', B.lost === 'lost' || B.lost === 'closed', B.lost);
-const crowd = Array.from({ length: 6 }, (_, i) => joinTo(H, seat(false, { name: 'N' + i }, i), jitter(30))); pass(1500, () => [H, ...crowd].forEach(s => s.room.tick())); ok('six boats at most', H.room.list.length === 6 && crowd.filter(s => s.lost === 'full').length === 1, crowd.map(s => s.lost)); H.room.close(); pass(1000); ok('the host closing the room is told to all', crowd.filter(s => s.lost === 'closed').length === 5, crowd.map(s => s.lost));
+A.room.close(); pass(800, beat); ok('a player who leaves is gone everywhere', H.room.list.length === 2 && B.room.list.length === 2); 
+
+/* a connection that breaks: the seat is kept, and the same player gets it back */
+const again = (H, G, lag, name) => { const [a, b] = pair(lag); if (name) a.peer = name; let why; H.room.add(a); G.room.knock(b, w => why = w); G.wire = b; return () => why; }, both = () => [H, B].forEach(s => s.room.tick());
+B.wire.close(); B.wire.gone(); pass(1000, both); ok('a broken connection does not cost the seat', H.room.list.length === 2 && !H.room.list[1].away && !B.lost && B.broke === 1, [H.room.list, B.lost]);
+pass(4000, both); ok('after four seconds the others are told', H.room.list[1].away && H.off_.includes(2), H.room.list); let why = again(H, B, jitter(50)); pass(600, both); ok('back in the same seat', why() === '' && B.mended === 1 && B.room.id === 2 && H.room.list.length === 2 && !H.room.list[1].away && H.back.includes(2), [why(), H.room.list]);
+const thief = seat(false, { name: 'Zed' }, 0); H.room.list[1].p = 'boris'; again(H, thief, jitter(20), 'boris'); pass(400, both); ok('nobody else gets it', thief.room.id !== 2 && H.room.list.length === 3 && H.room.list[1].name === B.room.list[1].name, H.room.list); thief.room.close(); pass(500, both);
+B.room.tick = () => {}; const talk = B.room.link; talk.shut = true; pass(16000, () => H.room.tick()); ok('silence in a race counts as a broken connection', H.room.list[1]?.away === true, H.room.list); pass(62000, () => H.room.tick()); ok('and after a minute the seat is free', H.room.list.length === 1, H.room.list); delete B.room.tick;
+
+const crowd = Array.from({ length: 6 }, (_, i) => joinTo(H, seat(false, { name: 'N' + i }, i), jitter(30))), beat2 = () => [H, ...crowd].forEach(s => s.room.tick()); pass(1500, beat2); ok('six boats at most', H.room.list.length === 6 && crowd.filter(s => s.lost === 'full').length === 1, crowd.map(s => s.lost));
+
+/* the one who leads the room goes: the first in line takes over */
+const five = crowd.filter(s => !s.lost).sort((a, b) => a.room.id - b.room.id); H.room.list.forEach((s, i) => { if (i) s.p = 'line-' + s.id; }); H.room.code = 'BK7QZ'; H.room.tell(); pass(300, beat2); ok('the heir knows who is who', five[0].room.keys.size === 6 && !five[1].room.keys.size && five[0].room.rank() === 0 && five[2].room.rank() === 2);
+H.room.start(); pass(1000, beat2); H.room.close(); pass(1000, beat2); ok('all are told who is next', five.every(s => s.bye && s.bye.heir === five[0].room.id && !s.lost), five.map(s => [s.bye, s.lost]));
+const N = five[0]; N.room.crown(N.bye); const ways = five.slice(1).map(s => again(N, s, jitter(40), 'line-' + s.room.id)); pass(800, beat2); ok('they find each other again, in the middle of the race', ways.every(w => w() === '') && five.every(s => s.room.list.length === 5 && s.room.hostId === N.room.id && s.room.code === 'BK7QZ') && N.room.list.every(s => s.busy && !s.away), [ways.map(w => w()), N.room.list]);
+five[1].news = []; N.room.send(Room.pack(H.me, { leg: 1, ok: true, done: 0 }, 5)); pass(300, beat2); ok('and hear of each other', five[1].news.some(q => q[0] === N.room.id)); pass(3000, beat2); ok('with one clock', five.slice(1).every(s => Math.abs(s.room.off + s.ahead - N.ahead) < 40), five.map(s => s.room.off));
+
+/* two who both think they lead it */
+const old = five[1]; old.room.crown(); let word; { const [a, b] = pair(jitter(20)); N.room.add(a); b.on('data', m => word = m); b.send({ k: 'heir', id: old.room.id, key: old.room.key }); } pass(300, beat2); ok('the one with the others stays', word.k === 'no' && word.why === 'host' && N.room.host, word);
+{ const [a, b] = pair(jitter(20)); a.peer = 'line-x'; old.room.add(a); b.on('data', m => word = m); b.send({ k: 'heir', id: N.room.id, key: 'guess-guess-guess' }); pass(300); ok('a stranger cannot take it', old.room.host && word.why === 'who', word); }
+{ const [a, b] = pair(jitter(20)); a.peer = 'line-x'; old.room.keys.set(N.room.id, N.room.key); old.room.add(a); b.on('data', m => word = m); b.send({ k: 'heir', id: N.room.id, key: N.room.key }); pass(300); ok('the one who is alone gives way', word.k === 'yes' && !old.room.host && old.bye.p === 'line-x', word); }
+
+/* sent out, and asked for */
+const K = five[2]; N.room.kick(K.room.id); pass(400, beat2); ok('who is sent out is told', K.lost === 'out' && !N.room.list.some(s => s.id === K.room.id), K.lost); const K2 = seat(false, { name: 'K' }, 0); K2.room.key = K.room.key; joinTo(N, K2, jitter(20)); pass(400, beat2); ok('and does not get in again', K2.lost === 'closed' || K2.lost === 'out', K2.lost);
+const ask = () => { const [a, b] = pair(jitter(20)); let m; b.on('data', q => m = q); N.room.add(a); b.send({ k: 'ask' }); pass(300, beat2); return m; }; ok('a closed room tells nobody about itself', !ask()); N.room.open = 2; const inf = ask(); ok('an open one does', inf && inf.k === 'info' && inf.count >= 3, inf);
+
+/* a room that starts by itself takes along those who are there */
+{ const X = seat(true, { name: 'X' }, 0), Y = joinTo(X, seat(false, { name: 'Y' }, 5), jitter(20)), Z = joinTo(X, seat(false, { name: 'Z' }, 9), jitter(20)), t = () => [X, Y, Z].forEach(s => s.room.tick()); X.room.auto = true; X.room.tell(); pass(500, t); X.room.start(); pass(300, t); [X, Y, Z].forEach(s => s.room.out(1)); pass(300, t); X.room.here(); Z.room.here(); pass(300, t);
+  ok('ready are those who came back to the room', X.room.ready().map(s => s.name).join() === 'X,Z', X.room.list); X.room.start(); pass(300, t); ok('only they are in the next race', Y.goes.length === 1 && Z.goes.length === 2 && Z.goes[1].list.length === 2 && Y.room.list.length === 3, Y.goes);
+  const W = Room.wake(JSON.parse(JSON.stringify(Z.room.pickle())), { name: 'Z' }, Z.room.on, () => clock); Z.wire.close(); pass(200, t); let w; const [a, b] = pair(jitter(20)); X.room.add(a); W.knock(b, v => w = v); pass(300, t); ok('a page that was loaded again gets its seat', w === '' && W.id === Z.room.id && X.room.list.length === 3, [w, W.id]); }
 ok('codes read as people type them', Room.code(' bk7-qz ') === 'BK7QZ');
 console.log(bad ? `${bad} FAILED` : 'all ok'); process.exit(bad ? 1 : 0);

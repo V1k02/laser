@@ -102,9 +102,19 @@ After the finish, Replay shows every track on a map, with your own coloured by w
 
 ## Online races
 
-Races, Race online. One player makes a room and sends the others its code or link. Up to six boats can race, and the player who made the room picks the regatta, the wind and the class. Everyone gets the same wind, waves and start. There is no pause, and online races give no ranking points.
+Races, Race online. There are two ways in.
 
-The browsers connect to each other with [PeerJS](https://peerjs.com). Its free public server only introduces them; the race itself goes directly between the players, through the browser that made the room. When that player leaves, the room closes. People in a room could find out each other's internet address. To use your own PeerJS server, set `window.PEER_SERVER = { host, port, path }` in `js/firebase-config.js`.
+- **With a code.** One player makes a room and sends the others its code or link. That player picks the regatta, the wind and the class, starts the race, and can let anyone in or take somebody out.
+- **Quick start.** It goes into an open room, or opens one. The race there starts by itself soon after the second boat has come, and every quarter of an hour another regatta is on. The meeting time is every full hour: shortly before it the start waits for the hour. While you wait you can go sailing.
+
+Up to six boats race in the same wind and waves, all on clean boats of the club. There is no pause, and online races give no ranking points.
+
+The browsers connect to each other with [PeerJS](https://peerjs.com). Its free public server only introduces them; the race itself goes directly between the players, through the browser that leads the room. People in a room could find out each other's internet address.
+
+- A connection that breaks does not end the race. The boat sails on, the seat stays free for a minute, and the browser finds the room again by itself, also after the page was loaded again.
+- When the player who leads the room leaves or drops out, the next in the list takes over in the middle of the race, and the code stays the same.
+- To use your own PeerJS server, set `window.PEER_SERVER = { host, port, path }` in `js/firebase-config.js`, or several in `window.PEER_SERVERS`, which are tried one after the other (`{}` is the public one).
+- If none of them answers, players with an account find each other through Firestore (`js/post.js`). This needs the rules for `meet` in `firestore.rules`.
 
 ## Training
 
@@ -191,7 +201,9 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - `js/school.js`: the training levels, the boats sailing in them, demonstrations and scoring.
 - `js/parts.js`: Boat parts, at the top of Training. The boat on its own, every part tappable, with its name, purpose and use. A part is a set of triangles of the model, picked by material and position in the `PARTS` list, so changing `blender/models.glb` can move a part out of its rule; the console then warns.
 - `js/club.js`: the profile pages, and the privacy page. Whoever changes what the game stores or sends has to change that page too.
-- `js/rooms.js`: online races: the room, the messages between browsers, the shared clock and the other players' boats.
+- `js/room.js`: an online race: who is in the room, the messages between browsers, the shared clock, the other players' boats, and who takes over when somebody goes.
+- `js/rooms.js`: the page for it, open rooms, and finding a room again after a broken connection.
+- `js/meet.js`, `js/post.js`: how the browsers find each other: PeerJS, and the spare way through Firestore.
 - `js/online.js`: accounts, saving to the account, players and clubs. `js/firebase-config.js` names the Firebase project; `firestore.rules` decides who may read and write what.
 - `js/shop.js`: coins and the shop. The balance is not stored but counted from the race log and the stars (`earned`) less what was paid (`have`), so two devices can be merged without losing or doubling anything; only the coins of online races, which are not in the log, are kept as one total per device (`gain`). `SHELF` lists what is for sale, and `wear` in `js/rig.js` puts it on a boat.
 - `js/care.js`: the condition of the player's boat: how each kind of water wears it (`WATER`, `LIFE`), what that does to the physics (`wear`, read by `js/physics.js`), what is on the shelf (`GOODS`), the jobs and their order (`JOBS`), the logbook, and merging two devices.
@@ -249,7 +261,8 @@ node tests/start.js 8123 en      # the first visit, a race that closes by itself
 node tests/smooth.js 8123        # nothing stutters at the start: Auto graphics on pretended phones, and no shader or picture is made at the moment something is first drawn (needs Playwright, and a web server on that port)
 node tests/names.js              # no method is overwritten by a value of the same name
 node tests/lang.js               # every text has a Slovak translation, and none is left over
-node tests/rooms.js              # online races: a room and a whole race over slow links, with clocks that disagree
+node tests/rooms.js              # online races: a room and a whole race over slow links, with clocks that disagree, broken connections and a change of lead
+node tests/online.js 8123        # the same between real browsers, with a meeting server of its own (add room, heir, load, open, away or post for one part)
 node tests/club.js 8123 en       # the club in a browser: every place can be walked to and opens (needs Playwright, and a web server on that port)
 node tests/map.js 8123 en        # the map in a browser: markers, flights, hands, unlocking and paying, a race and free sailing at a place, and no connection; add fingers or rest for one half of it
 node tests/clubesc.js 8123       # the same with a captured mouse: every page gives the cursor back, and Esc leads straight back to the view

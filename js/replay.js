@@ -16,7 +16,7 @@
     step(t) {
       if (this.over) return;
       for (const q of this.boats) {                                 // the moments that count are kept to the exact time
-        const o = q.o; if (o.ok && q.start === null && t > 0) { q.start = t; this.ver++; } if (o.leg > q.leg) { q.leg = o.leg; q.at[o.leg - 1] = t; } if (o.dnf && !q.dnf) { q.dnf = q.gone = true; this.ver++; } if (o.done && !q.done && !o.dnf) { q.done = o.done; q.dsq = !!o.dsq; q.at[this.C.legs.length - 1] = o.done; this.ver++; } if (o.gone) q.gone = true;
+        const o = q.o; if (o.ok && q.start === null && t > 0) { q.start = t; this.ver++; } if (o.leg > q.leg) { q.leg = o.leg; q.at[o.leg - 1] = t; } if (o.dnf && !q.dnf) { q.dnf = q.gone = true; this.ver++; } if (o.done && !q.done && !o.dnf) { q.done = o.done; q.dsq = !!o.dsq; q.at[this.C.legs.length - 1] = o.done; this.ver++; } if (o.left ?? o.gone) q.gone = true;
       }
       if (t < this.next) return; this.next += STEP; if (this.next <= t) this.next = t + STEP; this.t.push(t); const w = this.wind; this.shift.push(w.shift ? w.shift() : 0);
       for (const q of this.boats) {
