@@ -205,7 +205,7 @@
             if (a === 'who' && taken) { this.doors.delete(id); return taken(); }
           }
         }
-        await window.Meet.nap(4000);
+        await window.Meet.nap(i < 5 ? 1000 : 4000);      // the one who had it before has only just gone: until then nobody finds the room
       }
       if (this.doors.get(id) === mark) this.doors.delete(id);
     },
@@ -253,7 +253,9 @@
         const heirs = room.heirs().filter(s => s.id !== me),
           to = new Set([...(bye ? [bye.p] : []), ...(me === room.hostId ? heirs : heirs.slice(0, rank)).map(s => s.p)].filter(Boolean));
         if (room.code && (!bye || spent > 8e3)) to.add(AT(room.code));
-        const got = await Promise.all([...to].map(id => window.Meet.call(this.line, id, 6000).then(link => new Promise(ok => room.knock(link, w => ok(w || 'in'))), () => 'none')));
+        /* Several names can lead to the same browser. One after the other is told who is here, and nobody once the seat is back: whoever leads the room keeps the newer connection, a guest the older, and both would be closed again and again. */
+        let turns = Promise.resolve(); const say = link => new Promise(ok => { if (here()) room.knock(link, w => ok(w || 'in'), 4000); else { link.close(); ok('late'); } });
+        const got = await Promise.all([...to].map(id => window.Meet.call(this.line, id, 6000).then(link => turns = turns.then(() => say(link)), () => 'none')));
         tries++;
         if (!here()) return;
         const no = got.find(w => w === 'full' || w === 'old' || w === 'out');

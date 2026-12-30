@@ -218,7 +218,7 @@
       fly = null; user.calm = 9;
       return;
     }
-    const t0 = V.tilt, y0 = wrap(V.yaw); fly = { w, to, k: 0, d: clamp(w.n * .62, .9, 4.6) + calm, t0, y0, t1: to.tilt ?? null, u0: user.tilt };
+    const t0 = V.tilt, y0 = wrap(V.yaw); fly = { w, to, k: 0, d: clamp(w.n * .50, .9, 3.8) + calm, t0, y0, t1: to.tilt ?? null, u0: user.tilt };
   }
   function flying(dt) {
     // it lingers high up until the closer picture is there
@@ -229,14 +229,42 @@
     V.yaw = lerp(f.y0, wrap(f.to.yaw || 0), e);
     if (f.k >= 1) {
       fly = null;
-      if (f.p && window.Places.open(G, f.p)) window.Shores.read(f.p).catch(() => {});
       user.tilt = 0; user.yaw = 0; user.base = V.yaw; user.calm = 0; user.at = f.t1;
     }
+  }
+  /* ---------- before anybody asks: a place takes a while to come, so it sets out early ---------- */
+  const net = navigator.connection, had = new Set(), wait = ms => new Promise(r => setTimeout(r, ms));
+  /** Somebody points at this place, or it stands in a group that was opened: it will probably be next. */
+  const hint = p => { if (p && W && !net?.saveData && !had.has(p.id)) { had.add(p.id); W.ahead(p.id, 'auto').then(ok => ok || had.delete(p.id)); } };
+  let quietly = false, left = 8;
+  /** On a computer the first look at a few more places is fetched while the map is open: those where the player may sail, the nearest first, one after the other, and only when nothing else is on its way. Together no more than about 7 MB. */
+  async function quiet() {
+    if (quietly || W.S.small || net?.saveData || /2g|3g/.test(net?.effectiveType || '')) return;
+    quietly = true;
+    while (left > 0) {
+      await wait(250);
+      if (!on) break;
+      if (fly || [...W.sheets.values()].some(L => !L.ready || L.sharp)) continue;
+      const p = P.filter(p => !had.has(p.id) && window.Places.open(G, p)).map(p => [Math.hypot(p.x - W.V.x, p.y - W.V.y), p]).sort((a, b) => a[0] - b[0])[0]?.[1];
+      if (!p) break;
+      had.add(p.id); left--;
+      if (!await W.ahead(p.id)) { had.delete(p.id); break; }
+    }
+    quietly = false;
+  }
+  /** The shores of a place are built while the player still looks at it from above: the button then leads straight onto the water. */
+  async function moor(p) {
+    const here = () => on && pick === p && window.Places.open(G, p);
+    try {
+      await G.warm(); if (!here()) return;
+      const L = W.sheet(p.id); await L.wait; await L.greens; await wait(400); while (here() && fly) await wait(200);
+      if (here()) await G.scout(window.Places.BY[p.id]);
+    } catch (e) { /* the button tries again */ }
   }
   function choose(p) {
     if (p === pick && !fly) return;
     pick = p; sure = false; kn = p ? p.kn : 0; W.S.want = p; refresh(); free = zone();
-    go(p ? VIEW.place(p) : VIEW.europe());
+    go(p ? VIEW.place(p) : VIEW.europe()); if (p) { had.add(p.id); moor(p); }
     if (fly) fly.p = p;
     if (p && !folded) $('abody').querySelector('h3').focus({ preventScroll: true });
     $('abody').scrollTop = 0;
@@ -308,8 +336,9 @@
       user.zy = e.clientY;
     }, { passive: false });
     // a finger that comes down on a marker can still drag or pinch: the view takes it, and a tap finds the marker again
-    const press = b => { const g = flock.old.get(b.dataset.g); if (!g) return b.dataset.i && choose(P[+b.dataset.i]); go(flock.far ? VIEW.europe() : VIEW.group(g)); };
+    const press = b => { const g = flock.old.get(b.dataset.g); if (!g) return b.dataset.i && choose(P[+b.dataset.i]); if (g.m.length < 5) g.m.forEach(hint); go(flock.far ? VIEW.europe() : VIEW.group(g)); };
     $('apins').addEventListener('pointerdown', e => { e.preventDefault(); v.onpointerdown(e); });
+    $('apins').addEventListener('pointerover', e => { const b = e.target.closest('.ap[data-i]'); if (b) hint(P[+b.dataset.i]); });
     $('apins').addEventListener('click', e => { const b = e.target.closest('.ap'); if (b) press(b); });
     $('ain').onclick = () => zoomTo(.55); $('aout').onclick = () => zoomTo(1.8);
     $('aworld').onclick = () => { pick = null; W.S.want = null; refresh(); free = zone(); go(VIEW.world()); };
@@ -331,7 +360,7 @@
       if (b.id === 'abuy') buy();
     });
     $('abody').addEventListener('pointerover', e => {
-      const b = e.target.closest('#alist [data-i]');
+      const b = e.target.closest('#alist [data-i]'); if (b) hint(P[+b.dataset.i]);
       P.forEach((p, i) => p.el?.classList.toggle('hot', !!b && +b.dataset.i === i));
       for (const g of flock.old.values()) g.el.classList.toggle('hot', !!b && g.m.includes(P[+b.dataset.i]));
     });
@@ -381,7 +410,7 @@
     const p = pick;
     if (!sure) { sure = true; info(); $('abuy').focus({ preventScroll: true }); return; }
     if (!window.Places.buy(G, p)) return;
-    G.sound?.till?.(); sure = false; news([p]); refresh(); $('asail')?.focus({ preventScroll: true });
+    G.sound?.till?.(); sure = false; news([p]); refresh(); moor(p); $('asail')?.focus({ preventScroll: true });
   }
   /** Places that opened since the last visit get a flourish. */
   function news(A) {
@@ -398,7 +427,7 @@
   }, remember = () => {
     try { localStorage.setItem(KEY, JSON.stringify(P.filter(p => window.Places.open(G, p)).map(p => p.id))); } catch (e) { /* storage is optional */ }
   };
-  function sail() { const p = pick, k = kn; if (!p || !window.Places.open(G, p)) return; G.setSail(false, p, k); }
+  function sail() { const p = pick, k = kn; if (!p || !window.Places.open(G, p)) return; G.setSail(false, window.Places.BY[p.id], k); }
 
   /* ---------- coming and going ---------- */
   async function load(g) {
@@ -446,15 +475,16 @@
       if (!on) return;
       $('atlas').classList.remove('bare'); free = zone();
       if (p) choose(p); else go(VIEW.europe(), first && !RM ? .9 : 0);
-      first = false; setTimeout(() => on && news(fresh), RM ? 0 : 2400);
+      first = false; setTimeout(() => on && news(fresh), RM ? 0 : 2400); quiet();
     };
     RM ? start() : setTimeout(start, 650);
   }
-  function close(quiet) {
+  function close(silent) {
     if (!on) return;
-    if (W && ready && !quiet && !$('atlas').classList.contains('bare') && G.home) {
+    if (W && ready && !silent && !$('atlas').classList.contains('bare') && G.home) {
       try { W.draw(0, P, free || zone(), size()); veil(450); } catch (e) { /* then without */ }
     }
+    if (!silent) G.unscout();
     on = false; $('atlas').hidden = true; fly = null; hold = null; F.clear(); W?.sleep(); window.Shop.show(G);
     if (window.Ashore?.on) window.Ashore.back?.();
   }

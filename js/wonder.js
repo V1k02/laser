@@ -213,7 +213,10 @@ window.Wonder = (() => {
         });
     let main = null, d = null, g = null, key = '';
     const size = new THREE.Vector2(), pass = (m, to) => { quad.material = m; R.setRenderTarget(to); R.render(one, cam); };
-    return { draw(scene, camera, k, free, focus, small, t) {
+    return { /** Its own three shaders, before they are needed. */ brew(go, T) {
+      const L = []; for (const [m, to] of [[down, T], [up, T], [last, null]]) { quad.material = m; L.push(...go(to, [one, cam])); }
+      return L;
+    }, draw(scene, camera, k, free, focus, small, t) {
       R.getDrawingBufferSize(size); const W = size.x, H = size.y;
       if (!main) { main = T(small ? 2 : 4); d = [0, 1, 2, 3, 4].map(() => T(0)); g = [0, 1, 2].map(() => T(0)); }
       if (key !== W + 'x' + H) {
@@ -264,6 +267,11 @@ window.Wonder = (() => {
     }
 
     /* ---- woods and towns ---- */
+    const shade = {
+      tree: uniforms => new THREE.ShaderMaterial({ uniforms, vertexShader: TREE_V, fragmentShader: PLAIN_F, side: THREE.DoubleSide }),
+      house: uniforms => new THREE.ShaderMaterial({ uniforms, vertexShader: HOUSE_V, fragmentShader: HOUSE_F, side: THREE.DoubleSide }),
+      lamp: uniforms => new THREE.ShaderMaterial({ uniforms, vertexShader: LAMP_V, fragmentShader: SPARK_F, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+    };
     async function cover(L) {
       const b = await createImageBitmap(await window.Sheets.file(L.name + '-l.webp'), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }),
         n = b.width, c = document.createElement('canvas');
@@ -290,11 +298,11 @@ window.Wonder = (() => {
         objs.push(o); bag.push(q);
         return o;
       };
-      let t0 = performance.now();
+      let t0 = performance.now(), slice = 6;
       const rest = async () => {
-        if (performance.now() - t0 < 5) return;
-        await new Promise(f => setTimeout(f)); t0 = performance.now();
-      };      // in small steps: the map is in flight meanwhile
+        const a = performance.now(); if (a - t0 < slice) return;
+        await new Promise(f => setTimeout(f)); t0 = performance.now(); slice = clamp((t0 - a - 16) * .5, 6, 40);
+      };      // in small steps: the map is in flight meanwhile. Larger ones where a picture takes long
       const spots = async (n, chance, take) => {
         for (let j = 0; j < n && !L.gone; j++, await rest())
           for (let i = 0; i < n; i++) {
@@ -323,7 +331,7 @@ window.Wonder = (() => {
         t.s.push(a, b, ground(a, b), (TALL[k] || .14) * (.75 + .5 * r())); t.w.push(r(), r() * 6.283);
         t.c.push(e[0], e[1], e[2]); t.n++;
       });
-      const TM = new THREE.ShaderMaterial({ uniforms: mine, vertexShader: TREE_V, fragmentShader: PLAIN_F, side: THREE.DoubleSide });
+      const TM = shade.tree(mine);
       bag.push(TM);
       for (const k of kinds) if (T[k].n) put(tree(k), { aSpot: [T[k].s, 4], aWay: [T[k].w, 2], aTint: [T[k].c, 3] }, T[k].n, TM);
       // towns: houses, and blocks where the towers stand
@@ -342,11 +350,7 @@ window.Wonder = (() => {
           add(1, a, b, .058, [.9 + r() * .5, 1.6 + near / 26 * (.3 + r()), .9 + r() * .5]);
         else add(0, a, b, .066 * (.8 + .5 * r()), [1.1 + r() * .7, .75 + .3 * r(), .85 + .3 * r()]);
       });
-      const HM = new THREE.ShaderMaterial({ uniforms: mine, vertexShader: HOUSE_V, fragmentShader: HOUSE_F, side: THREE.DoubleSide }),
-        LM = new THREE.ShaderMaterial({
-          uniforms: mine, vertexShader: LAMP_V, fragmentShader: SPARK_F, transparent: true, depthWrite: false,
-          blending: THREE.AdditiveBlending
-        });
+      const HM = shade.house(mine), LM = shade.lamp(mine);
       bag.push(HM, LM);
       if (L.gone) { for (const o of objs) scene.remove(o); for (const b of bag) b.dispose(); return; }
       H.forEach((q, i) => { if (q.n) put(house(!i), { aSpot: [q.s, 4], aWay: [q.w, 2], aSize: [q.z, 4] }, q.n, HM); });
@@ -550,8 +554,8 @@ window.Wonder = (() => {
         if (q >= 1) { N.hour = .46; N.wake = 0; }
       } else if (N.state !== 'shut' && !RM && A > .5) N.hour = (N.hour + dt / LASTS) % 1;
       if (A > .35) {
-        N.spread = RM ? 1 : Math.min(1, N.spread + dt / 2.8);
-        if (L.town) N.grow = RM ? 1.4 : Math.min(1.4, N.grow + dt / 2.6);
+        N.spread = RM ? 1 : Math.min(1, N.spread + dt / 1.9);
+        if (L.town) N.grow = RM ? 1.4 : Math.min(1.4, N.grow + dt / 1.9);
       } else if (A < .05) { N.spread = 0; N.grow = 0; }
       const [, el, az, sun, amb, mc, ms, lo, hi, dark, mist] = at(N.hour), a = lerp(304 - 360, 65, az) * D, e = el * D, shut = N.state === 'shut',
         want = shut ? .52 : .80;
@@ -684,13 +688,36 @@ window.Wonder = (() => {
     /** free: the part of the screen without a panel, 0..1 from the bottom left. */
     function render(cam, free) {
       const A = u.uA.value;
-      if (A < .02 || !strong()) { R.setRenderTarget(null); R.render(scene, cam); return [R.info.render.calls, R.info.render.triangles]; }
-      post ||= glass(R);
-      return post.draw(scene, cam, smooth(0, .8, A), free, .5, small, S.t);
+      if (A < .02 || !strong() || !soft) {
+        if (A >= .02 && strong()) brew(cam);
+        R.setRenderTarget(null); R.render(scene, cam); return [R.info.render.calls, R.info.render.triangles];
+      }
+      post ||= glass(R); since ??= S.t;
+      return post.draw(scene, cam, smooth(0, .8, A) * clamp((S.t - since) / .8, 0, 1), free, .5, small, S.t);
     }
-    return { tick, render, sheet, drop, boat, black, night, awake, /** What the player may do somewhere has changed. */ news() {
+    /* Every shader exists twice: for the screen, and for the soft picture, which is drawn somewhere else first. They are all worked out side by side in the background as soon as the map opens, and one is used only when it is ready:
+       otherwise the picture would stand still, on some computers for many seconds, just when the map flies down to a place. The three kinds that only a place has are held by things nobody sees, so they are never forgotten. */
+    let soft = false, brewing = null, since = null;
+    const held = new THREE.Group(); held.visible = false; scene.add(held);
+    {
+      const own = { ...u, uHz: X(black), uAt: X(new THREE.Vector4()), uMd: X(new THREE.Vector4()), uMi: X(new THREE.Vector4()) };
+      held.add(new THREE.Mesh(new THREE.BufferGeometry(), shade.tree(own)), new THREE.Mesh(new THREE.BufferGeometry(), shade.house(own)), new THREE.Points(new THREE.BufferGeometry(), shade.lamp(own)));
+    }
+    /** Resolves when the map can be drawn without waiting for a shader. The soft picture follows when it can. */
+    function brew(cam) {
+      if (brewing) return brewing;
+      const tone = R.toneMapping, was = R.getRenderTarget(), sh = R.shadowMap.enabled, T = new THREE.WebGLRenderTarget(4, 4), end = performance.now() + 20000, A = [];
+      const go = (to, ...L) => { const old = new Set(R.info.programs); R.setRenderTarget(to); for (const [s, c] of L) R.compile(s, c); return R.info.programs.filter(p => !old.has(p)); };
+      const done = async L => { for (const p of L) while (!p.isReady() && performance.now() < end) await new Promise(r => setTimeout(r, 15)); };
+      R.shadowMap.enabled = false; R.toneMapping = THREE.NoToneMapping;
+      const plain = go(null, [scene, cam]); A.push(...go(T, [flat, flatC])); if (strong()) { post ||= glass(R); A.push(...go(T, [scene, cam]), ...post.brew(go, T)); }
+      R.setRenderTarget(was); R.toneMapping = tone; R.shadowMap.enabled = sh; T.dispose(); const full = strong();
+      done(A).then(() => { soft = full; if (!full) brewing = null; });
+      return brewing = done(plain);
+    }
+    return { brew, tick, render, sheet, drop, boat, black, night, awake, /** What the player may do somewhere has changed. */ news() {
       night.fresh = true;
-    }, sleep() { post?.free(); post = null; night.at = null; } };
+    }, sleep() { post?.free(); night.at = null; } };
   }
   return { GL, make, WIDE };
 })();

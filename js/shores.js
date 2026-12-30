@@ -92,10 +92,12 @@
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`;
-  let last = 0;
-  const rest = () => performance.now() - last < 5 ? null : new Promise(r => setTimeout(() => {
-    last = performance.now(); r();
-  }, 16));      // the land grows in small pieces between the pictures
+  let last = 0, slice = 6;
+  /** The land grows in small pieces between the pictures. Where a picture takes long the pieces grow too, or a slow computer would do nothing but wait. */
+  const rest = () => {
+    const a = performance.now(); if (a - last < slice) return null;
+    return new Promise(r => setTimeout(() => { last = performance.now(); slice = clamp((last - a - 16) * .5, 6, 40); r(); }, 2));
+  };
   /** Small copies of the two pictures, to ask what grows at a place on the game's water: wood is 0 to 1. */
   function plants(A, K) {
     const look = (L, n) => {
@@ -123,6 +125,8 @@
     };
     return { at: (x, z) => at(N, x, z), wood, tops };
   }
+  /* Materials are used again at the next place. If the last one were thrown away the graphics card would forget its program, and working it out again takes seconds on some computers. */
+  const ground = [], leafage = new Map(), brick = new Map();
   async function land(world, p, A, K, bag, G) {
     const F = K.F, half = (A.wide.m.box[2] - A.wide.m.box[0]) / 2 / F.k, far = Math.min(half * .9, 58000 * F.g), N = SMALL ? 384 : 640, first = 46,
       step = SMALL ? 1.072 : 1.052, R = [];
@@ -171,15 +175,16 @@
       const [a, b, c, d] = L.m.box, w = c - a, h = d - b;
       return { value: new THREE.Vector4((F.x0 - a) / w, (F.y0 - b) / h, F.k / w, F.k / h) };
     };
-    const m = new THREE.ShaderMaterial({
-      vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
-      uniforms: {
+    const m = ground.pop() || new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, uniforms: {} });
+    {
+      const U = {
         uTurn: { value: new THREE.Vector4(F.c, F.s, 0, 0) }, uNear: box(A.near), uWide: box(A.wide), uNC: pic(A.near), uWC: pic(A.wide),
         uND: sd(A.near), uWD: sd(A.wide), uDetail: world.u.uDetail, uSun: world.u.uSun, uHaze: world.u.uHaze, uGrow: { value: F.g },
         uNpx: { value: K.px }, uWpx: { value: A.wide.m.km * 1000 / A.wide.m.w * F.g }
-      }
-    });
-    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.userData.own = 1; return mesh;
+      };
+      for (const k in U) if (m.uniforms[k]) m.uniforms[k].value = U[k].value; else m.uniforms[k] = U[k];
+    }
+    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.userData.own = 1; mesh.userData.ground = m; return mesh;
   }
   /** Woods and houses where the picture shows them, thick along the near shore and thinner behind. */
   async function dress(world, p, A, K, G) {
@@ -187,7 +192,7 @@
     const town = ([r, g, b]) => { const m = Math.max(r, g, b), k = Math.min(r, g, b); return (r + g + b) / 3 > .36 && (m - k) / m < .34; };
     /* far: beyond so many metres and out to 2600, on the hillsides too. Without it along the shore, up to 38 m high */
     const put = async (parts, most, size, test, tint, far) => {
-      const T = [], lit = [], m4 = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0), quat = new THREE.Quaternion();
+      const T = [], slope = [], m4 = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0), quat = new THREE.Quaternion();
       for (let t = 0; T.length < most && t < most * 40; t++) {
         if (t % 256 === 0) await rest();
         const a = rnd() * 6.2832, r = far ? Math.sqrt(lerp(far * far, 2600 * 2600, rnd())) : 60 * Math.pow(2600 / 60, Math.sqrt(rnd())),
@@ -200,28 +205,29 @@
         const h = K.height(x, z), w = size();
         if (h > (far ? 420 * K.F.g : 38)) continue;
         if (far) {
-          const e = 20, nx = K.height(x - e, z) - K.height(x + e, z), nz = K.height(x, z - e) - K.height(x, z + e), l = Math.hypot(nx, 2 * e, nz),
-            S = world.sun;
-          lit.push(.34 + .92 * Math.max(0, (nx * S.x + 2 * e * S.y + nz * S.z) / l));
-        }      // as dark as the slope they stand on
+          const e = 20, nx = K.height(x - e, z) - K.height(x + e, z), nz = K.height(x, z - e) - K.height(x, z + e), l = Math.hypot(nx, 2 * e, nz);
+          slope.push(nx / l, 2 * e / l, nz / l);
+        }
         T.push(m4.compose(new THREE.Vector3(x, h - .5 + (far ? G.tops(x, z, r) * .75 : 0), z), quat.setFromAxisAngle(up, rnd() * 6.28), new THREE.Vector3(w, w * (.8 + .4 * rnd()), w)).clone());
       }
       if (!T.length) return;
       const c = new THREE.Color();
       for (const [g, M] of parts) {
         const im = new THREE.InstancedMesh(g, M, T.length);
-        T.forEach((q, i) => {
-          im.setMatrixAt(i, q);
-          if (tint) {
-            const v = (.78 + .44 * ((i * 7919) % 101) / 101) * (lit[i] ?? 1);
+        T.forEach((q, i) => im.setMatrixAt(i, q));
+        const paint = S => {      // on a hillside as dark as the slope they stand on
+          for (let i = 0; i < T.length; i++) {
+            const v = (.78 + .44 * ((i * 7919) % 101) / 101) * (far ? .34 + .92 * Math.max(0, slope[i * 3] * S.x + slope[i * 3 + 1] * S.y + slope[i * 3 + 2] * S.z) : 1);
             im.setColorAt(i, c.setRGB(v * (.92 + .16 * ((i * 31) % 17) / 17), v, v * .94));
           }
-        });
-        im.frustumCulled = false; im.userData.mat = M; out.push(im);
+          im.instanceColor.needsUpdate = true;
+        };
+        if (tint) { paint(world.sun); if (far) im.userData.paint = paint; }
+        im.frustumCulled = false; out.push(im);
       }
     };
     const k = SMALL ? .5 : 1, mix = p.trees || { leaf: 1 }, all = Object.values(mix).reduce((a, b) => a + b, 0),
-      thick = d => d < 45 ? 1 : d < 150 ? .5 : 0, leaves = foliage(world, K.F.g);
+      thick = d => d < 45 ? 1 : d < 150 ? .5 : 0, leaves = leafage.get(K.F.g) || leafage.set(K.F.g, foliage(world, K.F.g)).get(K.F.g);
     for (const n in mix)
       await put([[tree(n), leaves]], 3600 * k * mix[n] / all, () => (.8 + rnd() * .55) * (n === 'palm' ? .8 : 1), (col, d) => wood(col)
         ? thick(d)
@@ -232,7 +238,7 @@
       if (q > .05) await put([[tree(n), leaves]], 9000 * k * q, () => .75 + rnd() * .7, col => wood(col) ? 1 : 0, true, 420);
     await put([[tree('bush'), leaves]], 1500 * k, () => .6 + rnd() * .9, (col, d) => d < 16 ? wood(col) ? 1 : town(col) ? .06 : .4 : 0, true);
     const walls = [];
-    world.coastModels.House.traverse(o => { if (o.isMesh) { const M = o.material.clone(); M.fog = false; walls.push([o.geometry, M]); } });
+    world.coastModels.House.traverse(o => { if (o.isMesh) { let M = brick.get(o); if (!M) { brick.set(o, M = o.material.clone()); M.fog = false; } walls.push([o.geometry, M]); } });
     await put(walls, 420 * k, () => .8 + rnd() * .6, (col, d) => town(col) && d > 14 ? d < 400 ? .9 : .2 : 0);
     return out;
   }
@@ -374,19 +380,23 @@
     group.add(await land(world, p, A, K, bag, G)); await rest(); const woods = await dress(world, p, A, K, G);
     await rest();
     for (const o of [...woods, ...marks(world, p, K, bag)]) group.add(o);
-    const afar = group.children.filter(o => o.userData.far);
+    const afar = group.children.filter(o => o.userData.far); let lit = world.sun.clone();
     return { p, group, dist: K.dist, away: K.away, F: K.F, /** What stands far off is drawn near and small. */ tick(eye) {
       for (const o of afar) {
         const [x, y, z, k] = o.userData.far; o.position.set(lerp(eye.x, x, k), lerp(eye.y, y, k), lerp(eye.z, z, k));
         o.scale.setScalar(o.userData.size * k);
       }
     },
+      /** The weather may have changed since it was built: the light on the trees goes with the sun. */ light(sun) {
+        if (sun.distanceTo(lit) < .02) return;
+        lit = sun.clone(); for (const o of group.children) o.userData.paint?.(sun);
+      },
       dispose() {
         for (const t of bag) t.dispose();
         group.traverse(o => {
           if (o.userData.own) o.geometry.dispose();
           if (o.isInstancedMesh) o.dispose();
-          if (o.userData.own || o.userData.mat) o.material.dispose();
+          const m = o.userData.ground; if (m) { for (const k of ['uNC', 'uWC', 'uND', 'uWD']) m.uniforms[k].value = null; ground.push(m); } else if (o.userData.own || o.userData.mat) o.material.dispose();
         });
       } };
   }

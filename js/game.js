@@ -2220,9 +2220,11 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const R = this.renderer, done = new Set(), pics = new Set(), mirror = this.ui.gfx === 'auto' || !!this.world.mirror;
       let t = performance.now();
       const pic = v => { if (v && v.isTexture && !v.isRenderTargetTexture && !v.isCubeTexture && v.version && v.image) pics.add(v); };
-      const rest = () => performance.now() - t < (this.rush ? 30 : $('brief').hidden ? 4 : 8) ? null : new Promise(r => setTimeout(() => {
-        t = performance.now(); r();
-      }, this.rush ? 0 : 12)), all = [];
+      const least = () => this.rush ? 30 : $('brief').hidden ? 4 : 8, all = []; let slice = 0;
+      const rest = () => {      // where a picture takes long the pieces between them grow too: a slow computer would do nothing but wait
+        const a = performance.now(); if (a - t < Math.max(slice, least())) return null;
+        return new Promise(r => setTimeout(() => { t = performance.now(); slice = Math.min(40, (t - a - 24) * .5); r(); }, this.rush ? 0 : 12));
+      };
       for (const g of groups) g.traverse(o => { if (o.material) all.push(o); });
       for (const o of all) {
         const M = [o.material].flat(),
@@ -2266,7 +2268,9 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     }
     /** The other boats and the shores of a race, made ready one after the other while the player reads about it: the start does not stutter then. */
     async muster(at, n = 3, key, how) {
-      const pause = ms => new Promise(r => setTimeout(r, ms)), id = this.mustering = {}; await pause(350); await this.warm();
+      const pause = ms => new Promise(r => setTimeout(r, ms)), id = this.mustering = {};
+      if (at && at !== this.at) window.Shores.read(at).catch(() => {});      // on its way while the rest is made ready
+      await pause(350); await this.warm();
       if (this.mustering !== id) return;
       if (at && at !== this.at) this.scout(at);
       await Promise.race([window.Looks.load(this), pause(6000)]);      // who sails the others

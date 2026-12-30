@@ -389,6 +389,8 @@
   function start(f, priority = 'auto') { let L = live.get(f); if (L) return L; L = { n: 0, tell: [], more(k) { L.n += k; for (const t of L.tell) t(k); } }; live.set(f, L); L.p = fetch_(f, L, priority); L.p.catch(() => live.delete(f)); return L; }
   /** A file as bytes. add(bytes) is told as they come. A file that was started early is picked up where it is. */
   function get(f, add, priority) { const L = start(f, priority); if (add) { if (L.n) add(L.n); L.tell.push(add); } return L.p.then(b => { live.delete(f); return b; }); }
+  /** Fetches a file for later, if it is not here yet. When nobody has asked for it a while after it came, only the store keeps it. */
+  async function ahead(f, priority = 'low') { if (live.has(f) || await has(f)) return; const L = start(f, priority); await L.p; setTimeout(() => { if (live.get(f) === L) live.delete(f); }, 4000); }
   /** Is it in the store? */
   const has = async f => { const K = await kept; return !!K && K.all.has(url(f)); };
   /** Forgets what an older version of the game has left. */
@@ -402,5 +404,5 @@
   /* ---------- straight away ---------- */
   const small = Math.min(screen.width, screen.height) < 700 || (navigator.deviceMemory || 8) < 4; let ui = {}; try { ui = JSON.parse(localStorage.getItem('catspaw') || '{}').ui || {}; } catch (e) { /* storage is optional */ }
   const club = ui.club ?? !(navigator.connection?.saveData || disk), first = { boats: boats(), club: null }; first.boats.catch(() => {}); if (club && !disk) { const said = []; let n = 0; first.club = { ...parcel('club', k => { n += k; for (const t of said) t(k); }), hear(t) { if (n) t(n); said.push(t); } }; }
-  window.Files = { url, size, get, start, has, tidy, boats, parcel, first, small, club };
+  window.Files = { url, size, get, start, ahead, has, tidy, boats, parcel, first, small, club };
 })();

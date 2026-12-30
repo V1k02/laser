@@ -395,7 +395,7 @@
       this.soon = soon;
       if (this.land) { this.scene.remove(this.land.group); this.land.dispose(); }
       this.land = L || null; this.u.uBody.value.set(...(L?.p.tint || [1, 1, 1]));
-      if (L) this.scene.add(L.group);
+      if (L) { L.light(this.sun); this.scene.add(L.group); }
       this.shore();
     }
   }

@@ -9,7 +9,7 @@ window.Sheets = (() => {
   const ungzip = async b => b[0] === 31 && b[1] === 139
     ? new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
     : b;
-  const file = async f => new Blob([await window.Files.get('atlas/' + f)]);
+  const file = async (f, priority) => new Blob([await window.Files.get('atlas/' + f, null, priority)]);
   /** The numbers of a sheet: heights in metres, depths in metres, and the distance to the shore in pixels of the picture times four, plus 128. */
   function numbers(m, b) {
     const [gw, gh] = m.g, [sw, sh] = m.s, n = gw * gh, h = new Float32Array(n), d = new Float32Array(n), sd = new Uint8Array(sw * sh);
@@ -164,8 +164,11 @@ window.Globe = { start() {
     const m = man[name], k = kind(name); L = { name, m, k, level: LEVEL[k], show: 0, used: S.t, ready: false };
     sheets.set(name, L);
     L.wait = (async () => {
+      const only = S.small && k !== 'near', quick = only || !await window.Files.has(`atlas/${name}.webp`);      // a picture of half the size is here sooner; the sharp one takes its place when it has come
+      if (k === 'near') window.Files.ahead(`atlas/${name}-l.webp`, 'auto').catch(() => {});
+      const picture = (f, priority) => file(f, priority).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
       const [pic, bin] = await Promise.all([
-        file(name + (S.small && k !== 'near' ? '-s' : '') + '.webp').then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })),
+        picture(name + (quick ? '-s' : '') + '.webp'),
         file(name + '.bin').then(async b => ungzip(new Uint8Array(await b.arrayBuffer())))
       ]);
       if (L.gone) return;
@@ -178,7 +181,7 @@ window.Globe = { start() {
         t.flipY = false; t.needsUpdate = true;
         return t;
       };
-      const c = tex(new THREE.Texture(pic), true); c.colorSpace = THREE.SRGBColorSpace; c.anisotropy = S.small ? 4 : 8;
+      const paper = b => { const t = tex(new THREE.Texture(b), true); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = S.small ? 4 : 8; return t; }, c = paper(pic);
       const hd = tex(new THREE.DataTexture(half, gw, gh, THREE.RGFormat, THREE.HalfFloatType), false),
         sd = tex(new THREE.DataTexture(q.sd, m.s[0], m.s[1], THREE.RedFormat), true);
       sd.unpackAlignment = 1;
@@ -201,7 +204,17 @@ window.Globe = { start() {
       L.o.visible = false; S.scene.add(L.o); L.ready = true;
       if (k === 'near' || k === 'region') L.fleet = fleet(L);
       if (L.level > 1) S.wonder.sheet(L);
+      L.half = quick && !only;
+      if (L.half) L.sharp = picture(name + '.webp', 'low').then(b => {
+        if (L.gone) return b.close?.();
+        const t = paper(b); S.R.initTexture(t); b.close?.(); u.uC.value = L.tex[0] = t; L.half = false; c.dispose();
+      }).catch(e => console.warn('map:', name, e.message)).then(() => { L.sharp = null; });
     })(); L.wait.catch(e => { console.warn('map:', name, e.message); sheets.delete(name); }); return L;
+  }
+  /** Fetches what the first look at a place needs. True when all of it is here. */
+  function ahead(id, priority) {
+    const F = window.Files, A = [id, id + '-w', id + '-r'].filter(n => man[n]);
+    return Promise.all([F.ahead(`atlas/${id}-l.webp`, priority), ...A.flatMap(n => [F.ahead(`atlas/${n}.bin`, priority), F.has(`atlas/${n}.webp`).then(y => y || F.ahead(`atlas/${n}-s.webp`, priority))])]).then(() => true, () => false);
   }
   function drop(L) {
     L.gone = true; S.wonder.drop(L); sheets.delete(L.name);
@@ -383,7 +396,7 @@ window.Globe = { start() {
       return o;
     });
     S.wonder = window.Wonder.make(S, V, { shore, read, mx, my }); man = await window.Sheets.list(); S.man = man;
-    await Promise.all([sheet('world').wait, sheet('europe').wait, frame3()]);
+    await Promise.all([sheet('world').wait, sheet('europe').wait, frame3()]); await S.wonder.brew(cam);
     return S;
   }
 
@@ -532,5 +545,5 @@ window.Globe = { start() {
   function sleep() { S.want = null; S.wonder.sleep(); for (const L of [...sheets.values()]) if (L.level > 1) drop(L); }
   return { get S() {
     return S;
-  }, V, load, draw, spot, under, way, lean, sheet, sheets, height, shore, read, inside, mx, my, cosAt, sleep, C, get man() { return man; } };
+  }, V, load, draw, spot, under, way, lean, sheet, ahead, sheets, height, shore, read, inside, mx, my, cosAt, sleep, C, get man() { return man; } };
 } };

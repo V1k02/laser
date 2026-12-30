@@ -9,6 +9,7 @@ const ok = (n, v, x) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ?
     await p.addInitScript(([name, port]) => {
       window.PEER_SERVER = { host: '127.0.0.1', port, path: '/', secure: false, config: { iceServers: [] } };
       if (!localStorage.getItem('catspaw')) localStorage.setItem('catspaw', JSON.stringify({ met: 'old', profile: { name }, ui: { club: false, gfx: 'low', sharp: 50, shadow: false, mirror: false, v: 2 } }));
+      { const R = window.RTCPeerConnection; window.calls = 0; window.RTCPeerConnection = class extends R { constructor(...q) { super(...q); window.calls++; } }; }
       window.setup = () => { game.draw = () => {}; window.view = () => { const q = Rooms.room, R = game.race; return q ? { n: q.list.map(s => s.name + (s.away ? '?' : '')).join(), host: q.host, lead: q.list.find(s => s.id === q.hostId)?.name, code: q.code, broken: !!q.broken, open: q.open, at: q.at, race: R && R.net ? { t: R.t, dead: R.net.dead, boats: game.rivals.map(r => [r.name, r.gone, r.left, r.b.x, r.b.z, r.quiet]), x: game.me.x, z: game.me.z } : null } : null; }; };
     }, [name, meet]);
     p.go = async () => { await p.waitForFunction(() => window.Rooms && Rooms.game && window.game && !document.getElementById('load')); await p.evaluate(() => setup()); }; p.name = name;
@@ -38,7 +39,7 @@ const ok = (n, v, x) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ?
   await part('heir', async () => {
     const [A, B, C, c] = await three(); await A.evaluate(() => document.getElementById('rgo').click()); await Promise.all([A, B, C].map(p => p.till(v => v && v.race && v.race.t > -39)));
     await A.evaluate(() => { game.goHome(); }); const t = Date.now(), v = await B.till(v => v && v.host), w = await C.till(v => v && !v.broken && v.lead === 'Boris'); ok('the one who leads the room goes: the next takes over', v && w && Date.now() - t < 6000, [v, w, Date.now() - t]);
-    await wait(1500); const [x, y] = [await B.see(), await C.see()]; ok('the race goes on for the two others', x.race && !x.race.dead && y.race && !y.race.dead && x.race.boats.find(q => q[0] === 'Anna')[1] && !x.race.boats.find(q => q[0] === 'Cyril')[1] && x.race.boats.find(q => q[0] === 'Cyril')[5] < 1, [x, y]);
+    await wait(1500); const x = await B.till(v => v?.race?.boats.find(q => q[0] === 'Cyril')?.[5] < 1, 6000) || await B.see(), y = await C.see(); ok('the race goes on for the two others', x.race && !x.race.dead && y.race && !y.race.dead && x.race.boats.find(q => q[0] === 'Anna')[1] && !x.race.boats.find(q => q[0] === 'Cyril')[1] && x.race.boats.find(q => q[0] === 'Cyril')[5] < 1, [x, y]);
     const D = await player('Dana'); ok('the code still leads there', (await join(D, c)).n === 'Boris,Cyril,Dana'); await done([A, B, C, D]);
   });
 
@@ -66,7 +67,7 @@ const ok = (n, v, x) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ?
     await server.back();
     /* the one who leads the room vanishes without a word */
     await A.evaluate(() => { Rooms.save = () => {}; window.Rooms.room.close = () => {}; }); await A.context().close(); const t = Date.now(), v = await B.till(v => v && v.host, 30000), w = await C.till(v => v && !v.broken && v.lead === 'Boris', 30000); ok('whoever led it is torn away: the next takes over within 20 s', v && w && Date.now() - t < 20e3, [v, w, Date.now() - t]);
-    const D = await player('Dana'); await wait(4500); ok('and the code is won back', (await join(D, c))?.n.replace('?', '') === 'Anna,Boris,Cyril,Dana', await D.see()); await done([B, C, D]);
+    const D = await player('Dana'); await wait(4500); ok('and the code is won back', (await join(D, c))?.n.replace('?', '') === 'Anna,Boris,Cyril,Dana', await D.see()); const n = await C.evaluate(() => calls); ok('and nobody calls again and again', n < 60, n); if (process.env.SAY) console.log('calls', n); await done([B, C, D]);
   });
   await part('post', async () => {
     /* no meeting server at all: two players with an account meet through the register, here a copy of it in this process */
