@@ -419,11 +419,12 @@
         let nf = st, ns = ct;                                       // normal to the chord (-ct, st)
         let sn = ef * nf + es * ns;
         const wrong = sn * bs < 0 ? 1 - smooth(35 * D, 60 * D, atan2(abs(sn), -ef * ct + es * st)) : 0;
+        o.dir = sn < 0 ? -1 : 1;                                    // the side the cloth is blown to. Not the sign of ns: that turns over where the cloth twists out past square
         if (sn < 0) { sn = -sn; nf = -nf; ns = -ns; }
         const al = atan2(sn, -ef * ct + es * st);
         section(al, camberAt(shape, s.h), shape.draft, o, wrong, shape.thin, shape.shut * s.h, eased);
         o.cd += .12 * pow2(o.cl - this.clm) * (1 - o.sep); clm += o.cl * s.s / area;
-        o.alpha = al; o.dir = ns >= 0 ? 1 : -1;
+        o.alpha = al;
         o.cl *= 1 - young * (1 - o.sep);
         let lf = nf - sn * ef, ls = ns - sn * es; const ln = hypot(lf, ls) + 1e-6;
         const cp = lerp(.36 + .2 * (shape.draft - .4), .5, o.sep) * s.c, shake = past ? smooth(edge - 9, edge, past) * s.h : 0;

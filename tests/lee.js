@@ -18,4 +18,10 @@ for (const rig of ['4', '6', '7']) for (const kn of [6, 10, 14, 18]) {
   if (!(lee.u > run.u * 1.03)) no(`${what}: no faster than a dead run`); if (!(lee.v > run.v * 1.01)) no(`${what}: no sooner at the mark than on a dead run`); if (!(lee.v > reach.v)) no(`${what}: a broad reach is quicker down the run`); if (lee.u > run.u * 1.2) no(`${what}: too much of a good thing`);
   if (!hard.end && hard.u > lee.u * .995) no(`${what}: a tight vang costs nothing`); if (far.end !== 'gybed') no(`${what}: the boom does not swing across at 42 past`);
 }
+/* off the wind the sail is blown forward at every height, also where it twists out past square to the boat */
+for (const s of [1, -1]) for (const angle of [150, 165, 180, 190]) for (const ctl of [{}, { vang: 0, outhaul: 0 }, { vang: 1 }]) {
+  const wind = new P.Wind(12, 0), sea = new P.Sea(wind), b = new P.Boat({ rig: '6', heading: -s * 150 * D }), wrong = new Set(); b.settle(0); b.u = 2; Object.assign(b.ctl, P.rigGuide(12, 170 * D, b.rig), { sheet: 0 }, ctl);
+  for (let t = 0; t < 16; t += dt) { wind.step(dt); sea.step(dt); P.helm(b, -s * (150 + (angle - 150) * Math.min(1, t / 8)) * D); b.step(dt, wind, sea); if (t > 10) b.st.forEach((o, i) => { if (o.fill > .3 && o.dir !== Math.sign(b.boom)) wrong.add(i + 1); }); }
+  if (Math.sign(b.boom) !== -s) no(`${angle} on side ${s}: the boom changed sides`); if (wrong.size) no(`${angle} on side ${s}, ${JSON.stringify(ctl)}: strips ${[...wrong]} of the sail are blown towards the wind`);
+}
 console.log(bad ? `${bad} FAILED` : 'all ok'); process.exitCode = bad ? 1 : 0;

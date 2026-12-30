@@ -1093,9 +1093,8 @@
       this.sleeve.set(Array.from({ length: 24 }, (_, i) => this.mastAt(SAIL - .030 * b.ctl.cunningham * (1 - i / 23) ** 6 + (b.rig.luff - .006) * i / 23, b)));
       /* telltales: stream aft when attached, and forward to the mast by the lee; lift on the windward side when luffing, droop to leeward when stalled */
       if (!this.few?.on) for (const q of this.tales) {
-        const u0 = Math.round(.27 * NU) / NU, h0 = q.h + q.e * .045 / b.rig.luff, nx = this.onSail(u0, h0).n;
-        if (nx.z * q.e < 0) nx.negate();      // the green one sits 9 cm above the red one, so neither hides the other
-        const st = b.st[clamp(Math.round(q.h * n - .5), 0, n - 1)], leeward = Math.sign(nx.z || 1) === (st.dir || bs),
+        const u0 = Math.round(.27 * NU) / NU, h0 = q.h + q.e * .045 / b.rig.luff, nx = this.onSail(u0, h0).n.multiplyScalar(-q.e);      // each keeps to its own face, also with the boom right out. The green one sits 9 cm above the red one, so neither hides the other
+        const st = b.st[clamp(Math.round(q.h * n - .5), 0, n - 1)], leeward = q.e === (st.dir || bs),
           bad = leeward ? st.sep : clamp((1 - st.fill) * 1.6, 0, 1);
         q.lift += (bad - q.lift) * k; q.way += ((st.rev > .4 ? -1 : 1) - q.way) * k;
         const a = q.m.geometry.attributes.position.array, up = leeward ? -.7 : .9, L = q.lift, chord = b.rig.chordAt(q.h);
