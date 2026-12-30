@@ -23,7 +23,9 @@ const ok = (n, v, x) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ?
 
   await part('room', async () => {
     const [A, B, C, c] = await three(); ok('three find each other with the code', (await C.see()).n === names && c.length === 5);
-    await A.evaluate(() => document.getElementById('rgo').click()); const v = await Promise.all([A, B, C].map(p => p.till(v => v && v.race && v.race.t > -38))); ok('and start together', v.every(Boolean) && near(v[0], v[1]) && near(v[1], v[2]), v);
+    await A.evaluate(() => document.getElementById('rgo').click()); let v = await Promise.all([A, B, C].map(p => p.till(v => v && v.race && v.race.t > -38)));
+    for (let i = 0; i < 40 && !(v.every(Boolean) && near(v[0], v[1]) && near(v[1], v[2])); i++) { await wait(250); v = await Promise.all([A, B, C].map(p => p.see())); }      // on a slow computer they are not asked at the same moment
+    ok('and start together', v.every(Boolean) && near(v[0], v[1]) && near(v[1], v[2]), v);
     ok('on clean boats', await B.evaluate(() => { game.care.p = Object.fromEntries(Object.keys(game.care.p).map(k => [k, 40])); game.advance(.02); return game.me.wear === null; }));
     /* a guest loses the connection for a moment */
     await B.evaluate(() => Rooms.room.link.close()); ok('a guest whose connection breaks is back in the same seat', !!(await B.till(v => v && !v.broken && v.n === names)) && (await B.see()).race && !(await B.see()).race.dead); await wait(500);

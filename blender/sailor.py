@@ -690,9 +690,10 @@ STRAP = lambda Q: (Q - np.array([.080, 0, .118])) @ unit(np.array([.66, 0, -.75]
 CAPZ = lambda x: 1.7135 + .235*x                                         # height of the cap's edge
 
 
-def hairline(Q):
+def hairline(Q, tied=False):
     x, z = Q[:, 0], Q[:, 2]
-    lo = np.interp(x, [-.03, .008, .018, .024, .068, .074, .080, .10], [1.630, 1.638, 1.664, 1.722, 1.722, 1.690, 1.680, 1.684])
+    lo = [1.634, 1.644, 1.670, 1.720, 1.722, 1.714, 1.712, 1.712] if tied else [1.630, 1.638, 1.664, 1.722, 1.722, 1.690, 1.680, 1.684]
+    lo = np.interp(x, [-.03, .008, .018, .024, .068, .074, .080, .10], lo)
     return np.minimum(np.minimum((z - lo)*.8, .106 - x + (z - 1.70)*.25), np.where((x > .010) & (x < .078) & (np.abs(Q[:, 1]) > .0805), -.01, 1))
 
 
@@ -1627,9 +1628,10 @@ def box_on(u, v, w, h):
     return step(-.0003, .0003, box2(u, v, w, h, .002))
 
 
-def paint_head(p, B):
+def paint_head(p, B, photo=None, beard=1., brow=1., lip=.50, curl=0, tied=False):
+    """photo: another skin than the first sailor's, brought to the same tone. tied: long hair, combed back, without sideburns. Leaves in p.hair where hair grows."""
     Q, (x, y, z), C = p.Q, p.Q.T, p.C
-    im = B.skin
+    im = B.skin if photo is None else photo
     # the public-domain skin photo covers the face and neck; elsewhere an even tone
     u, v = C[:, 0]*2048 - 1300 - .5, (1 - C[:, 1])*2048 - 360 - .5
     H, W = im.shape[:2]
@@ -1639,6 +1641,9 @@ def paint_head(p, B):
     i, j = i.astype(int), j.astype(int)
     c = (im[j, i]*(1 - a) + im[j, i + 1]*a)*(1 - b) + (im[j + 1, i]*(1 - a) + im[j + 1, i + 1]*a)*b
     base = np.array([.900, .690, .565])
+    if photo is not None:
+        ok = ok*(1 - .85*step(-.060, -.008, hairline(Q, tied)))             # its own hair stays out of it
+        base = np.median(im[620:900, 330:620].reshape(-1, 3), 0)*[1, .99, .98]
     c = c*ok[:, None] + base*(1 - ok[:, None])
     c = c.mean(1, keepdims=True)*.22 + c*.78                                # less candy, more skin
     tan = np.array([.960, .885, .825])
@@ -1648,25 +1653,29 @@ def paint_head(p, B):
     p.fill(c*255, 1, .50)
     lz, ly = z - 1.6205, np.abs(y)
     lips = (1 - step(.020, .0265, ly))*step(.147, .152, x)*np.exp(-(lz/.0085)**4)
-    p.fill(np.array([.655, .420, .370])*255, lips*.50, .42)
+    p.fill(np.array([.655, .420, .370])*255, lips*lip, .42)
     # a day's beard
     be = step(.050, .085, x)*(1 - step(1.632, 1.652, z - .10*np.clip(ly - .035, 0, 1)))*step(1.560, 1.580, z)*(1 - lips)
     be = np.maximum(be, step(.150, .158, x)*np.exp(-((z - 1.6385)/.0055)**2)*(ly < .024)*.9)
-    p.fill(np.array([.43, .335, .285])*255, be*(.13 + .20*(noise(Q, 1100) > .60)))
+    p.fill(np.array([.43, .335, .285])*255, be*beard*(.13 + .20*(noise(Q, 1100) > .60)))
     # hair and brows
     st = noise(Q*[1, 1, .10], 560, 2)*.6 + noise(Q*[1, 1, .15], 230, 3)*.4
-    hl = hairline(Q) + (noise(Q*[1, 1, .2], 300) - .5)*.006
+    if curl:                                                                # small rings instead of strands
+        st = noise(Q, 420, 2)*.55 + noise(Q, 900, 3)*.45
+    hl = hairline(Q, tied) + (noise(Q*[1, 1, .2], 300) - .5)*.006
     k = np.maximum(step(.001, .009, hl), step(-.008, .004, hl)*(.30 + .25*(noise(Q*[1, 1, .4], 800) > .5)))
     dark, light = np.array([64, 46, 32.]), np.array([128, 96, 64.])
     hc = dark + (light - dark)*(st**1.4)[:, None]
     p.fill(hc, k, .62)
+    p.hair = k.copy()
     p.h += k*.0012*(st - .5)
     by = ly - .0135
     bz = z - (1.7085 + .16*by - 2.6*np.clip(by, 0, 1)**2)
-    th = .0042*(1 - .62*np.clip(by/.040, 0, 1))
-    brow = step(.0, .004, by)*(1 - step(.036, .044, by))*(1 - step(th*.55, th*1.25, np.abs(bz)))*step(.10, .12, x)
-    p.fill(dark*1.15, brow*(.55 + .45*(noise(Q*[1, .3, 1], 900) > .42)), .6)
-    p.h += brow*.0006*(noise(Q*[1, .3, 1], 900) - .3)
+    th = .0042*brow*(1 - .62*np.clip(by/.040, 0, 1))
+    brows = step(.0, .004, by)*(1 - step(.036, .044, by))*(1 - step(th*.55, th*1.25, np.abs(bz)))*step(.10, .12, x)
+    p.fill(dark*1.15, brows*(.55 + .45*(noise(Q*[1, .3, 1], 900) > .42)), .6)
+    p.hair = np.maximum(p.hair, brows*.55)
+    p.h += brows*.0006*(noise(Q*[1, .3, 1], 900) - .3)
     pores = noise(Q, 1300)
     p.h += (1 - k)*.00009*pores
     p.shade(1 + (1 - k)*(.05*(pores - .5) + .07*(fbm(Q, 40, 2, 8) - .5)))

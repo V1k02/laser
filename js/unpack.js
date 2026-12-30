@@ -67,7 +67,44 @@
   /** Opens the gzip, unless the server did so on the way. */
   const open = async b => b[0] === 31 && b[1] === 139 ? new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : b;
   const parts = async (b, man) => { b = await open(b); const R = reader(b, man.at), out = []; for (const m of man.meshes) out.push(part(R, m)); return out; }, boats = async b => glb(await open(b));
-  const jobs = { parts, boats };
+  /** The other sailors (js/looks.bin, written by blender/make_sailor_looks.py): how far every point of the first one moves for each of them. man: his points, normals and triangles by material.
+   *  Gives for every look { P, N, LP, LN } (body and glasses), and last what they share: where the head finds its picture, the tied-back hair, and the list from the file as bytes. */
+  async function looks(b, man) {
+    b = await open(b); const n = new DataView(b.buffer, b.byteOffset).getUint32(0, true), list = b.subarray(4, 4 + n), H = JSON.parse(new TextDecoder().decode(list)); let at = 4 + n;
+    const read = (count, wide, by = 1, was = null) => {
+      const m = count * wide, out = new Float32Array(m);
+      for (let k = 0; k < wide; k++) { let v = 0; for (let i = 0; i < count; i++) { const z = b[at + k * count + i] | b[at + m + k * count + i] << 8; v += z & 1 ? -(z + 1) / 2 : z / 2; out[i * wide + k] = v * by + (was ? was[i * wide + k] : 0); } }
+      at += m * 2; return out;
+    };
+    const names = H.looks.slice(1), out = names.map(() => ({})), short = { Sailor: ['P', 'N'], Lens: ['LP', 'LN'] };
+    for (const mat in H.parts) {
+      const { P, N, I } = man[mat], count = H.parts[mat], to = new Int32Array(count), seen = new Map(); if (P.length !== count * 3) throw new Error('looks.bin belongs to another sailor');
+      for (let i = 0; i < count; i++) { const key = `${P[i * 3]},${P[i * 3 + 1]},${P[i * 3 + 2]}`, was = seen.get(key); if (was === undefined) seen.set(key, i); to[i] = was ?? i; }      // points in one place are bent as one
+      const smooth = X => {
+        const S = new Float32Array(count * 3);
+        for (let t = 0; t < I.length; t += 3) {
+          const a = I[t] * 3, c = I[t + 1] * 3, e = I[t + 2] * 3, x = X[c] - X[a], y = X[c + 1] - X[a + 1], z = X[c + 2] - X[a + 2], p = X[e] - X[a], q = X[e + 1] - X[a + 1], r = X[e + 2] - X[a + 2], nx = y * r - z * q, ny = z * p - x * r, nz = x * q - y * p;
+          for (let k = 0; k < 3; k++) { const j = to[I[t + k]] * 3; S[j] += nx; S[j + 1] += ny; S[j + 2] += nz; }
+        }
+        for (let i = 0; i < count; i++) { const j = i * 3, l = Math.hypot(S[j], S[j + 1], S[j + 2]) || 1; S[j] /= l; S[j + 1] /= l; S[j + 2] /= l; } return S;
+      };
+      const S0 = smooth(P), first = {};
+      names.forEach((name, k) => {
+        const d = read(count, 3, H.step, name === 'w2' || name === 'w3' ? first.w1 : null); first[name] = d; const X = new Float32Array(P.length); for (let i = 0; i < X.length; i++) X[i] = P[i] + d[i];
+        const S1 = smooth(X), M = new Float32Array(N.length);
+        for (let i = 0; i < count; i++) {                              // the normal turns with the skin around it: v + w x v + w x (w x v) / (1 + c)
+          const j = i * 3, o = to[i] * 3, a = S0[o], c = S0[o + 1], e = S0[o + 2], p = S1[o], q = S1[o + 1], r = S1[o + 2], cs = Math.max(-.9, a * p + c * q + e * r), wx = c * r - e * q, wy = e * p - a * r, wz = a * q - c * p;
+          const x = N[j], y = N[j + 1], z = N[j + 2], ux = wy * z - wz * y, uy = wz * x - wx * z, uz = wx * y - wy * x, f = 1 / (1 + cs);
+          const X1 = x + ux + (wy * uz - wz * uy) * f, Y1 = y + uy + (wz * ux - wx * uz) * f, Z1 = z + uz + (wx * uy - wy * ux) * f, l = Math.hypot(X1, Y1, Z1) || 1; M[j] = X1 / l; M[j + 1] = Y1 / l; M[j + 2] = Z1 / l;
+        }
+        out[k][short[mat][0]] = X; out[k][short[mat][1]] = M;
+      });
+    }
+    const all = { list: list.slice(), face: read(H.head[1] - H.head[0] + 1, 2, 1 / 32767) };
+    for (const k in H.tails) { const T = H.tails[k]; for (const [name, wide, by] of [['P', 3, H.step], ['N', 3, 1 / 127], ['U', 2, 1 / 32767], ['V', 2, 1 / 32767], ['T', 1, 1 / 255]]) all[k + name] = read(T.n, wide, by); all[k + 'F'] = Uint16Array.from(read(T.f, 3)); }
+    return [...out, all];
+  }
+  const jobs = { parts, boats, looks };
   if (typeof document === 'undefined' && typeof postMessage === 'function' && typeof window === 'undefined') {      // as a worker
     onmessage = async e => { const { job, b, man } = e.data; try { const r = await jobs[job](b, man); postMessage({ r }, Array.isArray(r) ? r.flatMap(o => Object.values(o).map(a => a.buffer)) : [r.buffer]); } catch (x) { postMessage({ bad: String(x) }); } }; return;
   }
@@ -75,5 +112,5 @@
   function away(job, b, man) {
     return new Promise((yes, no) => { let w; try { w = new Worker(new URL('js/unpack.js', document.baseURI)); } catch (e) { return no(e); } w.onerror = e => { w.terminate(); no(e); }; w.onmessage = e => { w.terminate(); e.data.bad ? no(new Error(e.data.bad)) : yes(e.data.r); }; w.postMessage({ job, b, man }); }).catch(() => jobs[job](b, man));
   }
-  const O = { reader, jobs, parts: (b, man) => away('parts', b, { at: man.at, meshes: man.meshes }), boats: b => away('boats', b) }; if (typeof module === 'object') module.exports = O; else window.Unpack = O;
+  const O = { reader, jobs, parts: (b, man) => away('parts', b, { at: man.at, meshes: man.meshes }), boats: b => away('boats', b), looks: (b, man) => away('looks', b, man) }; if (typeof module === 'object') module.exports = O; else window.Unpack = O;
 })();

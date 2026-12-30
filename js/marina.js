@@ -268,7 +268,7 @@ window.Marina = { load(game, tell) { const { start, wanted, pictures } = this; w
     v.grime(game.care.p); v.b = new P.Boat({ x: 0, z: 0, heading: Math.PI / 2, rig: o.rig }); v.b.y = 0; S.fit = o.rig; const keep = new Set(); g.traverse(m => { if (m.isMesh) { m.frustumCulled = false; keep.add(m); } });
   }
   function shake(dt) {
-    const v = S.boat, b = v.b, G = S.game, w = u.uWind.value, t = S.t, c = b.ctl; if (b.rig.id !== G.me.rig.id) { b.rig = P.RIGS[G.me.rig.id]; S.sun.shadow.needsUpdate = true; } const o = G.view.opt; if (v.opt.number !== o.number || v.opt.nat !== o.nat) v.setNumber(o.number, o.nat); if (v.opt.kit !== o.kit) v.wear(o.kit);
+    const v = S.boat, b = v.b, G = S.game, w = u.uWind.value, t = S.t, c = b.ctl; if (b.rig.id !== G.me.rig.id) { b.rig = P.RIGS[G.me.rig.id]; S.sun.shadow.needsUpdate = true; } const o = G.view.opt; if (v.opt.number !== o.number || v.opt.nat !== o.nat) v.setNumber(o.number, o.nat); if (v.opt.kit !== o.kit) v.wear(o.kit); v.crew(o.who);
     Object.assign(c, { sheet: .55, vang: .25, cunningham: .1, outhaul: .4, board: 1, tiller: 0 }); b.load = 0; P.sailShape(c, 0, b.shape); b.heel = b.pitch = b.rudder = 0; b.x = b.z = 0; b.heading = Math.PI / 2;
     b.boom = (Math.sin(t * .9) * .6 + Math.sin(t * 2.3 + 1) * .4) * (.05 + .12 * w); b.flap = .25 + .5 * w; b.aws = 2 + 5 * w; b.tws = b.aws; b.twa = b.awa = 0; b.sog = b.u = 0; v.update(b, dt, true);
   }

@@ -39,7 +39,8 @@ def bone(n):
             "neck01": "Neck", "neck02": "Neck", "neck03": "Head"}.get(b, "Head")
 
 
-def main(mp, skins):
+def read(mp):
+    """The base mesh: corners, texture coordinates, faces of body and eyes."""
     vs, vt, f, ft, g, groups = [], [], [], [], None, {}
     for ln in open(f"{mp}/3dobjs/base.obj"):
         a = ln.split()
@@ -56,7 +57,11 @@ def main(mp, skins):
             groups.setdefault(g, []).append(len(f))
             f.append([int(p[0]) - 1 for p in q])
             ft.append([int(p[1]) - 1 for p in q])
-    v, vt = np.array(vs), np.array(vt)
+    return np.array(vs), np.array(vt), f, ft, groups
+
+
+def shape(mp, v, n, macro=MACRO, more=SHAPE, sex="male", kin="caucasian"):
+    """A grown-up standing on the floor, and the middle of every joint. v: the base mesh, n: how many of its corners are the body."""
     add = np.zeros_like(v)
 
     def target(name, w):
@@ -67,30 +72,31 @@ def main(mp, skins):
             if len(a) == 4 and a[0] != "#":
                 add[int(a[0])] += w*np.array([float(x) for x in a[1:]])
 
-    target("macrodetails/caucasian-male-young", 1.0)
-    m, k = MACRO["muscle"], MACRO["weight"]
+    for name, w in ({kin: 1.0} if isinstance(kin, str) else kin).items():
+        target(f"macrodetails/{name}-{sex}-young", w)
+    m, k = macro["muscle"], macro["weight"]
     mus = {"averagemuscle": 1 - (m - .5)*2, "maxmuscle": (m - .5)*2} if m >= .5 else {"averagemuscle": m*2, "minmuscle": 1 - m*2}
     wei = {"averageweight": 1 - (k - .5)*2, "maxweight": (k - .5)*2} if k >= .5 else {"averageweight": k*2, "minweight": 1 - k*2}
     for a, wa in mus.items():
         for b, wb in wei.items():
-            target(f"macrodetails/universal-male-young-{a}-{b}", wa*wb)
-            target(f"macrodetails/height/male-young-{a}-{b}-{"max" if MACRO["height"] > .5 else "min"}height", wa*wb*abs(MACRO["height"] - .5)*2)
-            target(f"macrodetails/proportions/male-young-{a}-{b}-idealproportions", wa*wb*MACRO["ideal"])
-    for n, w in SHAPE:
-        for s in "lr" if "{s}" in n else " ":
-            target(n.replace("{s}", s), w)
+            target(f"macrodetails/universal-{sex}-young-{a}-{b}", wa*wb)
+            target(f"macrodetails/height/{sex}-young-{a}-{b}-{"max" if macro["height"] > .5 else "min"}height", wa*wb*abs(macro["height"] - .5)*2)
+            target(f"macrodetails/proportions/{sex}-young-{a}-{b}-idealproportions", wa*wb*macro["ideal"])
+    for name, w in more:
+        for s in "lr" if "{s}" in name else " ":
+            target(name.replace("{s}", s), w)
     v = (v + add)*.1
     v = np.stack([v[:, 2], v[:, 0], v[:, 1]], 1)
-
-    meta = json.load(open(f"{mp}/mesh_metadata/basemesh_vertex_groups.json"))
-    J = {k[6:]: v[a:b + 1].mean(0) for k, r in meta.items() if k.startswith("joint-") for a, b in [r[0]]}
-    body = [f[i] for i in groups["body"]]
-    used = np.unique(np.array(body))
-    n = used.max() + 1                                                 # the body comes first, then the two eyes
     v[:, 2] -= v[:n, 2].min()
-    lo = (np.array(vs)[:n, 1] + add[:n, 1]).min()*.1
-    for p in J.values():
-        p[2] -= lo
+    meta = json.load(open(f"{mp}/mesh_metadata/basemesh_vertex_groups.json"))
+    return v, {k[6:]: v[a:b + 1].mean(0) for k, r in meta.items() if k.startswith("joint-") for a, b in [r[0]]}
+
+
+def main(mp, skins):
+    vs, vt, f, ft, groups = read(mp)
+    n = np.unique(np.array([f[i] for i in groups["body"]])).max() + 1       # the body comes first, then the two eyes
+    v, J = shape(mp, vs, n)
+    body = [f[i] for i in groups["body"]]
     W = json.load(open(f"{mp}/rigs/standard/weights.default.json"))["weights"]
     names = sorted({bone(b) for b in W})
     w = np.zeros((n, len(names)), np.float32)
@@ -113,4 +119,5 @@ def main(mp, skins):
         im.save(os.path.join(HERE, "sailor_skin.jpg"), quality=90)
 
 
-main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)

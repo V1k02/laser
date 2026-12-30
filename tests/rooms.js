@@ -1,6 +1,6 @@
 // node tests/rooms.js   Online races without a network: a host and guests on links that delay every message, clocks that disagree, bad data, and a whole race seen from every side
 const P = require('../js/physics.js'); globalThis.window = globalThis; window.Phys = P; globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {};
-require('../js/i18n.js'); require('../js/words.js'); require('../js/targets.js'); require('../js/races.js'); window.LEVELS = []; require('../js/online.js'); require('../js/room.js');
+require('../js/i18n.js'); require('../js/words.js'); require('../js/targets.js'); require('../js/races.js'); window.LEVELS = []; require('../js/online.js'); require('../js/looks.js'); require('../js/room.js');
 const D = P.D; let bad = 0, clock = 5000, mail = []; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : JSON.stringify(x)); };
 /** Two ends of a connection. Messages arrive in order, after lag() milliseconds, as copies. */
 function pair(lag) {

@@ -277,17 +277,17 @@
 
   /* The sailor's kit is painted in one pair of colours; the red and blue of the roughness map say where the lifejacket's and the wetsuit's own go instead, with the same light and shade.
    * The cap is white, so its own colour is only laid over it. CAP: its first and last vertex in the model (dome, button and peak follow each other); tests/coins.js checks them. */
-  const VEST = [.6038, .0245, .0116], PANEL = [.0123, .1023, .1473], CAP = [15375, 16448], CAPWHITE = .74;
+  const VEST = [.6038, .0245, .0116], PANEL = [.0123, .1023, .1473], CAP = [15375, 16448], CAPWHITE = .74, BODY = { tips: [6604, 7863], head: [12880, 15374], end: 17494 };      // BODY: fingertips, head and the first point after the last (tests/looks.js)
   function dress(m) {
     for (const t of [m.map, m.normalMap]) t.anisotropy = 4;
-    const W = [.2126, .7152, .0722], lum = c => c[0] * W[0] + c[1] * W[1] + c[2] * W[2], over = (hex, was) => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b).divideScalar(lum(was)); }, u = { uVest: { value: V() }, uPanel: { value: V() }, uCap: { value: V() }, uCapOn: { value: 0 } };
+    const W = [.2126, .7152, .0722], lum = c => c[0] * W[0] + c[1] * W[1] + c[2] * W[2], over = (hex, was) => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b).divideScalar(lum(was)); }, u = { uVest: { value: V() }, uPanel: { value: V() }, uCap: { value: V() }, uCapOn: { value: 0 } }, who = window.Looks.uniforms(), [V1, V2] = window.Looks.VERTEX, [F1, F2] = window.Looks.FRAGMENT;
     m.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, u);
-      sh.vertexShader = 'varying float vCap;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vCap = gl_VertexID >= ${CAP[0]} && gl_VertexID <= ${CAP[1]} ? 1.0 : 0.0;`);
-      sh.fragmentShader = 'uniform vec3 uVest, uPanel, uCap; uniform float uCapOn; varying float vCap;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        { vec3 k = texture2D(roughnessMap, vRoughnessMapUv).rgb; float l = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)); diffuseColor.rgb = mix(mix(diffuseColor.rgb, l * uVest, k.r), l * uPanel, k.b); diffuseColor.rgb = mix(diffuseColor.rgb, l * uCap, step(.5, vCap) * uCapOn); }`);
+      Object.assign(sh.uniforms, u, who);
+      sh.vertexShader = V1 + 'varying float vCap;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vCap = gl_VertexID >= ${CAP[0]} && gl_VertexID <= ${CAP[1]} ? 1.0 : 0.0;${V2(BODY)}`);
+      sh.fragmentShader = F1 + 'uniform vec3 uVest, uPanel, uCap; uniform float uCapOn; varying float vCap;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 k = texture2D(roughnessMap, vRoughnessMapUv).rgb; float l = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)); diffuseColor.rgb = mix(mix(diffuseColor.rgb, l * uVest, k.r), l * uPanel, k.b); diffuseColor.rgb = mix(diffuseColor.rgb, l * uCap, step(.5, vCap) * uCapOn); }${F2}`).replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * fineK;'));
     };
-    return (vest, panel, cap) => { u.uVest.value.copy(over(vest, VEST)); u.uPanel.value.copy(over(panel, PANEL)); u.uCapOn.value = cap === undefined ? 0 : 1; if (cap !== undefined) u.uCap.value.copy(over(cap, [CAPWHITE, CAPWHITE, CAPWHITE])); };
+    const paint = (vest, panel, cap) => { u.uVest.value.copy(over(vest, VEST)); u.uPanel.value.copy(over(panel, PANEL)); u.uCapOn.value = cap === undefined ? 0 : 1; if (cap !== undefined) u.uCap.value.copy(over(cap, [CAPWHITE, CAPWHITE, CAPWHITE])); }; paint.who = who; return paint;
   }
   /** A digital compass on a small bracket. It shows a steady number, renewed four times a second. */
   class Compass {
@@ -368,7 +368,7 @@
       this.boomParts = []; this.boom.traverse(o => { if (o.isMesh) { o.geometry = o.geometry.clone(); this.boomParts.push({ plain: o.material.name === 'Aluminium', g: o.geometry, p0: o.geometry.attributes.position.array.slice() }); } });
       this.trav = this.hw.trav; this.down = 0; this.lines = {};
       { const m = new THREE.MeshStandardMaterial({ color: 0xc3c8ca, roughness: .3, metalness: .8 }), g = new THREE.TorusGeometry(.0115, .0034, 6, 18); this.rings = [0, 1].map(() => { const o = new THREE.Mesh(g, m); this.small.add(o); return o; }); }
-      this.sailor = new Sailor(man);
+      this.sailor = new Sailor(man); this.skins = {}; man.traverse(o => { if (o.isSkinnedMesh) this.skins[o.material.name] = o; }); this.whoU = this.skin.who;
       this.geo = sailGeometry(); this.sail = new THREE.Group(); this.g.add(this.sail);
       this.uni = { uSunV: { value: V() }, uWrinkle: { value: 0 } };
       for (const mirror of [false, true]) {
@@ -404,7 +404,10 @@
       const A = this.arr = this.geo.attributes.position.array; this.at = (i, j) => { const k = (j * (NU + 1) + i) * 3; return V(A[k], A[k + 1], A[k + 2]); };
       if (opt.mate) this.plainly();
       if (opt.kit) this.wear(opt.kit);
+      if (opt.who) this.crew(opt.who);
     }
+    /** Who sails her (js/looks.js). */
+    crew(who) { const w = window.Looks.clean(who); if (this.who && window.Looks.same(w, this.who)) return; this.opt.who = w; window.Looks.seat(this, w); }
     /** What stands in for this boat when she is far off or one of many: a tenth of the triangles, a sixth of the drawing jobs, and no ropes that nobody could see. */
     plainly() {
       const ink = new Uint8Array(64), map = new THREE.DataTexture(ink, 16, 1), mat = new THREE.MeshStandardMaterial({ map, roughness: .32 }), find = n => this.g.getObjectByName(n); map.colorSpace = THREE.SRGBColorSpace; const c = new THREE.Color();
@@ -491,6 +494,7 @@
       if (few) for (const [m, node] of this.few.parts) { m.position.copy(node.position); m.rotation.copy(node.rotation); }
       const tl = .985, te = V(-2.145 + Math.cos(b.rudder) * tl, TILL + .043, -Math.sin(b.rudder) * tl), rat = V(-.03, .315, 0);
       this.sailor.pose(b, te, rat, dt, { M, dir, side, under: d => onBoom(d, -.045).y });
+      if (!few) window.Looks.sway(this, b, dt);
       this.ext.position.copy(te); this.ext.quaternion.setFromUnitVectors(V(1, 0, 0), this.sailor.handA.clone().sub(te).normalize());
       this.shapeSail(b, dt, t, bs, rise);
       if (few) this.lead(b, onBoom, T); else this.rigging(b, { M, dir, side, onBoom, T, over, tw });

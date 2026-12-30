@@ -15,7 +15,7 @@
   const sailor = d => {
     d = d && typeof d === 'object' ? d : {}; const T = window.Online.tidy;
     return { name: window.Words.clean(T(d.name, 24), '?'), nat: String(d.nat || '').replace(/[^A-Z]/g, '').slice(0, 3), num: String(d.num || '').replace(/\D/g, '').slice(0, 6),
-      rig: KINDS.includes(d.rig) ? d.rig : '6', kit: window.Shop ? window.Shop.clean(d.kit) : {} };
+      rig: KINDS.includes(d.rig) ? d.rig : '6', kit: window.Shop ? window.Shop.clean(d.kit) : {}, who: window.Looks.clean(d.who) };
   };
   const plan = d => {
     d = d && typeof d === 'object' ? d : {}; const R = window.RACES.find(r => r.id === d.race) || window.RACES[0];

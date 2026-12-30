@@ -1114,7 +1114,7 @@
     'Name, country letters, sail number, club, About me, results, stars and best times': 'Meno, skratka krajiny, číslo plachty, klub, text O mne, výsledky, hviezdičky a najlepšie časy',
     'For the ranking': 'Do poradia',
     'Everyone who is logged in': 'Každý, kto je prihlásený',
-    'Saved progress': 'Uložený postup',
+    'Saved progress, and how your sailor looks': 'Uložený postup a vzhľad tvojej postavy',
     'To have it on your other devices': 'Aby bol aj na tvojich iných zariadeniach',
     'You. The person who runs the game could open it to repair something': 'Ty. Prevádzkovateľ hry ho môže otvoriť, ak treba niečo opraviť',
     'You can play without giving any details. There are no advertisements, nothing is sold, and nobody watches what you do in the game. This page says what is stored, where, and how to get rid of it.': 'Hrať sa dá bez zadania akýchkoľvek údajov. Nie sú tu reklamy, nič sa nepredáva a nikto nesleduje, čo v hre robíš. Táto stránka hovorí, čo sa ukladá, kam a ako sa to dá zmazať.',
@@ -1128,7 +1128,7 @@
     'Who sees it': 'Kto to vidí',
     'Accounts run on Firebase, a service of Google. Google handles the login in the United States and takes part in the EU-U.S. Data Privacy Framework. The reason in law is that you asked for the account (Article 6(1)(b) of the GDPR). For protection against misuse it is a legitimate interest (Article 6(1)(f)).': 'Účty bežia na službe Firebase od Googlu. Prihlasovanie spracúva Google v USA a je zapojený do rámca ochrany údajov medzi EÚ a USA (Data Privacy Framework). Právnym základom je, že o účet žiadaš (článok 6 ods. 1 písm. b) GDPR). Pri ochrane pred zneužitím je to oprávnený záujem (článok 6 ods. 1 písm. f)).',
     'In online races': 'V online pretekoch',
-    'A free service called PeerJS introduces the players\' browsers to each other. After that they talk to each other directly, so people in the room could find out your internet address. They see your name, sail number and boat. Nothing of it is kept after the race.': 'Prehliadače hráčov navzájom spojí bezplatná služba PeerJS. Potom už komunikujú priamo, takže ľudia v miestnosti by mohli zistiť tvoju IP adresu. Vidia tvoje meno, číslo plachty a loď. Po pretekoch sa z toho nič neuchováva.',
+    'A free service called PeerJS introduces the players\' browsers to each other. After that they talk to each other directly, so people in the room could find out your internet address. They see your name, sail number, boat and sailor. Nothing of it is kept after the race.': 'Prehliadače hráčov navzájom spojí bezplatná služba PeerJS. Potom už komunikujú priamo, takže ľudia v miestnosti by mohli zistiť tvoju IP adresu. Vidia tvoje meno, číslo plachty, loď a postavu. Po pretekoch sa z toho nič neuchováva.',
     'How long, and how to delete it': 'Ako dlho a ako to zmazať',
     'An account stays until you delete it. Delete my account, on the page My account, removes you from the register and deletes the saved progress at once. Google removes the login from its backups within 180 days.': 'Účet zostáva, kým ho nezmažeš. Tlačidlo Zmazať môj účet na stránke Môj účet ťa hneď vymaže z registra a zmaže uložený postup. Google odstráni prihlasovacie údaje zo svojich záloh do 180 dní.',
     'Your rights': 'Tvoje práva',
@@ -2356,6 +2356,27 @@
     'The boat stands on its trolley and the mast lies beside it on the grass. Put everything together in an order that works.': 'Loď stojí na vozíku a sťažeň leží vedľa nej v tráve. Zlož všetko v poradí, ktoré funguje.',
     'Not yet.': 'Ešte nie.',
     /* Rig the boat (js/rigup.js) */
-    'Next step': 'Ďalší krok'
+    'Next step': 'Ďalší krok',
+    /* who sails the boat (js/crew.js) */
+    'Choose your sailor': 'Vybrať postavu',
+    'Woman or man, face, skin and hair.': 'Žena alebo muž, tvár, pleť a vlasy.',
+    'Your sailor': 'Tvoja postava',
+    'Skin {} of {}, from light to dark': 'Pleť {} z {}, od svetlej po tmavú',
+    'Woman, face {}': 'Žena, tvár {}',
+    'Man, face {}': 'Muž, tvár {}',
+    'Black#hair': 'Čierne',
+    'Dark brown#hair': 'Tmavohnedé',
+    'Brown#hair': 'Hnedé',
+    'Red#hair': 'Ryšavé',
+    'Blond#hair': 'Blond',
+    'Grey#hair': 'Sivé',
+    'The other sailors could not be loaded. Check your connection and open this page again.': 'Ostatné postavy sa nepodarilo načítať. Skontroluj pripojenie a otvor túto stránku znova.',
+    'The sailors are coming aboard...': 'Postavy nastupujú...',
+    'Sailor': 'Postava',
+    'Skin': 'Pleť',
+    'Hair colour': 'Farba vlasov',
+    'Hair': 'Vlasy',
+    'Short': 'Krátke',
+    'Tied back': 'Zopnuté'
   };
 })();

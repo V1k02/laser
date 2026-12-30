@@ -5,6 +5,8 @@
   'use strict';
   const SUMS = {
     'js/models.bin': 'b6620f3c1194677',
+    'js/looks.bin': '6d2a4abe98915',
+    'js/looks.webp': 'a191f354177774',
     'club/club.bin': '47f3bd103055234',
     'club/club.json': 'a07df68e170385',
     'club/hi/Grass004_c.webp': '488bbbd7271136',

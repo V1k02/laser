@@ -47,7 +47,7 @@
       if (window.Words.rude(name)) { this.err(tr`Please choose another name. Children play here too.`); $('rname').focus(); return null; }
       if (!p.name) { p.name = name; p.at = Date.now(); G.save(); } return this.me(name);
     },
-    me(name = this.game.profile.name) { const G = this.game, p = G.profile; return { name, nat: p.nat, num: p.num || '', rig: G.ownRig || G.me.rig.id, kit: window.Shop.kit(G) }; },
+    me(name = this.game.profile.name) { const G = this.game, p = G.profile; return { name, nat: p.nat, num: p.num || '', rig: G.ownRig || G.me.rig.id, kit: window.Shop.kit(G), who: window.Crew.who(G) }; },
     why(e) {
       return {
         'peer-unavailable': tr`There is no room with this code. Check it with the person who made it.`, 'browser-incompatible': tr`This browser cannot connect to other players.`,
