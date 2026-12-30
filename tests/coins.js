@@ -1,6 +1,6 @@
 // node tests/coins.js   Coins and the chandlery: what sailing pays, what is left after buying, two devices, and what other players may send. Also finds the sailor's cap in the model.
 const fs = require('fs'), path = require('path'); globalThis.window = globalThis; window.Phys = require('../js/physics.js'); globalThis.matchMedia = () => ({ matches: true }); globalThis.document = {};
-require('../js/i18n.js'); require('../js/targets.js'); require('../js/races.js'); window.LEVELS = [{ id: 'tack' }]; require('../js/online.js'); require('../js/shop.js');
+require('../js/i18n.js'); require('../js/targets.js'); require('../js/races.js'); window.LEVELS = [{ id: 'tack' }]; window.Care = require('../js/care.js'); require('../js/online.js'); require('../js/shop.js');
 const { Shop, Online } = window; let bad = 0; const ok = (what, v, ...x) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', what, ...(v ? [] : x)); }, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const fleet = ['Tern', 'Dunlin', 'Plover'], L = (r, place, d = Math.random(), x = {}) => ({ r, c: '6', d, t: 400, k: 12, b: 0, o: [...fleet.slice(0, place - 1), 'You', ...fleet.slice(place - 1)], ...x }), G = o => ({ log: [], stars: {}, gain: {}, have: {}, profile: {}, bests: {}, wallet: 'w', ...o });
 const pay = (...log) => Shop.earned(G({ log }));

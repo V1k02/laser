@@ -14,6 +14,10 @@ SHOP = dict(o=(-18.4, 10.0, 1.13), L=7.2, W=6.4, H=2.6, T=.14, top=5.72, size=(1
             rect=dict(floor=(0, 0, 504, 448), n=(512, 0, 504, 378), s=(512, 386, 504, 378), c0=(0, 456, 448, 240), c1=(0, 704, 448, 240), e=(456, 772, 340, 178), w=(804, 772, 340, 178)))
 
 
+WORKS = dict(o=(31.0, 13.0, 1.07), L=7.6, W=9.0, H=2.9, T=.14, top=5.96, size=(1152, 1136), turn=1,      # the boathouse: its front looks west
+             rect=dict(floor=(0, 0, 480, 568), c0=(0, 576, 480, 260), c1=(0, 844, 480, 260), n=(488, 0, 480, 376), s=(488, 384, 480, 376), e=(488, 768, 540, 180), w=(488, 952, 540, 180)))
+
+
 def faces(me):
     n = len(me.polygons)
     N, C = np.empty(n*3), np.empty(n*3)
@@ -55,11 +59,12 @@ def uv_in(me):
     return uv
 
 
-def uv_store(me):
-    """The same for the chandlery."""
-    S = SHOP
+def uv_store(me, S=SHOP):
+    """The same for the chandlery and the boathouse, whose ridges run away from the door."""
     N, C, lt, lv, V = faces(me)
     N, P, c = np.repeat(N, lt, 0), V[lv] - S["o"], np.repeat(C, lt, 0) - S["o"]
+    if S.get("turn"):                                        # x along the front, y into the house
+        N, P, c = (np.c_[-q[:, 1], q[:, 0], q[:, 2]] for q in (N, P, c))
     x, y, z = P.T
     k = np.full(len(lv), "floor", dtype="U5")
     k[(N[:, 2] < -.3) & (c[:, 0] < S["L"]/2)] = "c0"
@@ -85,6 +90,7 @@ def uv_out(me):
 
 IN = ("inside.floor", "inside.plaster", "inside.clad", "inside.wains")
 STORE = ("store.boards", "store.lining")
+WORK = ("works.boards", "works.lining")
 OUTSIDE = ("site.ground", "site.pave", "site.slip")
 
 
@@ -107,7 +113,9 @@ def remember(OUT):
             me.vertices.foreach_get("co", P)
             a.data.foreach_get("vector", g)
             old[me.name] = P, g
-    for n in IN + STORE:
+    for n in IN + STORE + WORK:
+        if n not in bpy.data.objects:
+            continue
         me = bpy.data.objects[n].data
         P, w = np.empty(len(me.vertices)*3, "f4"), np.empty(len(me.loops)*2, "f4")
         me.vertices.foreach_get("co", P)
@@ -117,7 +125,7 @@ def remember(OUT):
 
 
 def run(OUT, BLEND, again=False, more=False):
-    """again: only the shop and what is of metal, in a scene that was lit before. more: only what is new since lit_base.blend, and the ground."""
+    """again: only the shop and what is of metal, in a scene that was lit before. more: only what is new since lit_base.blend, and the ground. "works" among the words: the boathouse's light map too."""
     old = remember(OUT) if more else {}
     q = [int(x) for x in sys.argv[2:] if x.isdigit()]
     spp_v, spp_i = q if len(q) == 2 else (192, 384)
@@ -141,17 +149,17 @@ def run(OUT, BLEND, again=False, more=False):
     for o in bpy.data.objects:
         if o.type == "MESH" and o.get("mat") in ("glass", "glow"):
             o.hide_render = True
-    obs = [o for o in bpy.data.objects if o.type == "MESH" and "zone" in o and o["mat"] not in ("glass", "glow", "leaf", "plant") and not o.hide_render]
+    obs = [o for o in bpy.data.objects if o.type == "MESH" and "zone" in o and o["mat"] not in ("glass", "glow", "leaf", "plant") and o["zone"] != "proxy" and not o.hide_render]
     seen, vert, imgs = set(), [], []
     for o in obs:
         if o.data.name in seen:
             continue
         seen.add(o.data.name)
-        if o.name in IN + STORE + OUTSIDE:
+        if o.name in IN + STORE + WORK + OUTSIDE:
             imgs.append(o)
         else:
             vert.append(o)
-    if len(imgs) != 9:
+    if len(imgs) != 11:
         raise SystemExit("light map objects missing")
     if again:
         vert, imgs = [o for o in vert if o["zone"] == "store" or o["mat"] in ("brass", "steel", "iron")], [o for o in imgs if o.name in STORE]
@@ -166,14 +174,15 @@ def run(OUT, BLEND, again=False, more=False):
                 me.attributes.new("light", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", k[1])
                 me["kept"] = 1
         vert = [o for o in vert if "kept" not in o.data]
+        fresh = OUTSIDE + (WORK if "works" in sys.argv or (WORK[0], "map") not in old else ())
         for o in imgs:                                       # the rooms keep their light maps, so they need their old places in them
-            if o.name not in OUTSIDE:
+            if o.name not in fresh:
                 P, w = np.empty(len(o.data.vertices)*3, "f4"), old[o.name, "map"][1]
                 o.data.vertices.foreach_get("co", P)
                 if len(P) != len(old[o.name, "map"][0]) or np.abs(P - old[o.name, "map"][0]).max() > .001 or len(w) != len(o.data.loops)*2:
                     raise SystemExit(f"{o.name} has changed: bake everything")
                 (o.data.uv_layers.get("light") or o.data.uv_layers.new(name="light")).data.foreach_set("uv", w)
-        imgs = [o for o in imgs if o.name in OUTSIDE]
+        imgs = [o for o in imgs if o.name in fresh]
         print("new:", [o.name for o in vert])
     print("vertices", sum(len(o.data.vertices) for o in vert), "objects", len(vert), "maps", [o.name for o in imgs])
 
@@ -226,7 +235,7 @@ def run(OUT, BLEND, again=False, more=False):
     c.samples = spp_i
     res = {}
     for o in imgs:
-        size, f, key = (LM_IN, uv_in, "in") if o.name in IN else (SHOP["size"], uv_store, "store") if o.name in STORE else (LM_OUT, uv_out, "out")
+        size, f, key = (LM_IN, uv_in, "in") if o.name in IN else (SHOP["size"], uv_store, "store") if o.name in STORE else (WORKS["size"], lambda me: uv_store(me, WORKS), "works") if o.name in WORK else (LM_OUT, uv_out, "out")
         me = o.data
         lay = me.uv_layers.get("light") or me.uv_layers.new(name="light")
         lay.data.foreach_set("uv", f(me).ravel())

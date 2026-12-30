@@ -43,7 +43,7 @@ def grow(q, box_, n, dens, h, out, edge=False):
     p = off(X[:, 0], X[:, 1], PATHS)
     for (x, y), k, d in zip(X, m, p):
         g = ground(x, y)
-        if q.random() > k*dens(x, y, d) or g < .30 or any((x - a)**2 + (y - b)**2 < r*r for a, b, r in BLOCK):
+        if q.random() > k*dens(x, y, d) or g < .30 or housed(x, y, .35) or any((x - a)**2 + (y - b)**2 < r*r for a, b, r in BLOCK):
             continue
         a, b, c = patch(x, y, 1), patch(x, y, 4), patch(x, y, 9)
         near = d < 3.2
@@ -408,7 +408,7 @@ def shrubs():
         if patch(3, y*2, 5) > .38:
             bush(-45.9 + q.normal(0, .3), y, q.uniform(1.1, 2.0), ("shrub", "bush", "evergreen")[int(q.integers(3))])
     for x, y, h, c in ((-30.4, 11.6, 1.5, "shrub"), (-41.2, 13.3, 1.7, "bush"), (-40.2, 12.5, 1.2, "hydrangea"), (-35.2, 18.0, 1.7, "bush"), (-32.4, 22.8, 1.9, "shrub"), (-28.2, 14.6, 1.3, "evergreen"), (-24.9, 10.0, 1.3, "bush"), (-25.9, 17.2, 1.6, "shrub"), (-24.7, 18.0, 1.2, "hydrangea"),
-                       (-22.7, 19.6, 1.8, "evergreen"), (-21.4, 20.4, 1.5, "bush"), (-11.6, 21.4, 1.2, "bush"), (4.8, 22.2, 1.5, "shrub"), (19.0, 23.6, 1.3, "bush"), (22.4, 24.2, 1.5, "shrub"), (24.0, 23.9, 1.2, "hydrangea"), (28.6, 23.6, 1.7, "bush"), (29.9, 22.4, 1.4, "evergreen"), (29.6, 6.0, 1.2, "bush"), (30.3, 13.4, 1.4, "shrub"), (-43.4, 9.0, 1.4, "shrub")):
+                       (-22.7, 19.6, 1.8, "evergreen"), (-21.4, 20.4, 1.5, "bush"), (-11.6, 21.4, 1.2, "bush"), (4.8, 22.2, 1.5, "shrub"), (19.0, 23.6, 1.3, "bush"), (22.4, 24.2, 1.5, "shrub"), (24.0, 23.9, 1.2, "hydrangea"), (28.6, 23.6, 1.7, "bush"), (29.9, 22.4, 1.4, "evergreen"), (31.4, 4.55, 1.1, "bush"), (30.5, 14.2, 1.4, "shrub"), (-43.4, 9.0, 1.4, "shrub")):
         bush(x, y, h, c)
     for x, y in ((-41.2, 10.6), (-42.6, 12.2), (-37.3, 17.4), (-35.9, 16.4), (-34.4, 22.0), (-29.1, 20.9), (-27.7, 19.7), (-30.2, 10.2), (-31.5, 9.0), (-33.4, 14.2), (-35.4, 13.2), (-32.4, 3.4), (-30.9, 3.3), (-10.2, 21.9), (-13.6, 20.8), (-15.2, 19.9), (-18.2, 16.9), (-28.4, 12.6), (-26.3, 14.4), (-40.0, 10.4)):
         for _ in range(2):
@@ -477,7 +477,7 @@ def lawn_west():
 LAMPS = ((-20.6, 2.72), (-26.8, 4.85), (-31.4, 7.45), (-35.4, 7.9), (-22.15, 13.0), (-17.6, 18.95), (-7.4, 18.95), (3.0, 18.45))
 
 
-HOUSES = ((-9, 3, 8.5, 16), (-18.4, -11.2, 10, 16.4))         # clubhouse and shop: west, east, south, north
+HOUSES = ((-9, 3, 8.5, 16), (-18.4, -11.2, 10, 16.4), (HX0, HX1, HY0, HY1))      # clubhouse, shop and boathouse: west, east, south, north
 
 
 def keep_out(P):

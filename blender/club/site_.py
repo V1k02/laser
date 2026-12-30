@@ -24,7 +24,26 @@ def swell(x, y):
     return h*(1 - .5*n) + n*n*(3 - 2*n)*(2.6 + .8*math.sin(x*.11 + 2)) + min(1, max(0, y - 26)/6)*.16*math.sin(x*.5 + y*.3)
 
 
+HX0, HX1, HY0, HY1 = 31.0, 40.0, 5.4, 13.0                    # the boathouse: west, east, south, north
+HG = YARD + .07                                              # the ground is level under it
+
+
+def housed(x, y, m=.0):
+    """Under the boathouse, or closer to it than m."""
+    return HX0 - m < x < HX1 + m and HY0 - m < y < HY1 + m
+
+
 def ground(x, y):
+    h = ground0(x, y)
+    d = math.hypot(max(HX0 - x, x - HX1, 0), max(HY0 - y, y - HY1, 0))
+    if d >= 2.4:
+        return h
+    k = d/2.4
+    k = k*k*(3 - 2*k)
+    return HG + (h - HG)*k
+
+
+def ground0(x, y):
     rise = swell(x, y) + 1.0*max(0, min(1, (y - 19)/20))**1.5 + .10*math.sin(x*.21 + 1)*math.sin(y*.17)*min(1, max(0, (y - 5)/5))*(1 if y > 17 or x > 17 or x < -12 else .0)
     if QX0 <= x <= QX1:
         return YARD + rise
@@ -58,7 +77,7 @@ FIRE = (-38.2, 7.0)
 # flower beds: a line and its half width
 BEDS = dict(pole=([(6.6, 3.9), (6.6, 3.91)], 1.22), shop_w=([(-19.0, 10.7), (-19.0, 16.0)], .42), shop_n=([(-17.8, 16.95), (-11.8, 16.95)], .36), walk_a=([(-8.6, 21.1), (-5.2, 21.35)], .62), walk_b=([(-1.4, 21.1), (3.0, 20.5)], .60),
             gate_l=([(8.3, 24.45), (10.4, 24.45)], .46), gate_r=([(14.7, 24.45), (17.4, 24.45)], .46), bend=([(-22.9, 10.2), (-23.1, 12.0)], .55), turn=([(-26.9, 7.6), (-29.4, 7.5)], .60))
-TREES = ((-15.9, 19.3, 8.6, "birch", 4), (-23.6, 14.2, 7.4, "birch", 9), (-13.0, 21.6, 11.5, "linden", 2), (6.2, 20.8, 10.4, "linden", 5), (17.0, 21.9, 12.0, "linden", 8), (26.4, 20.6, 10.8, "linden", 12), (30.6, 9.6, 8.2, "birch", 14), (-27.0, 13.5, 9.8, "linden", 17), (-3.2, 23.0, 9.4, "linden", 23))
+TREES = ((-15.9, 19.3, 8.6, "birch", 4), (-23.6, 14.2, 7.4, "birch", 9), (-13.0, 21.6, 11.5, "linden", 2), (6.2, 20.8, 10.4, "linden", 5), (17.0, 21.9, 12.0, "linden", 8), (26.4, 20.6, 10.8, "linden", 12), (31.3, 17.6, 8.2, "birch", 14), (-27.0, 13.5, 9.8, "linden", 17), (-3.2, 23.0, 9.4, "linden", 23))
 GROVE = ((-31.6, 2.2, 8.4, "willow", 41), (-42.6, 12.4, 8.6, "linden", 42), (-43.6, 19.6, 11.0, "birch", 43), (-34.6, 23.2, 9.6, "birch", 45), (-28.4, 21.4, 9.0, "birch", 46), (-44.6, 4.6, 7.6, "birch", 47))
 HAMMOCK = ((-27.0, 13.5), (-23.6, 14.2))
 MOWN = ((-25.3, 13.7, 2.5), (-38.2, 7.0, 3.2), (-24.6, 2.6, 1.6))      # short grass: under the hammock, at the fire, by the boat

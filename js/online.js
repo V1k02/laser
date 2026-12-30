@@ -16,14 +16,14 @@
   /** The part of the game that belongs to the player, always written the same way so that two copies can be compared. */
   function pack(g) {
     const { photo, look, ...profile } = obj(g.profile);
-    return { profile: sorted(profile), log: (Array.isArray(g.log) ? g.log : []).filter(L => L && Array.isArray(L.o) && L.o.includes('You')).sort((a, b) => a.d - b.d).slice(-1000), stars: sorted(obj(g.stars)), bests: sorted(obj(g.bests)), gain: sorted(coins(g.gain)), have: sorted(coins(g.have)), trip: { m: Math.round((+obj(g.trip).m || 0) / 10) * 10, v: +obj(g.trip).v || 0 } };
+    return { profile: sorted(profile), log: (Array.isArray(g.log) ? g.log : []).filter(L => L && Array.isArray(L.o) && L.o.includes('You')).sort((a, b) => a.d - b.d).slice(-1000), stars: sorted(obj(g.stars)), bests: sorted(obj(g.bests)), gain: sorted(coins(g.gain)), have: sorted(coins(g.have)), trip: { m: Math.round((+obj(g.trip).m || 0) / 10) * 10, v: +obj(g.trip).v || 0 }, care: window.Care.tidy(g.care) };
   }
   /** Two copies of the same player, from two devices: nothing that was sailed is lost, and the newer details win. */
   function merge(a, b) {
     a = pack(a); b = pack(b); const newer = (b.profile.at || 0) > (a.profile.at || 0) || (!a.profile.at && !a.profile.name) ? b.profile : a.profile, log = new Map([...b.log, ...a.log].map(L => [L.d + L.r, L])), stars = { ...b.stars }, bests = { ...b.bests }, gain = { ...b.gain }, have = { ...b.have };
     for (const k in a.stars) stars[k] = Math.max(stars[k] || 0, a.stars[k]); for (const k in a.bests) bests[k] = Math.min(bests[k] || Infinity, a.bests[k]);
     for (const k in a.gain) gain[k] = Math.max(gain[k] || 0, a.gain[k]); for (const k in a.have) have[k] = Math.max(have[k] || 0, a.have[k]);      // coins of online races, one total per device, and what was bought (js/shop.js)
-    return pack({ profile: newer, log: [...log.values()], stars, bests, gain, have, trip: { m: Math.max(a.trip.m, b.trip.m), v: Math.max(a.trip.v, b.trip.v) } });
+    return pack({ profile: newer, log: [...log.values()], stars, bests, gain, have, trip: { m: Math.max(a.trip.m, b.trip.m), v: Math.max(a.trip.v, b.trip.v) }, care: window.Care.merge(a.care, b.care) });
   }
   /** The best place at each regatta counts. The club race does not: everyone picks their own wind there. */
   function points(log) { const best = {}; for (const L of log) if (!L.q && L.r !== 'club' && window.RACES.some(R => R.id === L.r)) best[L.r] = Math.max(best[L.r] || 0, POINTS[place(L)] || 0); return Object.values(best).reduce((s, n) => s + n, 0); }

@@ -384,13 +384,19 @@
     wear(kit) {
       const o = this.opt, k = o.kit = kit || {}; if (!this.gear) {
         if (!Object.keys(k).length) return;                          // most boats never change: they go on sharing their materials
-        const own = (name, root) => { let m = null; root.traverse(q => { if (q.isMesh && q.material.name === name) q.material = m = m || q.material.clone(); }); return [m, m.color.clone()]; };
-        this.gear = { ext: own('Carbon', this.ext), hull: own('Gelcoat', this.g), vane: own('VaneOrange', this.vane), shades: own('Lens', this.g) };
+        this.gearUp();
       }
       for (const n in this.gear) { const [m, was] = this.gear[n]; if (k[n] === undefined) m.color.copy(was); else m.color.set(k[n]); }
       this.skin(k.vest ?? (o.vest || o.accent), k.suit ?? (o.panel || 0x1d5a6b), k.cap); this.rope.sheet.mesh.material.color.set(k.sheet ?? LINES.sheet);
       if (k.compass !== undefined && !this.compass) { this.compass = new Compass(this.g); this.compassAt = this.compass.g.position.set(COMPASS[0], COMPASS[1], 0); } if (this.compass) this.compass.g.visible = k.compass !== undefined;
     }
+    /** From now on some of its materials are its own. */
+    gearUp() {
+      const own = (name, root) => { let m = null; root.traverse(q => { if (q.isMesh && q.material.name === name) q.material = m = m || q.material.clone(); }); return [m, m.color.clone()]; };
+      this.gear = { ext: own('Carbon', this.ext), hull: own('Gelcoat', this.g), vane: own('VaneOrange', this.vane), shades: own('Lens', this.g) };
+    }
+    /** Dirt and wear on the hull (js/care.js): only the player's own boat has them. */
+    grime(p) { if (!this.gear) this.gearUp(); this.coat ||= window.Grime.coat(this.gear.hull[0]); window.Grime.show(this.coat, p); }
     mastAt(z, b, o = V()) {                                          // z: height above the step
       const t = z / b.rig.mast, bend = b.shape.bend * b.rig.mast / 6.12, lee = b.boom >= 0 ? 1 : -1;
       return o.set(1.12 - .052 * z - b.rig.aft * Math.max(0, z - 1) - .50 * bend * t ** 2.4 + .16 * bend * Math.sin(Math.PI * Math.min(1, t * 1.05)), .02 + z, lee * .13 * Math.min(1.6, b.load) * t * t);

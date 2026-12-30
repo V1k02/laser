@@ -5,8 +5,8 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 import bake
-from site_ import BEDS, off
-import kit, shop                                             # shop: for its materials
+from site_ import BEDS, HX1, HY0, HY1, off
+import kit, shop, hangar                                     # shop, hangar: for their materials
 from kit import MATS, MASK, lin
 
 PLAIN = ("gel", "satin", "matt", "steel", "brass")
@@ -14,8 +14,9 @@ SAME = dict(paint="painted", clad="painted", wains="painted", cork="painted")
 LMAX = 4.0                                                   # the brightest baked light that fits
 CELLS, CELLS3 = (6, 4), (4, 2)
 GARDEN = ("garden", "grove", "wood", "beds", "shrubs", "meadow")
-parcel = lambda z: 1 if z in STORE else 2 if z in GARDEN else 0      # each has a picture of its own for the scanned models
+parcel = lambda z: 1 if z in STORE else 2 if z in GARDEN else 3 if works(z) else 0      # each has a picture of its own for the scanned models
 STORE = ("store", "storeglass")                              # the goods of the chandlery: a parcel of their own, loaded after the rest
+works = lambda z: z == "works" or z.startswith("c_")         # the same for the workshop in the boathouse
 
 
 def corners(o):
@@ -43,7 +44,7 @@ def corners(o):
 def run(OUT, BLEND):
     t0 = time.time()
     bpy.ops.wm.open_mainfile(filepath=f"{OUT}/lit.blend")
-    for n in bake.IN + bake.STORE + bake.OUTSIDE:            # without this the walls and floors would be black
+    for n in bake.IN + bake.STORE + bake.WORK + bake.OUTSIDE:            # without this the walls and floors would be black
         w = np.zeros(len(bpy.data.objects[n].data.loops)*2)
         if "light" in bpy.data.objects[n].data.uv_layers:
             bpy.data.objects[n].data.uv_layers["light"].data.foreach_get("uv", w)
@@ -53,8 +54,8 @@ def run(OUT, BLEND):
     os.makedirs(RAW, exist_ok=True)
     from PIL import Image
     pm = {}
-    for i, st, n in [(i, st, n) for st in (0, 1, 2) for i, n in enumerate(sorted({o["mat"] for o in bpy.data.objects if str(o.get("mat", "")).startswith("p.") and parcel(o["zone"]) == st}))]:      # which file each scanned model uses; how much of it is metal
-        assert i < (CELLS[0]*CELLS[1] if st < 2 else CELLS3[0]*CELLS3[1]), "too many scans for one picture"
+    for i, st, n in [(i, st, n) for st in (0, 1, 2, 3) for i, n in enumerate(sorted({o["mat"] for o in bpy.data.objects if str(o.get("mat", "")).startswith("p.") and parcel(o["zone"]) == st}))]:      # which file each scanned model uses; how much of it is metal
+        assert i < (CELLS[0]*CELLS[1] if st != 2 else CELLS3[0]*CELLS3[1]), "too many scans for one picture"
         m = bpy.data.materials[n]
         diff = next(q.image.filepath for q in m.node_tree.nodes if q.type == "TEX_IMAGE")
         diff = os.path.abspath(bpy.path.abspath(diff))
@@ -64,7 +65,7 @@ def run(OUT, BLEND):
         pm[st, n] = dict(i=i, diff=diff, nor=b + "_nor_gl_1k.jpg", arm=arm, metal=round(float(met), 2))
     groups, boards = {}, {}
     for o in bpy.data.objects:
-        if o.type != "MESH" or "zone" not in o or "copy" in o:
+        if o.type != "MESH" or "zone" not in o or "copy" in o or o["zone"] == "proxy":
             continue
         z, m = o["zone"], o["mat"]
         P, N, U, U2, T, G, I = corners(o)
@@ -83,7 +84,7 @@ def run(OUT, BLEND):
                 cx, cy = q["i"] % C[0], q["i"]//C[0]
                 e = .012
                 U = np.c_[(cx + e + U[:, 0]*(1 - 2*e))/C[0], 1 - (cy + e + (1 - U[:, 1])*(1 - 2*e))/C[1]]
-            k, ro, me_ = ("props", "props2", "props3")[parcel(z)], 1.0, q["metal"]
+            k, ro, me_ = ("props", "props2", "props3", "props4")[parcel(z)], 1.0, q["metal"]
         else:
             k, ro, me_ = SAME.get(m, "plain" if m in PLAIN else m), d.get("rough", 1), d.get("metal", 0)
         if m == "brass":                                     # the hues in the model are those of brass in a photograph; what it reflects by itself is a paler gold
@@ -139,9 +140,11 @@ def run(OUT, BLEND):
     live = pl.pop("live")
     places = {k: P3(v) for k, v in pl.items() if isinstance(v, (list, tuple)) and len(v) == 3}
     places["live"] = P3(live) + [round(math.radians(live[3]), 4)]
-    man = dict(meshes=[m for m in out if m["zone"] not in STORE], boards=boards, copies=copies, places=places, lmax=LMAX, mask=[MASK[0], -(MASK[1] + MASK[3]), MASK[2], MASK[3]], walk=walk(sc, live, RAW))
+    man = dict(meshes=[m for m in out if m["zone"] not in STORE and not works(m["zone"])], boards=boards, copies=copies, places=places, lmax=LMAX, mask=[MASK[0], -(MASK[1] + MASK[3]), MASK[2], MASK[3]], walk=walk(sc, live, RAW))
     store = dict(meshes=[m for m in out if m["zone"] in STORE], mats={})
     own = {m["mat"] for m in store["meshes"]} - {m["mat"] for m in man["meshes"]}      # materials only the goods have
+    work = dict(meshes=[m for m in out if works(m["zone"])], mats={})
+    print("works", sum(m["nt"] for m in work["meshes"]), "triangles")
     print("store", sum(m["nt"] for m in store["meshes"]), "triangles, own materials", sorted(own))
     texs = {}
     mats = {}
@@ -171,11 +174,11 @@ def run(OUT, BLEND):
             assert m not in own
             q["mix"], q["mixtile"], q["mixtint"], q["tile"] = d["mix"], d["mixtile"], [round(x, 3) for x in lin(d["mixtint"])], d["tile"]
             texs.setdefault(d["mix"], {}).update(c=1, n=1)
-        (store["mats"] if m in own else mats)[m] = q
+        (work["mats"] if m == "works_art" else store["mats"] if m in own else mats)[m] = q
     mats["painted"] = dict(rough=1, bump=.28, nor="rough_wood")
     man["mats"] = mats
     lightmaps(OUT, RAW)
-    json.dump(dict(man=man, store=store, tex={t: dict(q, src=files(t)) for t, q in texs.items()}, props=[p for k, p in pm.items() if k[0] == 0], props2=[p for k, p in pm.items() if k[0] == 1], props3=[p for k, p in pm.items() if k[0] == 2], cells=CELLS, cells3=CELLS3, leaves=kit.LEAF_PNG, plants=kit.PLANT_PNG, mask=kit.MASK_PNG, dest=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "club"))), open(f"{RAW}/list.json", "w"))
+    json.dump(dict(man=man, store=store, work=work, tex={t: dict(q, src=files(t)) for t, q in texs.items()}, props=[p for k, p in pm.items() if k[0] == 0], props2=[p for k, p in pm.items() if k[0] == 1], props3=[p for k, p in pm.items() if k[0] == 2], props4=[p for k, p in pm.items() if k[0] == 3], cells=CELLS, cells3=CELLS3, leaves=kit.LEAF_PNG, plants=kit.PLANT_PNG, mask=kit.MASK_PNG, dest=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "club"))), open(f"{RAW}/list.json", "w"))
     print("written", round(time.time() - t0), "s")
 
 
@@ -190,7 +193,7 @@ def files(t):
 def lightmaps(OUT, RAW):
     """Fills the gaps, takes out the grain, stores the square root in 8 bits."""
     from PIL import Image
-    for k in ("in", "out", "store"):
+    for k in ("in", "out", "store", "works"):
         a = np.load(f"{OUT}/lm_{k}.npy").astype(float)
         c, m = a[..., :3], a[..., 3] > .5
         # blurs across the image, but not across a step in brightness
@@ -219,7 +222,7 @@ def lightmaps(OUT, RAW):
         print("light map", k, "mean", c.mean().round(3), "max", c.max().round(2))
 
 
-STEP, X0, X1, Y0, Y1 = .15, -46.95, 32.1, -27.6, 25.2
+STEP, X0, X1, Y0, Y1 = .15, -46.95, 40.05, -27.6, 25.2
 
 
 def walk(sc, live, RAW):
@@ -245,7 +248,7 @@ def walk(sc, live, RAW):
     shut = off(CX, CY, BEDS.values()) < .02                  # flower beds and what is too dense to walk through
     for a, b, r in json.loads(sc["block"]):
         shut |= (CX - a)**2 + (CY - b)**2 < r*r
-    reach = (CY < 26) & ((CY > -4.5) | (abs(CX) < 9))
+    reach = (CY < 26) & ((CY > -4.5) | (abs(CX) < 9)) & ((CX < 32) & ((CX < 31) | (CY > HY1) | (CY < HY0)) | (CX > 30.9) & (CX < HX1 - .15) & (CY > HY0 + .15) & (CY < HY1 - .15))
     dn = Vector((0, 0, -1))
     ca, sa = math.cos(math.radians(live[3])), math.sin(math.radians(live[3]))
     for j in range(ny):

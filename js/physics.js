@@ -194,6 +194,11 @@
     const v = abs(u) * KN; let i = 1; while (i < HULL_V.length - 1 && v > HULL_V[i]) i++;
     return .5 * RHO_W * u * u * (lerp(HULL_A[i - 1], HULL_A[i], clamp((v - HULL_V[i - 1]) / (HULL_V[i] - HULL_V[i - 1]), 0, 1)) + (u < 0 ? STERN : 0));
   }
+  /** The part of that drag that is friction of water on gelcoat, which is all a dirty or a rough hull can make worse: the ITTC 1957 line on 3.1 square metres of wetted hull, two thirds of them once she planes. */
+  function skinDrag(u) {
+    const v = abs(u); if (v < .05) return 0; const cf = .075 / pow2(Math.log10(v * 3.9 / 1.1e-6) - 2);
+    return min(.92 * hullDrag(v), .5 * RHO_W * v * v * cf * 3.1 * (1 - .34 * smooth(3, 5.5, v)));
+  }
   /** Heeled a little she wets less and slips along more easily, up to about 4 1/2 knots; faster than that heel only makes more waves, and with the gunwale in the water it is a brake at any speed. */
   function heelDrag(heel, u) {
     const h = abs(heel), fast = smooth(2.2, 3.3, abs(u)), s = sin(h);
@@ -237,10 +242,11 @@
   const HULL = 59, RIG = 14, CREW = 80, MASS = HULL + RIG + CREW + 6, REACH = 1.16;
   const BOARD = { x: .22, s: .245, z: -.47 }, RUD = { x: -2.19, s: .125, z: -.40 };
 
+  const LINES = ['vang', 'cunningham', 'outhaul'];
   class Boat {
     constructor(o = {}) {
       this.ctl = Object.assign({ sheet: .75, vang: .45, cunningham: .2, outhaul: .5, tiller: 0, hike: .5, board: 1, autoHike: true, autoSheet: false }, o.ctl);
-      this.crewSkill = o.skill || 1; this.setRig(o.rig);
+      this.crewSkill = o.skill || 1; this.wear = null; this.setRig(o.rig);      // wear: what a neglected boat costs (js/care.js), null for one in good order
       this.reset(o.x || 0, o.z || 0, o.heading || 0);
     }
     setRig(id) { this.rig = RIGS[id] || RIGS['7']; }
@@ -298,10 +304,11 @@
       this.tws = w.speed; this.twa = wrap(w.from - this.heading); this.windFrom = w.from; this.puff = w.puff;
       const af = wf - this.u, as = ws - this.v;
       this.aws = hypot(af, as); this.awa = atan2(-as, -af); this.tacking(dt); const T = this.tack;
-      if (c.autoSheet && !this.capsized) c.sheet += clamp(this.idealSheet() - c.sheet, -.9 * dt, .55 * dt);
+      if (c.autoSheet && !this.capsized) c.sheet += clamp(this.idealSheet() - c.sheet, -.9 * dt, .55 * dt * (this.wear ? this.wear.haul : 1));
 
       const load = pow2(this.aws / 7.6); this.load += (min(load, 2.4) - this.load) * min(1, dt * 3);
-      const shape = sailShape(c, this.load, this.shape);
+      const wr = this.wear; let trim = c; if (wr) { trim = this._c ||= {}; trim.sheet = c.sheet; for (const k of LINES) trim[k] = c[k] * (1 - wr.reach); }      // stretched ropes and stiff blocks do not pull all the way
+      const shape = sailShape(trim, this.load, this.shape);
 
       /* boom swings like a wind vane until the sheet stops it */
       const past = this.past = this.boom * this.awa > 0 && abs(this.awa) > 100 * D ? 180 - abs(this.awa) / D : 0, edge = leeLimit(shape.leech); this.slip = past > edge || this.slip && past > 20;      // slip: the wind has got behind the sail, now it goes all the way
@@ -367,8 +374,9 @@
       let hydroM = 0;
       const foil = (x, z, S, slope, stall, defl, e, wash) => {
         const vl = this.v + this.r * x + this.p * (z - .25), fw = this.u, q = .5 * RHO_W * S * (fw * fw + vl * vl), d = fw >= 0 ? 1 : -1;
+        if (wr) { slope *= 1 - wr.slope; stall *= 1 - wr.stall; }                      // nicks in the leading edge: less lift, and the flow lets go sooner
         const flow = atan2(vl, abs(fw) + .05) - wash, a = flow + defl * d, vent = 1 - .55 * smooth(28 * D, 60 * D, abs(this.heel)), cl = foilCL(a, slope, stall) * vent;
-        const cd = .0095 + cl * cl / (PI * e) + .9 * smooth(stall, stall + 12 * D, abs(a)) * sin(a) * sin(a), cf = cos(flow), sf = sin(flow);
+        const cd = .0095 + (wr ? wr.cd : 0) + cl * cl / (PI * e) + .9 * smooth(stall, stall + 12 * D, abs(a)) * sin(a) * sin(a), cf = cos(flow), sf = sin(flow);
         const Y = -q * (cl * cf + cd * sf) * cphi; Fx += q * (cl * sf - cd * cf) * d; Fy += Y; N += x * Y; hydroM += Y * (z - .25);      // lift stands square to the water, drag lies along it
         return cl;
       };
@@ -376,7 +384,7 @@
       foil(RUD.x, RUD.z, RUD.s, 3.7, 20 * D, this.rudder, 3, this.u > .4 ? 1.6 * clB / (PI * eB) * down : 0);      // the rudder works in the water the board has already turned
 
       /* hull */
-      const plane = smooth(3.2, 4.8, this.u), R = hullDrag(this.u) * heelDrag(this.heel, this.u) * (1 + 12 * pow2(atan2(this.v, max(1, abs(this.u)))));
+      const plane = smooth(3.2, 4.8, this.u), R = (hullDrag(this.u) + (wr ? wr.skin * skinDrag(this.u) : 0)) * heelDrag(this.heel, this.u) * (1 + 12 * pow2(atan2(this.v, max(1, abs(this.u)))));
       const enc = smooth(135 * D, 30 * D, abs(this.twa));            // punching into chop, less of it with the waves on the side, none from behind
       Fx -= sign(this.u) * (R + 60 * Math.pow(sea.hs, 1.5) * enc * min(1, abs(this.u) / 2));
       const side = .5 * RHO_W * .5 * this.v * abs(this.v) + 25 * this.v; Fy -= side; hydroM += side * .3;
@@ -492,7 +500,7 @@
     boat.ctl.tiller = clamp(gain * (2.6 * e - 1.1 * boat.r) * 2 / (sp + .6) + boat.bal / (38 * D), -.85, .85);
   }
 
-  const api = { hullDrag, heelDrag, Wind, Sea, Boat, RIGS, sailShape, camberAt, twistAt, sheetLimit, boomRise, GOOSE, leeLimit, section, rigGuide, helm, shadow, hulls, LENGTH, noise, noiseData, NOISE_N, D, KN, clamp, lerp, smooth, wrap };
+  const api = { hullDrag, skinDrag, heelDrag, Wind, Sea, Boat, RIGS, sailShape, camberAt, twistAt, sheetLimit, boomRise, GOOSE, leeLimit, section, rigGuide, helm, shadow, hulls, LENGTH, noise, noiseData, NOISE_N, D, KN, clamp, lerp, smooth, wrap };
   root.Phys = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

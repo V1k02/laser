@@ -16,8 +16,8 @@ SKY_SUN = 319.7                                                # where the sun s
 
 def model():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    import kit, site_, house, boats, props, shop, trees, plants, garden
-    alone = "shop" in sys.argv                               # only the shop on its ground, for a quick look
+    import kit, site_, house, boats, props, shop, trees, plants, garden, hangar
+    alone = "shop" in sys.argv or "hangar" in sys.argv        # only the shop or the boathouse on its ground, for a quick look
     if not os.path.exists(kit.LEAF_PNG) or "leaves" in sys.argv:
         trees.atlas(kit.LEAF_PNG)
     if not os.path.exists(kit.PLANT_PNG) or "plants" in sys.argv:
@@ -29,7 +29,8 @@ def model():
     from PIL import Image                                     # what covers the ground: red gravel, green long grass, blue soil
     Image.fromarray((np.stack([site_.path_mask(X, Y), site_.wild(X, Y), site_.bed_mask(X, Y)], -1)[::-1]*255).astype("uint8")).save(kit.MASK_PNG)
     site_.build()
-    shop.build()
+    if "hangar" not in sys.argv:
+        shop.build()
     if not alone:
         with kit.at(house.OX, house.OY, site_.FLOOR):
             house.shell()
@@ -38,6 +39,8 @@ def model():
         boats.build_boats()
         trees.planting()
         garden.build()
+    if "shop" not in sys.argv:
+        hangar.build()                                       # last, so that nothing before it changes
     kit.finish()
     for (z, lm), L in trees.LEAVES.items():
         o, V, F, U, C, N = 0, [], [], [], [], []
@@ -111,6 +114,10 @@ def env():
 
 CAMS = {                                                     # eye, target, field of view
     "s1": ((12.2, 2.2, 2.4), (14.8, 1.6, .7), 60), "s2": ((13, 2.6, 2.4), (10.4, 1.5, .7), 60), "end": ((20, 3.5, 2.6), (24, -.5, .6), 75), "cush": ((-6.7, 11.6, 2.7), (-8.6, 11.6, 2.0), 60), "win": ((-4.6, 11.5, 2.9), (-7, 8.7, 2.8), 60),
+    "hangar": ((22.5, 7.0, 2.75), (31, 9.2, 3.0), 72), "hangar2": ((25.8, 11.6, 2.75), (32, 8.6, 3.1), 78), "hangar3": ((26, 2.6, 2.7), (34, 8, 2.9), 80), "hangar4": ((45, 0, 7), (35, 9, 2), 60),
+    "h_door": ((30.4, 9.2, 2.73), (36, 9.2, 2.3), 92), "h_in": ((32.0, 9.3, 2.73), (39, 8.6, 2.2), 95), "h_shelf": ((35.0, 10.9, 2.65), (35, 13, 2.3), 100), "h_bench": ((35.4, 8.0, 2.75), (35.8, 5.4, 2.1), 100), "h_back": ((36.8, 9.4, 2.73), (40, 9.3, 2.6), 100),
+    "h_out": ((39.0, 9.9, 2.73), (32, 9.0, 2.3), 95), "h_rig": ((38.3, 7.0, 2.7), (40, 6.4, 2.5), 80), "h_book": ((38.6, 9.4, 2.73), (39.6, 9.4, 2.05), 65), "h_ne": ((33.0, 7.4, 2.73), (38.5, 12.6, 2.4), 95), "h_roof": ((32.4, 9.2, 2.2), (37, 9.6, 5.2), 90),
+    "h_care": ((34.8, 11.9, 2.5), (34.9, 13, 2.35), 95), "h_back2": ((46, 8.0, 5.5), (40, 9.2, 4.6), 60), "h_gable": ((36.5, 9.2, 4.6), (40, 9.2, 5.2), 60), "h_c1": ((34.0, 12.0, 2.55), (34.0, 13, 2.42), 85), "h_c2": ((35.6, 12.0, 2.45), (35.6, 13, 2.15), 85), "h_nw": ((35.2, 9.6, 2.73), (31.2, 12.6, 2.3), 90), "h_sw": ((35.2, 9.4, 2.73), (31.2, 6.0, 2.3), 90),
     "spawn": ((17, 5.5, 2.65), (3, 2.5, 2.0), 75), "wide": ((20, -14, 7), (0, 6, 2), 60), "house": ((1.5, .8, 2.65), (-3.5, 9, 3.2), 72), "jetty": ((.3, -20, 2.5), (-1.5, 6, 2.2), 62),
     "in_w": ((1.2, 14.6, 3.08), (-7.5, 11, 2.2), 85), "in_e": ((-6.5, 9.6, 3.08), (2.4, 13.8, 2.2), 85), "in_n": ((-2.2, 9.8, 3.08), (-1.2, 16, 2.6), 88), "desk": ((-.1, 12.3, 3.0), (2.6, 13.1, 2.4), 70),
     "yard": ((8.6, 3.2, 2.65), (22, 13, 1.4), 78), "back": ((9.5, 20, 2.65), (0, 4, 2), 75), "boats": ((-1.0, -8.2, 2.5), (-6, -16, 1.1), 75), "boats2": ((1.0, -8.0, 2.5), (6, -13, 1.1), 78), "top": ((2, -2, 62), (2, 4, 0), 50),
@@ -153,7 +160,7 @@ def look(names, spp=40, size=(960, 540), sun=True):
         c.rotation_euler = (Vector(t) - Vector(p)).to_track_quat("-Z", "Y").to_euler()
         sc.collection.objects.link(c)
         sc.camera = c
-        sc.view_settings.exposure = .9 if n.startswith("st_") or n in ("in_w", "in_e", "in_n", "desk", "sofa", "shelf") else -.6
+        sc.view_settings.exposure = .9 if n.startswith(("st_", "h_")) or n in ("in_w", "in_e", "in_n", "desk", "sofa", "shelf") else -.6
         sc.render.image_settings.file_format = "JPEG"
         sc.render.filepath = f"{OUT}/look_{n}.jpg"
         t0 = time.time()

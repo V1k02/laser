@@ -6,7 +6,7 @@ const RAW = path.join(process.env.CLUB_OUT, 'raw'), L = JSON.parse(fs.readFileSy
 fs.mkdirSync(path.join(D, 'hi'), { recursive: true }); fs.mkdirSync(path.join(D, 'lo'), { recursive: true });
 
 if (!only || only === 'mesh') {
-  await MeshoptEncoder.ready; await MeshoptDecoder.ready; for (const [man, name] of [[L.man, 'club'], [L.store, 'shop']]) { const list = [], SZ = { p: 8, n: 4, u: 4, c: 4, l: 4, v: 4 }, tot = [0, 0];
+  await MeshoptEncoder.ready; await MeshoptDecoder.ready; for (const [man, name] of [[L.man, 'club'], [L.store, 'shop'], [L.work, 'works']]) { const list = [], SZ = { p: 8, n: 4, u: 4, c: 4, l: 4, v: 4 }, tot = [0, 0];
   for (const m of man.meshes) {
     const b = fs.readFileSync(path.join(RAW, m.name + '.bin')); let o = 0; const A = {}; for (const k of ['p', 'n', 'u', 'c', 'l', ...(m.lm ? ['v'] : [])]) { A[k] = new Uint8Array(b.subarray(o, o + m.nv * SZ[k])); o += m.nv * SZ[k]; }
     let I = new Uint32Array(b.buffer.slice(b.byteOffset + o, b.byteOffset + o + m.nt * 12));
@@ -31,18 +31,18 @@ if (!only || only === 'tex') {
   };
   await Promise.all(Object.entries(L.tex).map(async ([t, q]) => {
     const S = BIG.has(t) ? 1024 : 512;
-    if (t === 'shop_art') return save(q.src.c, t + '_c', 2048, 80, {}, 1024);
+    if (t === 'shop_art') return save(q.src.c, t + '_c', 2048, 80, {}, 1024); if (t === 'works_art') return save(q.src.c, t + '_c', 1024, 82);
     if (q.c !== undefined) await save(await sharp(q.src.c).modulate({ saturation: q.c }).png().toBuffer(), t + '_c', S, 74);
     if (q.n) await save(await nr(q.src.n, q.src.r, q.src.ch, S), t + '_n', S, 74);
   }));
-  for (const [list, name, C, cells] of [[L.props, 'props', 512, L.cells], [L.props2, 'props2', 384, L.cells], [L.props3, 'props3', 512, L.cells3]]) {
+  for (const [list, name, C, cells] of [[L.props, 'props', 512, L.cells], [L.props2, 'props2', 384, L.cells], [L.props3, 'props3', 512, L.cells3], [L.props4, 'props4', 384, L.cells]]) {
     const cx = cells[0], cy = Math.ceil(list.length / cx), W = cx * C, H = cells[1] * C, A = [], B = []; if (cy > cells[1]) throw new Error('too many scans');
     await Promise.all(list.map(async p => { const at = { left: p.i % cx * C, top: Math.floor(p.i / cx) * C }; A.push({ input: await sharp(p.diff).resize(C, C).toBuffer(), ...at }); if (fs.existsSync(p.nor)) B.push({ input: await (fs.existsSync(p.arm) ? nr(p.nor, p.arm, 1, C) : nr(p.nor, p.arm.replace('_arm_', '_rough_'), 0, C)), ...at }); }));
     const base = bg => sharp({ create: { width: W, height: H, channels: 3, background: bg } });
     await save(await base('#777').composite(A).png().toBuffer(), name + '_c', W, 76, {}, H); await save(await base({ r: 128, g: 128, b: 200 }).composite(B).png().toBuffer(), name + '_n', W, 72, {}, H);
   }
   await save(fs.readFileSync(L.leaves), 'leaves', 2048, 78, { alphaQuality: 80 }, 1024); await save(fs.readFileSync(L.plants), 'plants', 2048, 76, { alphaQuality: 75 });
-  for (const k of ['in', 'out', 'store']) { const f = path.join(RAW, `lm_${k}.png`), b = await sharp(f).webp({ quality: 92, effort: 6, smartSubsample: true }).toBuffer(); fs.writeFileSync(path.join(D, `light_${k}.webp`), b); }
+  for (const k of ['in', 'out', 'store', 'works']) { const f = path.join(RAW, `lm_${k}.png`), b = await sharp(f).webp({ quality: 92, effort: 6, smartSubsample: true }).toBuffer(); fs.writeFileSync(path.join(D, `light_${k}.webp`), b); }
   fs.writeFileSync(path.join(D, 'paths.webp'), await sharp(L.mask).webp({ quality: 88, smartSubsample: true }).toBuffer());
   for (const d of ['hi', 'lo']) { let s = 0; for (const f of fs.readdirSync(path.join(D, d))) s += fs.statSync(path.join(D, d, f)).size; console.log(d, s); }
 }

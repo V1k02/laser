@@ -15,6 +15,7 @@ MODELS = "binoculars brass_goblets garden_hose_wall_mounted_01 industrial_wall_l
 MODELS += "CashRegister_01 bronze_whale_statue fishermans_hat lambis_shell mantel_clock_01 seadogs_compass ship_pinnace vintage_binocular vintage_oil_lamp wicker_basket_01 wine_barrel_01 wooden_lantern_01 wooden_stool_01".split()      # the shop
 PLANTS = "fern_02 didelta_spinosa searsia_lucida othonna_cerarioides grass_medium_01 grass_medium_02 celandine_01 dandelion_01 flower_heliophila periwinkle_plant".split()      # drawn into one picture by plants.py
 MODELS += PLANTS + "rock_moss_set_01 rock_moss_set_02 stone_fire_pit tree_stump_02 dead_tree_trunk watering_can_metal_01 garden_gnome planter_pot_clay".split()      # the grounds
+MODELS += "bench_vice_01 hand_plane_no4 handsaw_wood vintage_hand_drill cross_pein_hammer small_oil_can_01 oil_tin barrel_stove wooden_broom wooden_ladder metal_toolbox wooden_bucket_02 wooden_stool_02 old_drill_press industrial_pipe_lamp garden_gloves_01 cardboard_box_01 rusted_hacksaw screwdrivers_02 worn_metal_rack plastic_bottle_gallon folding_wooden_stool".split()      # the boathouse
 AMBIENT = "Cork002 Foliage001 Foliage002 Grass004 LeafSet009 Rope001 Wood051".split()
 DET, GMD = "https://tile.loc.gov/storage-services/service/pnp/det/", "https://tile.loc.gov/image-services/iiif/service:gmd:"
 OLD = {                                                      # yachts, 1886 to 1903 (Detroit Publishing Co.); the Mediterranean, 1797; Charleston Harbor, 1862

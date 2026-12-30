@@ -6,9 +6,9 @@ window.Marina = { load(game, tell) { const { start, wanted, pictures } = this; w
   const P = window.Phys, D = Math.PI / 180, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), RM = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const AZ = 218 * D, EL = 13 * D, SUN = V(Math.cos(EL) * Math.cos(AZ), Math.sin(EL), -Math.cos(EL) * Math.sin(AZ)), SUNLIGHT = [7 * 1, 7 * .78, 7 * .52], WIND = 62 * D;     // the wind blows toward WIND, anticlockwise from east
   const SKY = 6;                                                        // the brightest value in the picture of the sky
-  /* the two buildings one can walk into, and the door of each in its south wall. up: how much the eye opens up in there */
-  const HOUSE = { x0: -9, x1: 3, z0: -16, z1: -8.5, door: [-3.95, -2.05, 3.65], up: 1.15 }, STORE = { x0: -18.4, x1: -11.2, z0: -16.4, z1: -10, door: [-15.34, -14.26, 3.28], up: 1.9 }, ROOMS = [HOUSE, STORE];
-  /** In which building: 0 outside, 1 the clubhouse, 2 the shop. */
+  /* the buildings one can walk into, and the door of each: from, to, top; in its south wall, or in the west one. up: how much the eye opens up in there */
+  const HOUSE = { x0: -9, x1: 3, z0: -16, z1: -8.5, door: [-3.95, -2.05, 3.65], up: 1.15 }, STORE = { x0: -18.4, x1: -11.2, z0: -16.4, z1: -10, door: [-15.34, -14.26, 3.28], up: 1.9 }, WORKS = { x0: 31, x1: 40, z0: -13, z1: -5.4, door: [-10.85, -7.55, 3.69], west: 1, up: 1.5 }, ROOMS = [HOUSE, STORE, WORKS];
+  /** In which building: 0 outside, 1 the clubhouse, 2 the shop, 3 the boathouse. */
   const roomAt = (x, z) => ROOMS.findIndex(H => x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1) + 1;
 
   /* ---------- shared by all shaders ---------- */
@@ -101,13 +101,14 @@ window.Marina = { load(game, tell) { const { start, wanted, pictures } = this; w
   }
   /** What stands far from where the player starts came in half size: from there it looks the same. Now that the club is open, the full size follows. */
   async function finer(list) { for (const q of list) window.Files.start(q.fine, 'low'); for (const q of list) try { await fill(S.R, S.tex[q.n], q.fine); } catch (e) { console.warn(q.fine, e); } }
-  /** What stands in the shop comes in a parcel of its own, once the club can be seen: nobody has to wait for it. */
-  async function stock() {
-    const { small, aniso } = how(S.game), q = small ? 'lo' : 'hi', P = window.Files.parcel('shop'), man = await P.man, tex = S.tex, R = S.R, all = [...window.Marina.wanted(man.mats), 'props2_c', 'props2_n'], light = frame(aniso, { clampTo: true, mip: false });
-    const [parts] = await Promise.all([P.parts, fill(R, light, 'club/light_store.webp'), ...all.map(n => tex[n] || fill(R, tex[n] = frame(aniso, kindOf(n)), `club/${q}/${n}.webp`))]); const geos = shapes(man, parts), o = []; await rest(); Object.assign(S.man.mats, man.mats); S.lightStore = light;
+  /** What stands in the shop and in the boathouse comes in parcels of their own, once the club can be seen: nobody has to wait for them. props: the scanned things in it, eye: where one looks round for the shine. */
+  const STOCK = { shop: { props: 'props2', light: 'light_store', eye: [-14.8, 2.75, -12.6] }, works: { props: 'props4', light: 'light_works', eye: [35.4, 2.95, -7.4] } }, roomOf = z => z === 'store' || z === 'storeglass' ? 'shop' : z === 'works' || z.startsWith('c_') ? 'works' : null;
+  async function stock(id) {
+    const { small, aniso } = how(S.game), Q = STOCK[id], q = small ? 'lo' : 'hi', P = window.Files.parcel(id), man = await P.man, tex = S.tex, R = S.R, all = [...window.Marina.wanted(man.mats), Q.props + '_c', Q.props + '_n'], light = frame(aniso, { clampTo: true, mip: false }), room = S.rooms[id];
+    const [parts] = await Promise.all([P.parts, fill(R, light, `club/${Q.light}.webp`), ...all.map(n => tex[n] || fill(R, tex[n] = frame(aniso, kindOf(n)), `club/${q}/${n}.webp`))]); const geos = shapes(man, parts), o = []; await rest(); Object.assign(S.man.mats, man.mats); room.light = light;
     for (const m of man.meshes) for (const x of S.hang([m], geos)) { x.visible = false; o.push(x); S.go(() => R.compile(x, S.cam, S.scene)); await rest(); }      // not to be seen until its shaders are ready: the picture would wait for them
-    try { await S.game.ready([]); } catch (e) { /* when first drawn, then */ } for (const x of o) x.visible = true; S.store = o;
-    S.sun.shadow.needsUpdate = true; S.envStore = await glint(-14.8, 2.75, -12.6); for (const M of S.ownStore) M.envMap = S.envStore; return S;
+    try { await S.game.ready([]); } catch (e) { /* when first drawn, then */ } if (id === 'works' && window.Bench) await window.Bench.move(S, rest); for (const x of o) x.visible = true; room.all = o;
+    S.sun.shadow.needsUpdate = true; room.env = await glint(...Q.eye); for (const M of room.own) M.envMap = room.env; return S;
   }
   /** A pause between two pieces of work. While the club loads there are few; once it is open the pieces are small and the pictures go first; and nothing is done at all while the player sails. */
   let lastRest = 0, open = false; const nap = ms => new Promise(r => setTimeout(r, ms)), rest = async () => { if (performance.now() - lastRest >= (open ? 5 : 12)) { await nap(open ? 20 : 0); lastRest = performance.now(); } while (open && !window.Ashore.on) await nap(400); };
@@ -122,7 +123,7 @@ window.Marina = { load(game, tell) { const { start, wanted, pictures } = this; w
     u.uMix.value = tex.gravel_floor_02_c; u.uMixN.value = tex.gravel_floor_02_n; u.uMixT.value.set(...man.mats.ground.mixtint); u.uField.value.set(...man.mask);
     const sun = new THREE.DirectionalLight(new THREE.Color(1, SUNLIGHT[1] / 7, SUNLIGHT[2] / 7), 7); scene.add(sun, sun.target);
     sun.castShadow = true; const N = small ? 2048 : 4096; sun.shadow.mapSize.set(N, N / 2); Object.assign(sun.shadow.camera, { left: -38, right: 38, bottom: -13, top: 15, near: 10, far: 175 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .035; sun.shadow.radius = 1.4; sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = true;
-    S = { game, man, R, scene, cam, sun, small, kit, boats: [], flags: [], boards: {}, exposure: .62, t: 0, inside: 0, tex, own: new Set(), ownStore: new Set(), room: [], store: null }; shade(5);
+    S = { game, man, R, scene, cam, sun, small, kit, boats: [], flags: [], boards: {}, exposure: .62, t: 0, inside: 0, tex, own: new Set(), rooms: { shop: { own: new Set(), all: null }, works: { own: new Set(), all: null } }, room: [] }; shade(5);
     /* sky */
     const sky = S.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.ShaderMaterial({ uniforms: { ...u, uShow: { value: 1 } }, side: THREE.BackSide, depthWrite: false, depthTest: false, vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }', fragmentShader: `${HEAVEN} uniform float uShow; varying vec3 vD; void main(){ gl_FragColor = vec4(heaven(normalize(vD), uShow), 1.0); #include <tonemapping_fragment>\n #include <colorspace_fragment>\n }`.replace(/ #include/g, '\n#include') })); sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
     /* the light of the sky, for reflections */
@@ -130,19 +131,19 @@ window.Marina = { load(game, tell) { const { start, wanted, pictures } = this; w
     R.setRenderTarget(eq); quad.draw(R, em); R.setRenderTarget(null); eq.texture.mapping = THREE.EquirectangularReflectionMapping; S.env = pm.fromEquirectangular(eq.texture).texture; eq.dispose(); em.dispose(); scene.environment = S.env;
     /* materials */
     const cache = new Map(), mat = (m, inst) => {
-      const store = m.zone === 'store' || m.zone === 'storeglass', inside = store || m.zone === 'inside', kind = m.mat.replace(/props[23]/, 'props'), bake = m.lm ? 'in' : ['ground', 'pave', 'slip'].includes(kind) && !inside ? 'out' : 'vertex', key = [kind, bake, inside, m.mat, store, inst, m.zone === 'lawn' || kind === 'plain' && m.zone === 'house' && m.zone].join(); if (cache.has(key)) return cache.get(key);
-      const d = man.mats[kind] || {}, o = { bake, inside, nor: !!(d.nor || kind === 'props'), ground: kind === 'ground', leaf: kind === 'leaf' || kind === 'plant', plant: kind === 'plant', lawn: m.zone === 'lawn', glow: kind === 'glow', ...(store && m.lm ? { u: { uIn: { value: S.lightStore } } } : {}) }, p2 = m.mat; let M;
+      const store = roomOf(m.zone), inside = !!store || m.zone === 'inside', kind = m.mat.replace(/props[234]/, 'props'), bake = m.lm ? 'in' : ['ground', 'pave', 'slip'].includes(kind) && !inside ? 'out' : 'vertex', key = [kind, bake, inside, m.mat, store, inst, m.zone === 'lawn' || kind === 'plain' && m.zone === 'house' && m.zone].join(); if (cache.has(key)) return cache.get(key);
+      const d = man.mats[kind] || {}, o = { bake, inside, nor: !!(d.nor || kind === 'props'), ground: kind === 'ground', leaf: kind === 'leaf' || kind === 'plant', plant: kind === 'plant', lawn: m.zone === 'lawn', glow: kind === 'glow', ...(store && m.lm ? { u: { uIn: { value: S.rooms[store].light } } } : {}) }, p2 = m.mat; let M;
       if (kind === 'glass') M = new THREE.MeshStandardMaterial({ color: 0x9fb4b4, roughness: .06, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide });
       else {
         M = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); if (kind === 'props') { M.side = THREE.DoubleSide; M.map = tex[p2 + '_c']; M.normalMap = tex[p2 + '_n']; M.normalScale.set(.9, -.9); } if (d.map) M.map = tex[d.map + '_c']; if (d.nor) { M.normalMap = tex[d.nor + '_n']; M.normalScale.set(d.bump, -d.bump); } if (d.tint) M.color.setRGB(...d.tint);
         if (o.leaf) { M.map = kind === 'plant' ? tex.plants : tex.leaves; M.alphaTest = .42; M.side = THREE.DoubleSide; M.alphaToCoverage = true; } if (kind === 'glow') { M.map = tex.gravel_floor_02_c; M.color.set(0); } if (d.two) M.side = THREE.DoubleSide; if (kind === 'plain' && m.zone === 'house') M.side = THREE.DoubleSide;
         lit(M, o);
       }
-      if (!o.leaf) M.shadowSide = THREE.DoubleSide; M.envMap = S.env; if (inside) (store ? S.ownStore : S.own).add(M); cache.set(key, M); return M;
+      if (!o.leaf) M.shadowSide = THREE.DoubleSide; M.envMap = S.env; if (inside) (store ? S.rooms[store].own : S.own).add(M); cache.set(key, M); return M;
     };
     const far = o => { o.layers.set(1); };                               // layer 1: not worth a place in the reflection
     S.hang = (meshes, geos) => meshes.filter(m => !m.zone.startsWith('b_')).map(m => {
-      const g = geos.get(m.name), kind = m.mat, store = m.zone.startsWith('store'), o = new THREE.Mesh(g, mat(m)); o.name = m.name; o.matrixAutoUpdate = false; o.receiveShadow = kind !== 'glow'; o.castShadow = !['glass', 'glow', 'ground'].includes(kind) && !['lawn', 'meadow', 'wood'].includes(m.zone);
+      const g = geos.get(m.name), kind = m.mat, store = roomOf(m.zone), o = new THREE.Mesh(g, mat(m)); o.name = m.name; o.matrixAutoUpdate = false; o.receiveShadow = kind !== 'glow'; o.castShadow = !['glass', 'glow', 'ground'].includes(kind) && !['lawn', 'meadow', 'wood'].includes(m.zone);
       if (['leaf', 'plant'].includes(kind) && o.castShadow) o.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: kind === 'plant' ? tex.plants : tex.leaves, alphaTest: .42, side: THREE.DoubleSide }); if (kind === 'glass') o.renderOrder = 5; if (store || m.zone === 'inside' || m.zone === 'lawn' || /rope|yard.props|yard.plain|house.props|house.iron|meadow|wood.bark|garden.(props3|iron|canvas|varnish|oak|steel)/.test(m.name)) far(o); if (m.zone === 'inside') S.room.push(o); scene.add(o); S[m.name] = o; return o;
     });
     S.hang(man.meshes, geos);
@@ -219,7 +220,7 @@ window.Marina = { load(game, tell) { const { start, wanted, pictures } = this; w
     const g = new THREE.BufferGeometry(), P = [], U = [], I = [], dir = SUN.clone().multiplyScalar(-1);
     const beam = (H, a, b, z0, z1, n, full) => { for (let i = 0; i < n; i++) { const t = (i + .5) / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, k = P.length / 3, len = Math.min(full, ((dir.x > 0 ? H.x1 : H.x0) - x) / dir.x - .05, ((dir.z > 0 ? H.z1 : H.z0) - z) / dir.z - .05);      // not through the far wall
       for (const [y, l, v] of [[z0, 0, 0], [z1, 0, 1], [z1, len, 1], [z0, len, 0]]) { P.push(x + dir.x * l, y + dir.y * l, z + dir.z * l); U.push(l / len, v, i); } I.push(k, k + 1, k + 2, k, k + 2, k + 3); } };
-    beam(HOUSE, [-8.84, -9.8], [-8.84, -11.5], 2.35, 3.5, 9, 4.6); beam(HOUSE, [-3.9, -8.66], [-2.1, -8.66], 1.45, 3.0, 9, 4.2); for (const x of [-17.78, -13.92]) beam(STORE, [x, -10.06], [x + 2.1, -10.06], 1.75, 3.22, 7, 3.4);
+    beam(HOUSE, [-8.84, -9.8], [-8.84, -11.5], 2.35, 3.5, 9, 4.6); beam(HOUSE, [-3.9, -8.66], [-2.1, -8.66], 1.45, 3.0, 9, 4.2); for (const x of [-17.78, -13.92]) beam(STORE, [x, -10.06], [x + 2.1, -10.06], 1.75, 3.22, 7, 3.4); for (const x of [33.7, 35.7]) beam(WORKS, [x, -5.46], [x + 1.14, -5.46], 2.27, 3.25, 6, 3.6); beam(WORKS, [31.06, -7.75], [31.06, -10.65], 1.3, 3.6, 11, 4.4);
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv3', new THREE.Float32BufferAttribute(U, 3)); g.setIndex(I);
     const m = new THREE.ShaderMaterial({ uniforms: { ...u, uRip: S.w.uRip }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'attribute vec3 uv3; varying vec3 vU, vW; void main(){ vU = uv3; vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform float uT; uniform sampler2D uRip; uniform vec3 uSunD; varying vec3 vU, vW; void main(){ vec2 q = clamp(vU.xy, 0.0, 1.0); /* with smoothed edges the values run a little past the end, and pow() of less than nothing is a black speck */ vec3 d = normalize(vW - cameraPosition); float dust = texture2D(uRip, vU.xy * vec2(.6, .35) + vec2(uT * .006, vU.z * .17 + uT * .004)).z, e = smoothstep(0.0, .12, q.y) * (1.0 - smoothstep(.88, 1.0, q.y)) * pow(max(1.0 - q.x, 0.0), 1.4) * smoothstep(0.0, .03, q.x); float ph = .30 + .55 * pow(max(dot(d, uSunD), 0.0), 3.0); gl_FragColor = vec4(vec3(1.0, .76, .46) * e * ph * (.35 + 1.1 * dust) * .042, 1.0); }` });
@@ -264,7 +265,7 @@ window.Marina = { load(game, tell) { const { start, wanted, pictures } = this; w
     const [x, y, z, a] = man.places.live, g = S.berth = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = a; S.scene.add(g); g.updateMatrixWorld(true);
     const o = game.view.opt, v = S.boat = new BoatView({ scene: g, sun: SUN, cam: S.cam, u: game.world.u }, game.models, { ...o }); v.wake.update = () => {}; v.wake.mesh.visible = false; v.close = true;
     v.g.children[1].visible = false; v.board.visible = v.rudder.visible = v.ext.visible = false; v.sailor.pose = function () { this.handA.set(-.12, .43, -.52); this.handF.set(-.22, .25, -.05); };
-    v.b = new P.Boat({ x: 0, z: 0, heading: Math.PI / 2, rig: o.rig }); v.b.y = 0; S.fit = o.rig; const keep = new Set(); g.traverse(m => { if (m.isMesh) { m.frustumCulled = false; keep.add(m); } });
+    v.grime(game.care.p); v.b = new P.Boat({ x: 0, z: 0, heading: Math.PI / 2, rig: o.rig }); v.b.y = 0; S.fit = o.rig; const keep = new Set(); g.traverse(m => { if (m.isMesh) { m.frustumCulled = false; keep.add(m); } });
   }
   function shake(dt) {
     const v = S.boat, b = v.b, G = S.game, w = u.uWind.value, t = S.t, c = b.ctl; if (b.rig.id !== G.me.rig.id) { b.rig = P.RIGS[G.me.rig.id]; S.sun.shadow.needsUpdate = true; } const o = G.view.opt; if (v.opt.number !== o.number || v.opt.nat !== o.nat) v.setNumber(o.number, o.nat); if (v.opt.kit !== o.kit) v.wear(o.kit);
@@ -301,17 +302,17 @@ window.Marina = { load(game, tell) { const { start, wanted, pictures } = this; w
   function draw(dt) {
     const { R, scene, cam, game } = S, q = game.ui.gfx, mir = game.world.mirror, W = R.domElement.width, H = R.domElement.height, tm = R.toneMapping, ex = R.toneMappingExposure, info = R.info.autoReset; S.t += dt; u.uT.value = S.t % 3600;
     if (cam.aspect !== W / H) { cam.aspect = W / H; cam.fov = cam.aspect < 1 ? 76 : 64; cam.updateProjectionMatrix(); }
-    const p = cam.position, k = n => clamp((n + .6) / 1.8, 0, 1), deep = ROOMS.map(H => Math.min(k(p.x - H.x0), k(H.x1 - p.x), k(p.z - H.z0), k(H.z1 - p.z))), into = Math.max(...deep); if (into) S.up = ROOMS[+(deep[1] > deep[0])].up; S.inside += (into - S.inside) * (1 - Math.exp(-dt * 2.4)); if (S.jump) { S.inside = into; S.jump = 0; S.jumped = 1; } S.exposure = .62 * (1 + (S.up || 1.15) * S.inside);
+    const p = cam.position, k = n => clamp((n + .6) / 1.8, 0, 1), deep = ROOMS.map(H => Math.min(k(p.x - H.x0), k(H.x1 - p.x), k(p.z - H.z0), k(H.z1 - p.z))), into = Math.max(...deep); if (into) S.up = ROOMS[deep.indexOf(into)].up; S.inside += (into - S.inside) * (1 - Math.exp(-dt * 2.4)); if (S.jump) { S.inside = into; S.jump = 0; S.jumped = 1; } S.exposure = .62 * (1 + (S.up || 1.15) * S.inside);
     u.uWind.value += (clamp((game.wind.mean * 1.94384 - 3) / 18, .1, 1) - u.uWind.value) * (1 - Math.exp(-dt)); u.uGo.value = RM ? 0 : 1; moor(RM ? 0 : S.t); fly(S.t); flutter(RM ? 40 : S.t); shake(dt); S.live?.(S.t, dt);
     if (p.x < -19) shade(-19); else if (p.x > -15.5) shade(5);
-    cam.layers.enable(1); cam.updateMatrixWorld(); R.info.autoReset = false; R.info.reset(); const wet = p.z > -7 || S.inside < .5;
+    cam.layers.enable(1); cam.updateMatrixWorld(); R.info.autoReset = false; R.info.reset(); const wet = S.inside < .5 || p.z > -7 && p.x < 20;
     S.w.uMir.value = mir && wet ? 1 : 0; R.toneMapping = THREE.NoToneMapping; if (mir && wet) { const s = mir > .3 ? .5 : .33, w = Math.max(16, Math.round(W * s)), h = Math.max(16, Math.round(H * s)); const fit = S.mirror.width === w && S.mirror.height === h; if (!fit) S.mirror.setSize(w, h); if (!S.small || !fit || S.odd || S.jumped) reflect(); S.odd = !S.odd; S.jumped = 0; }      // a phone draws the mirror image every other frame: it keeps its own matrix, so it stays in place
     const fine = q !== 'low'; if (fine) { size(W, H); R.setRenderTarget(S.post.main); R.clear(); R.render(scene, cam); R.toneMapping = tm; R.toneMappingExposure = S.exposure; finish(); } else { R.toneMapping = tm; R.toneMappingExposure = S.exposure; R.setRenderTarget(null); R.render(scene, cam); }
     S.calls = R.info.render.calls; S.tris = R.info.render.triangles; R.info.autoReset = info; R.setRenderTarget(null); R.toneMapping = tm; R.toneMappingExposure = ex;
   }
 
-  let stocked = null;
-  return { get S() { return S; }, u, lit, HOUSE, STORE, ROOMS, roomAt, SUN, stock() { return stocked ||= stock().catch(e => { stocked = null; throw e; }); }, load(game, tell) { return busy ||= load(game, tell).catch(e => { busy = S = null; throw e; }); }, draw, sleep };
+  const stocked = {};
+  return { get S() { return S; }, u, lit, HOUSE, STORE, WORKS, ROOMS, roomAt, SUN, stock(id) { return stocked[id] ||= stock(id).catch(e => { stocked[id] = null; throw e; }); }, load(game, tell) { return busy ||= load(game, tell).catch(e => { busy = S = null; throw e; }); }, draw, sleep };
 },
   /** The pictures that the materials of a parcel need. */
   wanted(mats) { const s = new Set(); for (const m of Object.values(mats)) { if (m.map) s.add(m.map + '_c'); if (m.nor) s.add(m.nor + '_n'); if (m.mix) { s.add(m.mix + '_c'); s.add(m.mix + '_n'); } } return s; },

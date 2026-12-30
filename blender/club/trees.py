@@ -336,10 +336,10 @@ def planting():
     with zone("trees"):
         for x, y, h, k, s in TREES:
             n += tree(x, y, h, k, s)
-        for x, y, h, k, s in ((-30, 24, 11, "linden", 31), (-20, 33, 13, "linden", 32), (-8, 36, 12, "birch", 33), (3, 39, 14, "linden", 34), (20, 37, 12, "linden", 35), (30, 34, 13, "birch", 36), (39, 27, 12, "linden", 37), (40, 14, 11, "linden", 38)):
+        for x, y, h, k, s in ((-30, 24, 11, "linden", 31), (-20, 33, 13, "linden", 32), (-8, 36, 12, "birch", 33), (3, 39, 14, "linden", 34), (20, 37, 12, "linden", 35), (30, 34, 13, "birch", 36), (39, 27, 12, "linden", 37), (44.5, 18.5, 11, "linden", 38)):
             n += tree(x, y, h, k, s, far=True)
         hedge((3.8, 16.9), (-9.4, 17.1), 1.3, .8, 3)
-        hedge((31.4, 3.0), (31.6, 24.6), 1.5, .9, 6)
+        hedge((31.5, 14.6), (31.6, 24.6), 1.5, .9, 6)        # from the boathouse to the back fence
         hedge((-17.6, 25.4), (-18.1, 20.4), 1.4, .9, 7)
         # flowers in the boxes and low shrubs against the house
         for x in (-15.94, -13.66):                           # and in front of the shop
