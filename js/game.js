@@ -147,7 +147,7 @@
     }
     /* ---------- main menu: the boat sails itself behind it ---------- */
     goHome() {
-      this.mustering = null; this.unscout(); window.Rooms?.leave(); this.leaveLevel(); if (this.race) this.endRace(); this.setPlace(null); this.menu(false); this.settings(false); this.setPause(false); $('card').hidden = true; this.keys = {}; this.sitUp(); this.hover(true); this.pad = undefined; this.turn = undefined;
+      this.mustering = null; this.unscout(); window.Rooms?.leave(); this.leaveLevel(); if (this.race) this.endRace(); this.setPlace(null); this.mood = 0; this.sky(); this.menu(false); this.settings(false); this.setPause(false); $('card').hidden = true; this.keys = {}; this.sitUp(); this.hover(true); this.pad = undefined; this.turn = undefined;
       this.home = { sheet: this.me.ctl.sheet, side: Math.sign(this.me.twa) || 1, a: 0 }; this.cams.blend = 0; if (this.me.capsized) this.launchBoat();
       window.Shop.show(this); document.body.classList.add('home'); $('home').hidden = false; $('over').hidden = true; this.boxes(); window.Hello?.next(this); window.Ashore?.arrive(this);
     }
@@ -160,7 +160,7 @@
     launchBoat() { const m = this.me; m.reset(30, 60, this.wind.from - 46 * D); m.settle(this.wind.from); m.u = 2; this.turn = undefined; this.view.wake.clear(); this.cams.h = m.heading; }
     /** race: { C, net } to race, 'level' for a lesson, false to sail freely: at a destination (js/places.js) with so many knots, or on the home waters. */
     setSail(race, place, kn) {
-      const H = this.home; if (!H) return; this.prime = null; window.Atlas?.close(true); this.arrivals(true); if (!race || race === 'level') this.setPlace(race ? null : place, kn); this.settings(false); $('card').hidden = true; this.home = null; window.Ashore?.leave(); this.me.assist = 0; this.course = undefined; if (!this.me.ctl.autoSheet) this.me.ctl.sheet = H.sheet;
+      const H = this.home; if (!H) return; this.prime = null; window.Atlas?.close(true); this.arrivals(true); if (!race) this.mood = Math.random(); if (!race || race === 'level') this.setPlace(race ? null : place, kn); if (!race) this.sky(); this.settings(false); $('card').hidden = true; this.home = null; window.Ashore?.leave(); this.me.assist = 0; this.course = undefined; if (!this.me.ctl.autoSheet) this.me.ctl.sheet = H.sheet;
       document.body.classList.remove('home'); $('home').hidden = true; document.activeElement?.blur?.();
       const c = this.cams; c.mode = 0; c.az = c.el = 0; c.zoom = 1; $('cam').textContent = tr`Chase view`;
       if (race === 'level') return; const [ox, oz] = [this.me.x, this.me.z]; $('regattas').hidden = true; if (race) this.startRace(race.C, race.net, race.how); else { this.launchBoat(); if (!this.me.ctl.autoSheet) this.me.ctl.sheet = this.me.idealSheet(); if (place) this.say(tr`${place.name}. The wind is ${window.Atlas.from(place.from)}, ${kn} knots`, 6); else this.say(TOUCH ? tr`Drag the red grip to steer, the rope to trim` : tr`${Keys.of('left')} and ${Keys.of('right')} to steer, ${Keys.of('in')} and ${Keys.of('out')} for the mainsheet`, 6); this.nag(); }
@@ -344,7 +344,7 @@
     enterLevel(i) {
       if (this.home) this.setSail('level'); if (this.race) this.endRace(); $('levels').hidden = $('result').hidden = true; const L = window.LEVELS[i];
       if (!this.level) this.keep = { ctl: { ...this.me.ctl }, kn: Math.round(this.wind.mean * KN), floats: this.floats, launch: [this.launch.x, this.launch.z], flow: this.wind.flow };
-      const K = this.keep; this.level = { i, L }; this.lastLevel = L.n; if (Math.round(this.wind.mean * KN) !== L.kn) this.setWind(L.kn);
+      const K = this.keep; this.level = { i, L }; this.lastLevel = L.n; if (Math.round(this.wind.mean * KN) !== L.kn) this.setWind(L.kn); this.mood = 0; this.sky();
       this.buoys = this.buoys || [0, 1].map(() => { const o = this.floats[1].o.clone(true); this.scene.add(o); return { o, x: 0, z: 0 }; });
       for (const f of [...K.floats, ...this.buoys]) f.o.visible = false; this.floats = L.line_ ? [K.floats[0]] : (L.marks || []).map(([x, z], k) => Object.assign(this.buoys[k], { x, z })); for (const f of this.floats) f.o.visible = true;
       [this.launch.x, this.launch.z] = L.line_ ? K.launch : [5000, 5000]; this.launch.o.visible = !!L.line_;
@@ -622,7 +622,9 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const b = this.me, c = b.ctl; if (b.capsized || !(c.autoVang || c.autoCunningham || c.autoOuthaul)) return; const g = P.rigGuide(b.tws * KN, b.twa, b.rig);
       for (const id of ['vang', 'cunningham', 'outhaul']) if (c[AUTO[id]]) c[id] += clamp(g[id] - c[id], -.3 * dt, .3 * dt);
     }
-    setWind(kn) { const w = this.wind; w.set(kn); if (w.alive !== null) w.alive = w.t; this.felt = null; $('wind').value = kn; $('windv').textContent = tr`${kn} kn`; for (const b of $('winds').children) b.setAttribute('aria-checked', +b.dataset.kn === kn); clearTimeout(this.wt); this.wt = setTimeout(() => { this.sea.build(this.wind); this.world.u.uOvercast.value = smooth(13, 24, kn) * .75; this.world.light.intensity = 3.3 - 1.5 * smooth(13, 24, kn); this.world.bakeEnv(); this.save(); }, 120); }
+    setWind(kn) { const w = this.wind; w.set(kn); if (w.alive !== null) w.alive = w.t; this.felt = null; $('wind').value = kn; $('windv').textContent = tr`${kn} kn`; for (const b of $('winds').children) b.setAttribute('aria-checked', +b.dataset.kn === kn); clearTimeout(this.wt); this.wt = setTimeout(() => { this.sea.build(this.wind); this.sky(true); this.save(); }, 120); }
+    /** The sky that goes with the wind and the place (js/skies.js). this.mood is the number it is chosen by: a race's own, or a new one for every sail; 0, the usual sky, in the menu and in the lessons. */
+    sky(slow) { const kn = Math.round(this.wind.mean * KN); this.world.setSky(window.Skies.pick(kn, this.mood, this.at?.id), kn, slow); }
     setPause(p) { if (this.race && this.race.net) p = false; this.paused = p; $('pause').textContent = p ? tr`Resume` : tr`Pause`; }
     nextCam() { this.setCam((this.cams.mode + 1) % 4); }
     setCam(i) { const c = this.cams; c.mode = i; c.mx = c.my = 0; this.hover(true); this.mouse = null; c.az = c.el = 0; c.zoom = 1; c.jump = 1; $('cam').textContent = [tr`Chase view`, tr`Helm view`, tr`Sail view`, tr`Overhead`][c.mode]; }
@@ -669,6 +671,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     /** how: { level, boats, kn, seed, cup } from js/season.js; without it the rivals are as the player chose them last. net: an online race (js/rooms.js). The other boats are the players in it, and the clock, the wind and the waves are the ones they all share. */
     startRace(C = COURSES.club, net, how) {
       if (this.race) this.endRace(); const V = C.race; this.setPlace(window.Places?.BY[V.at]); const kn0 = Math.round(this.wind.mean * KN); this.wind.gust = V.gust; this.wind.chop = V.chop; how = net ? {} : { ...(how || Season.fleet(this, V)) }; how.seed ??= this.seed ?? this.seedOf(V); this.wind.plan = Tactics.plan(V, net ? net.seed : how.seed, how.plain); this.wind.flow = this.wind.plan.flow; this.seed = undefined; if (how.rig && how.rig !== this.me.rig.id) { this.ownRig = this.me.rig.id; this.me.setRig(how.rig); } this.world.setHills(V.hills, !!V.light); this.layCourse(C); this.setWind(net ? V.kn || net.kn : how.kn || V.kn || kn0); $('wind').disabled = !!(V.kn || net || how.cup || how.fixed);
+      this.mood = window.Skies.dice(net ? net.seed : how.seed); this.sky();
       const len = net ? 40 : window.Signals.LENGTHS.includes(how.start) ? how.start : 40; this.likeAll(net ? net.seed : how.seed, len - 40); how.kn = Math.round(this.wind.mean * KN); if (net) this.meet(net); else while (this.rivals.length < how.boats - 1) { const i = this.rivals.length, n = this.pool[i][0], r = new Rival(i, this.wind, this.me.rig.id, how.level, V.tough); r.view = this.mate(i, this.me.rig.id); r.view.setNumber(n, ''); r.view.wear(); r.view.crew(window.Looks.rival(i)); r.view.g.visible = r.view.wake.mesh.visible = true; r.view.wake.clear(); this.rivals.push(r); }
       this.wind.plan.gun = this.wind.t + len; const m = this.me, at = waiting(this.wind, net ? net.slot : undefined); this.turn = undefined; m.reset(...at, this.wind.from - 60 * D); const c = { ...m.ctl }; m.settle(this.wind.from); m.ctl.sheet = c.autoSheet ? m.ctl.sheet : .5; this.view.wake.clear();
       this.prime = null; this.shadow(!net && how.ghost !== 0 && (how.ghost || how.week !== undefined) ? window.Ghost.get(this.ghostKey(C.id, how), !how.plain) : null); if (this.rivals.some(r => !r.view.ripe) || this.shade && !this.rvg.ripe) this.curtain(); this.race = { C, kn0, net, how, cup: net ? null : how.cup, office: new window.Signals.Office(len), t: -len, leg: 0, ok: false, done: 0, order: [] }; this.acc = 0; document.body.classList.toggle('versus', !!net); $('again').textContent = net ? tr`Back to the room` : how.cup ? tr`Next race` : tr`Race again`; this.cams.h = m.heading; this.cams.jump = 1; $('race').textContent = tr`Leave race`; document.body.classList.add('racing'); $('over').hidden = true; this.setPause(false);

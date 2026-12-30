@@ -44,19 +44,23 @@
 
   /* ---------- shared GLSL ---------- */
   const SKY = /* glsl */`
-    uniform vec3 uSun; uniform sampler2D uDetail; uniform vec2 uCloud; uniform float uOvercast;
+    uniform vec3 uSun, uHaze, uZen, uGlow, uDark, uLit; uniform sampler2D uDetail; uniform vec2 uCloud; uniform float uOvercast, uFall, uVeil; uniform vec2 uCover;      /* js/skies.js says what they are */
     vec3 sky(vec3 d, float cloudAmt) {
       float h = max(d.y, 0.0);
-      vec3 c = mix(vec3(.56, .72, .85), vec3(.085, .25, .56), 1.0 - exp(-h * 3.0));
+      vec3 c = mix(uHaze, uZen, 1.0 - exp(-h * uFall));
       float s = max(dot(d, uSun), 0.0);
-      c += vec3(1.0, .80, .55) * (pow(s, 5.0) * .10 + pow(s, 40.0) * .22);
+      c += uGlow * (pow(s, 5.0) * .10 + pow(s, 40.0) * .22);
       if (cloudAmt > 0.0) {
         vec2 q = d.xz / (h + .10) * .085 + uCloud;
+        if (uVeil > 0.0) {                                           // ice clouds, drawn out by the wind high up
+          vec2 e = mat2(.83, .56, -.56, .83) * (d.xz / (h + .16) * .055 + uCloud * .4); float a = textureLod(uDetail, e * vec2(.42, 2.3), 0.0).r * .66 + textureLod(uDetail, e * vec2(1.5, 7.0) + .4, 0.0).r * .34;
+          c = mix(c, uLit + uGlow * pow(s, 14.0) * .30, smoothstep(.40, .80, a) * smoothstep(.02, .22, h) * uVeil * .62 * cloudAmt);
+        }
         float n = textureLod(uDetail, q, 0.0).r * .62 + textureLod(uDetail, q * 2.9 + .3, 0.0).r * .26 + textureLod(uDetail, q * 8.1, 0.0).r * .12;
         float m = textureLod(uDetail, q + uSun.xz * .022, 0.0).r * .62 + textureLod(uDetail, q * 2.9 + .3 + uSun.xz * .05, 0.0).r * .26 + .06;
-        float lo = mix(.52, .30, uOvercast), cov = smoothstep(lo, lo + .20, n);
+        float cov = smoothstep(uCover.x, uCover.x + uCover.y, n);
         float lit = clamp(.62 + (n - m) * 3.6, 0.0, 1.0);
-        vec3 cc = mix(vec3(.47, .55, .64), vec3(1.06, 1.03, .98), lit) + vec3(1.0, .85, .6) * pow(s, 12.0) * .35 * (1.0 - cov);
+        vec3 cc = mix(uDark, uLit, lit) + uGlow * vec3(1.0, 1.06, 1.09) * pow(s, 12.0) * .35 * (1.0 - cov);
         c = mix(c, cc, cov * smoothstep(.015, .16, h) * cloudAmt * .92);
       }
       return c;
@@ -80,16 +84,25 @@
       this.sun = new THREE.Vector3(-.62, .50, .60).normalize();
       const detail = detailTexture(), gust = gustTexture();
       this.u = {
-        uSun: { value: this.sun }, uDetail: { value: detail }, uGust: { value: gust }, uCloud: { value: new THREE.Vector2(.1, .3) }, uOvercast: { value: 0 },
+        uSun: { value: this.sun }, uDetail: { value: detail }, uGust: { value: gust }, uCloud: { value: new THREE.Vector2(.1, .3) }, uOvercast: { value: 0 }, uFall: { value: 3 }, uVeil: { value: 0 }, uCover: { value: new THREE.Vector2(.52, .20) },
+        uHaze: { value: new THREE.Color(.56, .72, .85) }, uZen: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uDark: { value: new THREE.Color() }, uLit: { value: new THREE.Color() },
         uWave: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWave2: { value: Array.from({ length: 8 }, () => new THREE.Vector2()) },
         uT: { value: 0 }, uCenter: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() }, uFlow: { value: new THREE.Vector2() }, uWindDir: { value: new THREE.Vector2(0, 1) },
         uWind: { value: 6 }, uHs: { value: .2 }, uRefl: { value: null }, uMirror: { value: 1 }, uReflM: { value: new THREE.Matrix4() }, uGustAmt: { value: 1 }, uSide: { value: 0 }, uEdge: { value: 65 }, uBody: { value: new THREE.Vector3(1, 1, 1) }, uTell: { value: 0 }, uGustAt: { value: new THREE.Vector4() },
         uBoat: { value: Array.from({ length: 5 }, () => new THREE.Vector4(1e5, 1e5, 0, 1)) }, uBoatS: { value: [0, 0, 0, 0, 0] }
       };
-      this.horizon = new THREE.Color(.56, .72, .85);
-      scene.fog = new THREE.Fog(this.horizon, 200, 3300);
+      scene.fog = new THREE.Fog(0, 200, 3300); scene.fog.color = this.u.uHaze.value;
       this.makeSky(); this.makeLights(); this.makeWater(); this.makeReflection(); this.makeSpray();
-      this.bakeEnv();
+      this.setSky('fair', 11);
+    }
+    /** Another sky (js/skies.js), at once or within two seconds while somebody is looking. The light it throws on everything that shines is made again when it is there. */
+    setSky(name, kn, slow) {
+      const to = window.Skies.of(name, kn), was = this.heaven; if (was && !this.dawn && Object.keys(to).every(k => String(to[k]) === String(was[k]))) return;
+      this.skyName = name; this.dawn = slow && was ? { from: was, to, k: 0 } : null; if (!this.dawn) { this.paintSky(to); this.bakeEnv(); }
+    }
+    paintSky(S) {
+      const u = this.u, L = this.light; this.heaven = S; for (const [q, v] of [['uHaze', S.haze], ['uZen', S.zen], ['uGlow', S.glow], ['uDark', S.dark], ['uLit', S.lit]]) u[q].value.setRGB(...v);
+      u.uCover.value.set(S.cover, S.soft); u.uFall.value = S.fall; u.uVeil.value = S.veil; u.uOvercast.value = S.grey; this.sun.set(-.62, S.sun, .60).normalize(); L.color.setRGB(...S.lamp); L.intensity = S.power;
     }
     makeSky() {
       const m = new THREE.ShaderMaterial({
@@ -114,7 +127,7 @@
       this.env = B.g.fromScene(B.s, .01).texture; this.scene.environment = this.env; this.scene.environmentIntensity = .62; if (old) old.dispose();
     }
     makeLights() {
-      const l = this.light = new THREE.DirectionalLight(0xfff0d8, 3.3);
+      const l = this.light = new THREE.DirectionalLight(0xffffff, 3.3);
       l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -.0004; l.shadow.normalBias = .018;
       const c = l.shadow.camera; c.left = c.bottom = -5.2; c.right = c.top = 5.2; c.near = 1; c.far = 40;
       this.scene.add(l, l.target);
@@ -202,7 +215,7 @@
             body *= uBody * (1.0 - .40 * paw + .10 * calm);
             vec3 col = mix(body, refl, F); col = mix(col, vec3(.012, .050, .082), .60 * paw) * (1.0 + .28 * calm); col *= 1.0 - .55 * uTell * sign(uSide) * tanh(vP.x / uEdge);
             float gl = max(dot(R, uSun), 0.0), sharp = mix(900.0, 90.0, smoothstep(0.0, 160.0, dist));
-            col += vec3(1.0, .86, .62) * (pow(gl, mix(sharp, 70.0, paw * .7)) * mix(7.0, .35, far) * (1.0 - .55 * paw) + pow(gl, 40.0) * .10) * (1.0 - uOvercast) * (1.0 - pr.a);
+            col += uGlow * vec3(1.0, 1.075, 1.127) * (pow(gl, mix(sharp, 70.0, paw * .7)) * mix(7.0, .35, far) * (1.0 - .55 * paw) + pow(gl, 40.0) * .10) * (1.0 - uOvercast) * (1.0 - pr.a);
             /* foam: breaking crests, wind streaks, hull */
             vec4 fx = texture2D(uDetail, wP / 2.3 - t1 * .03), fy = texture2D(uDetail, wP / .74);
             float cells = smoothstep(.36, .74, fx.a * .6 + fy.a * .55);
@@ -210,7 +223,7 @@
             float foam = clamp(cap * (.35 + cells) + hullFoam * (.30 + cells * 1.1), 0.0, 1.0) * mix(1.0, .55, far);
             col = mix(col, vec3(.86, .91, .93) * (.62 + .38 * max(dot(N, uSun), 0.0)), foam * .92);
             col *= 1.0 - .38 * occl * (1.0 - foam);
-            col = mix(col, vec3(.56, .72, .85), smoothstep(500.0, 3300.0, dist) * .92);
+            col = mix(col, uHaze, smoothstep(500.0, 3300.0, dist) * .92);
             gl_FragColor = vec4(col, 1.0);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
@@ -266,6 +279,7 @@
       const u = this.u;
       u.uT.value = (u.uT.value + dt) % 3600; u.uCenter.value.set(focus.x, focus.z); u.uDrift.value.set(wind.drift[0] % 63000, wind.drift[1] % 63000);
       u.uWindDir.value.set(-Math.sin(wind.from), Math.cos(wind.from)); u.uWind.value = wind.now; if (wind.flow) { u.uFlow.value.x = (u.uFlow.value.x + wind.flow.x * dt) % 63000; u.uFlow.value.y = (u.uFlow.value.y + wind.flow.z * dt) % 63000; } this.flow = wind.flow; u.uHs.value = sea.hs; u.uGustAmt.value = .35 + .65 * wind.gust; u.uSide.value = wind.plan ? wind.plan.side : 0; const sent = wind.sent; if (sent) u.uGustAt.value.set(sent[0], sent[1], sent[2], sent[3]); else u.uGustAt.value.w = 0; u.uEdge.value = wind.plan && wind.plan.edge || 65; u.uTell.value = wind.plan && wind.plan.tell || 0;                // tell: a training level shows the windy side more plainly than real water does
+      const Q = this.dawn; if (Q) { Q.k = Math.min(1, Q.k + dt / 2); this.paintSky(Q.k < 1 ? window.Skies.mix(Q.from, Q.to, smooth(0, 1, Q.k)) : Q.to); if (Q.k === 1) { this.dawn = null; this.bakeEnv(); } }
       u.uCloud.value.x += dt * .00035; u.uCloud.value.y += dt * .0006;
       sea.c.forEach((c, i) => { u.uWave.value[i].set(c.dx, c.dz, c.k, c.a * sea.grown); u.uWave2.value[i].set(c.ph, c.q / sea.grown); });
       for (let i = 0; i < 5; i++) {
