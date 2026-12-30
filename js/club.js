@@ -105,7 +105,7 @@
       const W = window.Week, B = W.BADGES, n = B.filter(b => W.got(game, b.id)).length, gear = b => Object.values(window.Shop.ITEM).find(I => I.badge === b.id);
       return `<p>${tr`${n} of ${B.length} badges.`} ${tr`They cannot be bought. Some bring something to wear or for the boat, which is then waiting in the shop.`}</p><ul class="bdg">${B.map((b, i) => {
         const on = W.got(game, b.id), k = Math.min(b.of, b.need(game)), I = gear(b);
-        return `<li${on ? ' class="on"' : ''}>${pennant(i)}<div><b>${b.name}</b><span>${b.how}${I ? ` ${tr`Brings: ${window.Shop.SHELF.find(K => K.id === I.kind).name.toLowerCase()} (${I.name.toLowerCase()}).`}` : ''}</span><small>${on ? tr`Earned on ${day(game.badges[b.id])}` : b.of > 1 ? tr`${k} of ${b.of} so far` : tr`Not yet`}</small></div></li>`;
+        return `<li${on ? ' class="on"' : ''}>${pennant(i)}<div><b>${b.name}</b><span>${b.how}${I ? ` ${tr`Brings: ${low(window.Shop.SHELF.find(K => K.id === I.kind).name)} (${low(I.name)}).`}` : ''}</span><small>${on ? tr`Earned on ${day(game.badges[b.id])}` : b.of > 1 ? tr`${k} of ${b.of} so far` : tr`Not yet`}</small></div></li>`;
       }).join('')}</ul>`;
     },
     week() {
@@ -273,7 +273,7 @@
   }
   function show(p, a) {
     page = p; arg = a; const d = new Date();
-    $('site').innerHTML = `<div id="page"><div id="sbar"><span>${d.toLocaleDateString(LANG.now === 'sk' ? 'sk-SK' : 'en-GB', { weekday: 'long' })} ${day(d)}</span><span>${tr`catspaw sailing online`}</span></div>
+    $('site').innerHTML = `<div id="page"><div id="sbar"><span>${d.toLocaleDateString(LANG.tag, { weekday: 'long' })} ${day(d)}</span><span>${tr`catspaw sailing online`}</span></div>
       <div id="shead">${LOGO}<div><strong>${tr`Catspaw Sailing`}</strong><span>${tr`Register of sailors, results and rankings`}</span></div></div><div id="snews"><b>${tr`NEWS`}</b><div><span>${news()}</span></div></div>
       <div id="scols"><nav id="snav" aria-label="${tr`Profile pages`}"><h4>${tr`Menu`}</h4><div>${menu()}</div><div id="sbox"><h4>${tr`Visitors`}</h4><p>${tr`You are visitor no.`}</p><span id="count">${String(game.visits).padStart(6, '0').split('').map(c => `<i>${c}</i>`).join('')}</span></div></nav>
       <div id="smain"></div></div><div id="sfoot"><p>${tr`Best viewed at 800 × 600 with a fair wind`}</p><p>${tr`Last updated ${day(d)}`}</p></div></div>`;

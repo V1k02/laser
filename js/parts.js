@@ -321,7 +321,7 @@
     if (p.ctl) {
       const s = $('pslide'), w = $('pwork'); [w.firstElementChild.textContent, w.lastElementChild.textContent] = p.ends;
       w.style.setProperty('--c', hue ? '#' + hue.toString(16).padStart(6, '0') : 'var(--sea)'); s.value = c;
-      s.setAttribute('aria-label', tr`Try it: ${p.name}, ${p.ends[0].toLowerCase()} to ${p.ends[1].toLowerCase()}`);
+      s.setAttribute('aria-label', tr`Try it: ${p.name}, ${low(p.ends[0])} to ${low(p.ends[1])}`);
       s.oninput = () => { want[p.ctl] = s.value / 100; };
     }
   }

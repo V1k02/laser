@@ -398,7 +398,7 @@
     },
     drawDoor() {
       const hour = Math.ceil(Date.now() / HOUR) * HOUR, s = slot(hour), R = window.RACES.find(r => r.id === s.race),
-        at = new Date(hour).toLocaleTimeString(window.LANG?.now === 'sk' ? 'sk-SK' : 'en-GB', { hour: 'numeric', minute: '2-digit' });
+        at = new Date(hour).toLocaleTimeString(window.LANG?.tag, { hour: 'numeric', minute: '2-digit' });
       $('rnext').textContent = tr`The meeting time is every full hour. Next at ${at}: ${R.name}, ${tr`${R.kn || s.kn} kn`}.`;
       const F = this.found; $('rfound').hidden = !F;
       if (!F) return;

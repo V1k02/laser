@@ -1,4 +1,4 @@
-// node tests/boathouse.js [port] [en|sk]   The workbench in a browser, with the simple menu: a neglected boat is brought back to new with every tool, by hand and with the space bar held, what it takes comes off the shelf, and the book says so. Needs Playwright and a web server on the port that serves the game.
+// node tests/boathouse.js [port] [en|sk|de]   The workbench in a browser, with the simple menu: a neglected boat is brought back to new with every tool, by hand and with the space bar held, what it takes comes off the shelf, and the book says so. Needs Playwright and a web server on the port that serves the game.
 const { chromium } = require('playwright'), port = process.argv[2] || 8123, lang = process.argv[3] || 'en'; let bad = 0; const ok = (c, ...a) => { if (!c) { bad++; console.log('FAIL', ...a); } };
 (async () => {
   const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 640, height: 400 } })).newPage(); p.on('pageerror', e => ok(false, 'error on the page:', e.message)); p.on('console', m => { if (m.type() === 'error' || /shader part/.test(m.text())) ok(false, m.text().slice(0, 300)); });

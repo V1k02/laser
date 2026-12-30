@@ -1,5 +1,5 @@
-/* Names, clubs and other words that every player can see. Children play too, so the rude ones in English, Slovak and Czech, and the commonest of the
- * neighbours', do not get through: not into the register or an online room, and not onto the screen when somebody else's game let them pass.
+/* Names, clubs and other words that every player can see. Children play too, so the rude ones in English, Slovak, Czech and German, and the commonest of
+ * the neighbours', do not get through: not into the register or an online room, and not onto the screen when somebody else's game let them pass.
  * It is a coarse sieve, on purpose: it leaves real names and places alone, and the button "Report" on a player's page is there for the rest. */
 (function () {
   'use strict';
@@ -11,14 +11,16 @@
     'snttbg shpx tnfpunzore unwmry unaqwbo urvyuvgyre ubiane ubiabp wronp wrony wronan wronar wronal wrong wrorz wroah wroahg ' +
     'xvyyhefrys xvyylbhefrys xbxbg xbxbgv xergrafxn xheinsvk zbgureshx zeqnp zeqng zeqxn anwro anfeng avttn avttre bqwro ' +
     'bzeqna crqbsvy cvpbiva cvphf cvmqn cvmqh cbwro cbeauho cbfena cevwro ebmwro fvrturvy fxheira fxheilp fxheilf ' +
-    'fcvreqny hwro ilwro ilzeq ilfeng ilfhxnz jnaxre juvgrcbjre jlcvreqny mnwro mnfena mwro mxheira mxheilf ');
+    'fcvreqny hwro ilwro ilzeq ilfeng ilfhxnz jnaxre juvgrcbjre jlcvreqny mnwro mnfena mwro mxheira mxheilf ' +
+    'nefpuybpu uherafbua jvpufre fpujnamyhgfpu fpujhpugry zvfftroheg whqrafnh fpurvff irecvff ');
   /** Bad only as a word of its own, because harmless names have them inside. */
   const WHOLE = new Set(list(
     'nefpu ovgpu ovgpurf oylnq oylng ohmvx ohman ohmal ohmb puhw pvtbf pbpx pbpxf pbaaneq phag phagf plxn qrovy qrovyxb qvyqb ' +
     'snt sntf spx sbgmr shpx shpxrq shpxre shpxvat shx uvgyre ubian ubiab uhw uher vfvf wro wronx wror wroxb wrob xxx xxg ' +
     'xevcry xhaqn xhaql xhein xheivpxn xheib xheil xhejn znzeq zreqr zvreqn anmv anmvf artre arte artev ahggr cpxn craqrwb ' +
     'cravf cvpn cvpr cvpv cvpbivan cvph cvqbe cbea cbeab chffl chgn chgnva chgb encr encvfg ergneq fnybcr fpurvffr fpuynzcr frk frkl ' +
-    'fuvg fuvggl fyhg fyhgf fenp fenpxn fenpxl gvgf intvan juber juberf jvpufre '));
+    'fuvg fuvggl fyhg fyhgf fenp fenpxn fenpxl gvgf intvan juber juberf ' +
+    'nefpu svpx svpxra svpxg trsvpxg sbgmr sbgmra uher uhera ahggr ahggra xnanxr xnanxra fcnfg gvggra '));
 
   /** Real names that have a bad part inside. */
   const FINE = /kokotov(ic|a|ci|cova)?\b|jebav[yae]\w*|scunthorpe/g;

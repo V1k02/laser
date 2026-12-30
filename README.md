@@ -216,8 +216,9 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - `js/reel.js`: the last ten races, kept in the browser's database to be watched again from the profile, and the picture of a result to send to somebody (no names of others on it).
 - `js/helm.js`: the steering dial of phones and tablets.
 - `js/arrange.js`: the player's own layout and its editor. Until something is moved the style sheet places everything (`body` without the class `laid`); after that each piece is fixed at its distance from the nearest edges. A new piece of the sailing screen needs a line in the list at the top and a place in the `.laid` rules of `index.html`.
-- `js/i18n.js`: the two languages. Any text shown to the player is written as ``tr`Gust in ${n}` `` and looked up in `js/sk.js`; a word that needs two translations carries a note, as in ``tr`Tack#corner` ``. EN / SK on the main menu switches, and the choice is remembered in the browser.
-- `js/sk.js`: all of it in Slovak, with the sailing glossary it follows at the top. Correct a translation here.
+- `js/i18n.js`: the languages. Any text shown to the player is written as ``tr`Gust in ${n}` `` and looked up by the English in `js/sk.js` or `js/de.js`; a word that needs two translations carries a note, as in ``tr`Tack#corner` ``. EN / SK / DE on the main menu switches, and the choice is remembered in the browser. A newcomer gets the language of the browser if the game has it. Only the file of the chosen language is fetched.
+- `js/sk.js`, `js/de.js`: all of it in Slovak and in German, each with the sailing glossary it follows at the top. Correct a translation here.
+- One more language: a file like `js/de.js` that fills `window.XX`, a line in `LANGS` in `js/i18n.js`, its two letters in the head of `index.html`, a button in `#lang` and `#hello`, and its name in `tests/lang.js`, which then lists every text that is still missing.
 - `js/races.js`: the regattas, their courses, mark rounding, the route shown to the player, and the course map.
 - `js/places.js`: the destinations: where they are, their wind, what opens them. What a place asks for is counted from the race log, the stars and the distance sailed each time, so two devices agree; only what was paid for is stored.
 - `js/atlas.js`: the page of the map: markers, card, flights, hands and keys.
@@ -319,7 +320,7 @@ node tests/layout.js 8123 en     # the player's own layout: real fingers and a m
 node tests/start.js 8123 en      # the first visit, a race that closes by itself or is left, a guest's progress and the privacy page (Playwright and a web server)
 node tests/smooth.js 8123        # nothing stutters at the start: Auto graphics on pretended phones, and no shader or picture is made at the moment something is first drawn (needs Playwright, and a web server on that port)
 node tests/names.js              # no method is overwritten by a value of the same name
-node tests/lang.js               # every text has a Slovak translation, and none is left over
+node tests/lang.js               # every text has a Slovak and a German translation, and none is left over
 node tests/rooms.js              # online races: a room and a whole race over slow links, with clocks that disagree, broken connections and a change of lead
 node tests/online.js 8123        # the same between real browsers, with a meeting server of its own (add room, heir, load, open, away or post for one part)
 node tests/club.js 8123 en       # the club in a browser: every place can be walked to and opens (needs Playwright, and a web server on that port)
@@ -341,6 +342,7 @@ npx firebase-tools emulators:exec --project demo-catspaw "node tests/register.js
 npx firebase-tools emulators:exec --project demo-catspaw "node tests/account.js"    # an account in a browser: joining, confirming, reporting, being taken down
 node tests/words.js              # rude names are stopped, harmless ones are not
 node tests/make_targets.js > js/targets.js   # after changing the physics: target speeds for each sail
+NODE_PATH=/folder/with/acorn/node_modules node tools/unfold.js js/game.js      # unfolds long lines of code, and checks that the program is still the same
 ```
 
 To rebuild the models:

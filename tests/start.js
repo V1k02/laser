@@ -1,4 +1,4 @@
-// node tests/start.js [port] [en|sk]   A newcomer's first visit in a browser: the question, the first lesson with the sail set for them, and the way back to their own settings afterwards;
+// node tests/start.js [port] [en|sk|de]   A newcomer's first visit in a browser: the question, the first lesson with the sail set for them, and the way back to their own settings afterwards;
 // a race that nobody finishes ends by itself, leaving one asks first; a guest is told where the progress is kept, and the privacy page can be reached. Needs Playwright.
 const { chromium } = require('playwright'), port = process.argv[2] || 8123, lang = process.argv[3] || 'en'; let bad = 0;
 const ok = (c, ...m) => { if (!c) { bad++; console.log('FAIL', ...m); } };

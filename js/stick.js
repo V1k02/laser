@@ -251,7 +251,7 @@
       if (!g || !box) return;
       const p = this.read(), N = NAMES[kind(p?.id || '')],
         jobs = [
-          [tr`Left stick`, tr`Steer`], [`${N[RT]} / ${N[LT]}`, tr`Pull in / let out the rope in hand`],
+          [tr`Left stick`, tr`Steer#stick`], [`${N[RT]} / ${N[LT]}`, tr`Pull in / let out the rope in hand`],
           [`${N[LB]} / ${N[RB]}`, tr`Another rope`], [N[B], tr`Back to the mainsheet`],
           [N[A], tr`Hike while held; right a capsized boat`], ['↑ / ↓', tr`Move further out / in`],
           [N[X], tr`Roll, or push the boom out`], ['←', tr`Call “Room to tack!”, or answer it`], ['→', tr`Set for me`],

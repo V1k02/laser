@@ -279,7 +279,8 @@
     LIST = [['sail', tr`Set sail`, () => leaveFor(() => G.setSail(false))], ['map', tr`Map`, () => leaveFor(() => window.Atlas.open(G))], ['race', tr`Race`, () => G.openRaces()], ['online', tr`Race online`, () => {
       G.openRaces(); window.Rooms.open();
     }], ['school', tr`Training`, () => G.openSchool()], ['parts', tr`Boat parts`, () => window.Parts.open(G, true)], ['shop', tr`Shop`, () => window.Shop.open(G)], ['hangar', tr`Boathouse`, () => leaveFor(() => window.Bench.open(G))], ['prof', tr`Profile`, () => window.Clubhouse.open(G)], ['wind', tr`Wind`, () => winds(true)], ['learn', tr`How to sail`, () => click('learn')], ['set', tr`Settings`, () => G.settings(true)], ...(window.Device.can ? [['fill', tr`Full screen`, () => window.Device.fill()]] : [])];
-    $('clist').innerHTML = LIST.map(([id, n]) => `<button data-id="${id}">${n}</button>`).join('') + `<div role="radiogroup" aria-label="${tr`Language`}"><button role="radio" data-lang="en" aria-label="English" aria-checked="${LANG.now === 'en'}">EN</button><button role="radio" data-lang="sk" aria-label="Slovenčina" aria-checked="${LANG.now === 'sk'}">SK</button></div>`;
+    const tongues = Object.entries(LANG.all).map(([k, l]) => `<button role="radio" data-lang="${k}" lang="${k}" aria-label="${l.name}" aria-checked="${LANG.now === k}">${k.toUpperCase()}</button>`).join('');
+    $('clist').innerHTML = LIST.map(([id, n]) => `<button data-id="${id}">${n}</button>`).join('') + `<div role="radiogroup" aria-label="${tr`Language`}">${tongues}</div>`;
     $('clist').onclick = e => {
       const b = e.target.closest('button');
       if (!b) return;

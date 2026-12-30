@@ -1,4 +1,4 @@
-// node tests/steer.js [port] [en|sk]   Steering with a thumb: real touches on the dial of a phone and a tablet, tacking with it, rope and helm at once, the real-tiller setting, and that nothing lies on the dial on any screen. Needs Playwright and a web server on the port that serves the game.
+// node tests/steer.js [port] [en|sk|de]   Steering with a thumb: real touches on the dial of a phone and a tablet, tacking with it, rope and helm at once, the real-tiller setting, and that nothing lies on the dial on any screen. Needs Playwright and a web server on the port that serves the game.
 const { chromium } = require('playwright'), port = process.argv[2] || 8123, lang = process.argv[3] || 'en'; let bad = 0; const ok = (c, ...a) => { if (!c) { bad++; console.log('FAIL', ...a); } };
 const SCREENS = { 'phone': [390, 844], 'small phone': [360, 640], 'phone on its side': [844, 390], 'small phone on its side': [667, 375], 'tablet': [820, 1180], 'tablet on its side': [1180, 820], 'small tablet on its side': [1024, 768] };
 (async () => {

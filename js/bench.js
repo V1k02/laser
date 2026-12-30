@@ -879,7 +879,7 @@
   }
 
   /* ---------- the book ---------- */
-  const day = (d, o = { day: 'numeric', month: 'short', year: 'numeric' }) => new Date(d).toLocaleDateString(LANG.now === 'sk' ? 'sk-SK' : 'en-GB', o),
+  const day = (d, o = { day: 'numeric', month: 'short', year: 'numeric' }) => new Date(d).toLocaleDateString(LANG.tag, o),
     hours = s => {
     const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
     return h ? tr`${h} h ${m} min` : tr`${m} min`;
@@ -903,7 +903,7 @@
       [tr`Hours sailed`, hours(Care.seconds(G))],
       [
         tr`Distance sailed`,
-        tr`${((G.trip?.m || 0) / 1852).toLocaleString(LANG.now === 'sk' ? 'sk-SK' : 'en-GB', { maximumFractionDigits: 1 })} nautical miles`
+        tr`${((G.trip?.m || 0) / 1852).toLocaleString(LANG.tag, { maximumFractionDigits: 1 })} nautical miles`
       ],
       [tr`Races`, String(Care.races(G))], [tr`Last cleaning`, w ? day(w.d) : tr`never`],
       [tr`Last work`, any ? day(any.d) : tr`none yet`]

@@ -157,7 +157,7 @@
 
   /* ---------- on the page of races ---------- */
   const span = n => {
-    const f = t => new Date(t).toLocaleDateString(window.LANG?.now === 'sk' ? 'sk-SK' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+    const f = t => new Date(t).toLocaleDateString(window.LANG?.tag, { day: 'numeric', month: 'long', timeZone: 'UTC' });
     return `${f(start(n))} – ${f(start(n + 1) - 1)}`;
   };
   const ends = () => { const h = left() / 36e5; return h < 24 ? tr`Ends in ${Math.max(1, Math.round(h))} h` : tr`Ends in ${Math.ceil(h / 24)} days`; };

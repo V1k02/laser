@@ -26,7 +26,7 @@
   window.Boot = { whole: function () { if (lost || !window.Game || !window.Files) throw new Error('js/ is not complete'); }, fail: function (e) { show(kindOf(e), e); }, kindOf: kindOf, done: function () { tries(0); } };
   $('retry').onclick = again;
   addEventListener('online', function () { if (why === 'net') location.reload(); });
-  addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') lost++; }, true);      // a script that did not arrive
+  addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT' && !/\/js\/[a-z]{2}\.js$/.test(e.target.src)) lost++; }, true);      // a script that did not arrive; without the words of a language it runs in English
   document.addEventListener('DOMContentLoaded', function () { if ($('load') && (lost || !window.Game || !window.Files)) window.Boot.fail(); });
   setTimeout(function () { if ($('load') && !why) show('slow'); }, 25000);
 })();

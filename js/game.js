@@ -5,7 +5,7 @@
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const CONTROLS = [
     { id: 'sheet', name: tr`Mainsheet`, short: tr`Sheet#button`, tip: tr`Boom angle. The last bit pulls the boom down and closes the leech.` },
-    { id: 'vang', name: tr`Vang`, short: tr`Vang`, tip: tr`Holds the boom down: less twist, more mast bend, flatter sail.` },
+    { id: 'vang', name: tr`Vang`, short: tr`Vang#button`, tip: tr`Holds the boom down: less twist, more mast bend, flatter sail.` },
     { id: 'cunningham', name: tr`Cunningham`, short: tr`Cunn.`, tip: tr`Luff tension: pulls the draft forward and opens the head.` },
     { id: 'outhaul', name: tr`Outhaul`, short: tr`Outhaul#button`, tip: tr`Foot tension: depth of the bottom third.` },
     { id: 'hike', name: tr`Hiking`, short: tr`Hike#button`, tip: tr`Body weight to windward. Moving it turns automatic hiking off.` },
@@ -429,7 +429,7 @@
       for (const b of $('settabs').children) {
         const on = b.id === 't-' + id; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
         $('p-' + b.id.slice(2)).hidden = !on;
-        if (on) $('reset').setAttribute('aria-label', tr`Reset ${b.textContent.toLowerCase()}`);
+        if (on) $('reset').setAttribute('aria-label', tr`Reset ${low(b.textContent)}`);
       }
       $('setbody').scrollTop = 0;
     }
@@ -1600,8 +1600,8 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
         R.mark ??= 1 + this.rivals.filter(r => r.leg > 0 || r.done).length;
         const d = this.shade ? this.shade.gap(R.leg - 1, R.t) : null;
         this.say(d === null
-          ? tr`Rounded. Next: ${Course.nameOf(s).toLowerCase()}`
-          : `${tr`Rounded. Next: ${Course.nameOf(s).toLowerCase()}`}. ${this.lead(d)}`, d === null ? 4 : 5);
+          ? tr`Rounded. Next: ${low(Course.nameOf(s))}`
+          : `${tr`Rounded. Next: ${low(Course.nameOf(s))}`}. ${this.lead(d)}`, d === null ? 4 : 5);
       } else if (e === 'finish') this.cross(R, 'You');
       this.signal(R.office.step(R.t, this.early())); this.watchTick(-R.t);
       if (R.held && !R.done && R.owe && R.t - R.held > 45) { R.done = R.held; R.dsq = true; this.finish(); }

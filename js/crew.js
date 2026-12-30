@@ -33,7 +33,7 @@
   function draw() {
     const w = who(G), dye = c => ` style="--dye:${c}"`;
     box.innerHTML = ok === false ? `<p>${tr`The other sailors could not be loaded. Check your connection and open this page again.`}</p>` : !L.ready ? `<p role="status">${tr`The sailors are coming aboard...`}</p>` :
-      row('face', tr`Sailor`, L.FACES.map(f => one(f, f === w.face, NAME[f[0]](f[1]), `<img alt="" width="${PIC}" height="${PIC}"${faces[f] ? ` src="${faces[f]}"` : ' hidden'}>`)))
+      row('face', tr`Sailor#figure`, L.FACES.map(f => one(f, f === w.face, NAME[f[0]](f[1]), `<img alt="" width="${PIC}" height="${PIC}"${faces[f] ? ` src="${faces[f]}"` : ' hidden'}>`)))
       + row('skin', tr`Skin`, tones().map(([c, n], i) => one(i, i === w.skin, n, '', dye(c)))) + row('hair', tr`Hair colour`, hairs().map((n, i) => one(i, i === w.hair, n, '', dye(L.HAIR[i]))))
       + row('tied', tr`Hair`, [[false, tr`Short`], [true, tr`Tied back`]].map(([v, n]) => one(v, v === w.tied, n, n)));
   }
