@@ -453,7 +453,7 @@
     'If you still can’t reach it, do not pinch. Tack twice more instead.': 'Reicht es trotzdem nicht, dann kneif nicht. Wende lieber noch zweimal.',
     'Tack upwind and reach the buoy': 'Kreuze nach Luv und erreiche die Tonne',
     'Turn back up to close-hauled': 'Luv wieder an bis zum Am-Wind-Kurs',
-    'The buoy is square to your side. Tack now': 'Die Tonne liegt quer zu dir. Jetzt wenden',
+    'The buoy is square to your side. Tack now': 'Die Tonne liegt querab. Jetzt wenden',
     'Keep going. Tack when the buoy is just past 90° to the side': 'Weiter so. Wende, wenn die Tonne knapp über 90° zur Seite liegt',
     'You are pointing at it. Hold this course': 'Du zeigst darauf. Halt diesen Kurs',
     'Round the windward buoy': 'Die Luvtonne runden',
@@ -2548,7 +2548,6 @@
     'This takes longer than usual. The connection may be slow. You can wait or try again.': 'Das dauert länger als sonst. Vielleicht ist die Verbindung langsam. Du kannst warten oder es noch mal versuchen.',
     'The game could not start. Try again. If it happens every time, tell us what stands below this.': 'Das Spiel konnte nicht starten. Versuch es noch mal. Passiert das jedes Mal, sag uns, was hier darunter steht.',
     'Try again': 'Noch mal versuchen',
-    'The game needs JavaScript. Switch it on in the settings of the browser.': 'Das Spiel braucht JavaScript. Schalte es in den Einstellungen des Browsers ein.',
     /* The ranking shows the best and the neighbours */
     'More than {} registered sailors.': 'In der Rangliste stehen mehr als {} Namen.',
     'Here are the best {} and the sailors next to you.': 'Hier sind die besten {} und die Namen neben dir.'

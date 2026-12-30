@@ -22,7 +22,7 @@
   const low = t => lang === 'de' ? t : t.toLowerCase();
   /** The text that is already in the page: words between tags, and labels for screen readers. */
   function page(root) {
-    const own = n => n.parentElement.closest('script,style,[data-lang]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+    const own = n => n.parentElement.closest('script,style,noscript,[data-lang]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, own), all = [];
     while (walk.nextNode()) all.push(walk.currentNode);
     for (const n of all) {

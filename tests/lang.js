@@ -9,7 +9,7 @@ function scan(s, where) {
 }
 for (const f of ['keys', 'howto', 'arrange', 'fleet', 'game', 'school', 'hello', 'season', 'week', 'races', 'tactics', 'rules', 'replay', 'reel', 'parts', 'rigup', 'crew', 'club', 'online', 'rooms', 'room', 'meet', 'post', 'sound', 'signals', 'device', 'stick', 'report', 'shop', 'care', 'bench', 'marina', 'ashore', 'places', 'atlas', 'wonder', 'globe', 'shores', 'relief']) scan(fs.readFileSync(`${dir}/js/${f}.js`, 'utf8'), f);
 const html = fs.readFileSync(dir + '/index.html', 'utf8'), body = html.slice(html.indexOf('<body')); scan(body, 'page');
-const mark = body.replace(/<script[^]*?<\/script>/g, '').replace(/<button role="radio" data-lang[^]*?<\/button>/g, '');
+const mark = body.replace(/<(script|noscript)[^]*?<\/\1>/g, '').replace(/<button role="radio" data-lang[^]*?<\/button>/g, '');
 for (const m of mark.matchAll(/aria-label="([^"]*)"/g)) add(m[1], 'page'); for (const t of mark.replace(/<[^>]*>/g, '\n\n').split('\n\n')) { const k = t.replace(/\s+/g, ' ').trim(); if (/[a-z]/i.test(k)) add(k, 'page'); }
 if (process.argv[2] === 'list') { for (const [k, w] of found) console.log(w + '\t' + k); process.exit(); }
 let bad = 0; const no = (...a) => { bad++; console.log('FAIL', ...a); }, holes = t => (t.match(/\{\d*\}/g) || []).length;
