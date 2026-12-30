@@ -9,7 +9,9 @@
     ['cutbox', tr`Sail from above`, 'cuts'], ['tiller', tr`Steering`, 'tiller'], ['clock', tr`Race clock`, 'clock'], ['nav', tr`Next mark`, 'nav'], ['words', tr`Messages`, 'words'], ['acts', tr`Action buttons`]].map(([id, name, hide]) => ({ id, name, hide: hide ? [].concat(hide) : [] }));
   const LEAST = .5, MOST = 2, GAP = 8, SNAP = 7;
   let G = null, draft = null, base = '', past = [], chosen = null, act = null, frames = new Map(), kept = null, bar = null;
-  const side = () => innerHeight > innerWidth ? 'p' : 'l', lay = () => draft || G.ui.lay?.[side()] || null, rect = p => {
+  /** The screen as the pieces are laid out in it. When an iPhone is turned, innerWidth and innerHeight are ahead of that by a moment: measured with them the steering would be pushed off the screen. */
+  const view = () => { const r = $('einset').getBoundingClientRect(); return r.width ? [r.width, r.height] : [innerWidth, innerHeight]; };
+  const side = () => { const [W, H] = view(); return H > W ? 'p' : 'l'; }, lay = () => draft || G.ui.lay?.[side()] || null, rect = p => {
     const e = $(p.id), r = e.getBoundingClientRect();
     return r.width || getComputedStyle(e).display !== 'contents' ? r : around(e);
   }, list = L => ALL.filter(p => L && L.split ? p.id !== 'lines' : !p.id.startsWith('c-')), nameOf = p => p.name || $(p.id).querySelector('.long').textContent;
@@ -22,7 +24,7 @@
 
   /** Where a box on the screen is, said from its nearest edges. In the middle: from the middle line. */
   function from(r, k) {
-    const I = inset(), W = innerWidth, H = innerHeight, l = r.left - I.l, x = W - I.r - r.right, mid = (r.left + r.right) / 2 - W / 2,
+    const I = inset(), [W, H] = view(), l = r.left - I.l, x = W - I.r - r.right, mid = (r.left + r.right) / 2 - W / 2,
       n = v => Math.round(v * 10) / 10;
     const [h, X] = Math.abs(l - x) < Math.max(16, W * .06) ? ['c', mid] : l < x ? ['l', l] : ['r', x], t = r.top - I.t, b = H - I.b - r.bottom;
     return { h, x: n(X), v: t <= b ? 't' : 'b', y: n(t <= b ? t : b), k: Math.round(k * 100) / 100 };
@@ -34,7 +36,7 @@
       for (const k of ['left', 'right', 'top', 'bottom', 'scale', 'translate', 'transformOrigin', 'width', 'height', 'maxWidth']) s[k] = '';
       return;
     }
-    const near = (v, had, now) => v * Math.min(1, now / (had || now)), x = near(q.x, L.w, innerWidth), y = near(q.y, L.h, innerHeight),
+    const [W, H] = view(), near = (v, had, now) => v * Math.min(1, now / (had || now)), x = near(q.x, L.w, W), y = near(q.y, L.h, H),
       at = (d, v) => `calc(env(safe-area-inset-${d}, 0px) + ${v}px)`;      // a smaller window: closer together
     s.left = q.h === 'l' ? at('left', x) : q.h === 'c' ? `calc(50% + ${x}px)` : 'auto';
     s.right = q.h === 'r' ? at('right', x) : 'auto'; s.top = q.v === 't' ? at('top', y) : 'auto';
@@ -50,7 +52,7 @@
   function inside(p, L) {
     const r = rect(p);
     if (!r.width) return;
-    const W = innerWidth, H = innerHeight, dx = r.width > W ? W / 2 - (r.left + r.right) / 2 : clamp(0, -r.left, W - r.right),
+    const [W, H] = view(), dx = r.width > W ? W / 2 - (r.left + r.right) / 2 : clamp(0, -r.left, W - r.right),
       dy = r.height > H ? -r.top : clamp(0, -r.top, H - r.bottom);
     if (Math.abs(dx) + Math.abs(dy) < 1) return;
     const q = L.at[p.id], s = $(p.id).style, u = { l: ['left', 1], r: ['right', -1], c: ['left', 1] }[q.h], w = q.v === 't' ? ['top', 1] : ['bottom', -1];
@@ -70,7 +72,7 @@
   }
   /** The layout as it stands by itself, with everything on show. */
   function natural() {
-    const C = document.body.classList, L = { w: innerWidth, h: innerHeight, split: false, at: {} };
+    const C = document.body.classList, [W, H] = view(), L = { w: W, h: H, split: false, at: {} };
     C.remove('laid', 'split');
     for (const p of ALL) put(p, null);
     $('righting').hidden = true;
@@ -84,14 +86,14 @@
         L.at[i].m = $('say').clientWidth;      // on a phone held sideways there is only so much room between the ropes and the wind, until they are moved
     /* the button for righting the boat comes and goes: it stands past the messages, on the side of the open water, where it covers neither the ropes nor the wind, also with a longer text */
     $('righting').hidden = false;
-    const a = $('righting').getBoundingClientRect(), c = rect({ id: 'clock' }), w = rect({ id: 'words' }), up = w.top > innerHeight / 2,
+    const a = $('righting').getBoundingClientRect(), c = rect({ id: 'clock' }), w = rect({ id: 'words' }), up = w.top > H / 2,
       mid = (w.left + w.right) / 2, y = up ? c.top - GAP - a.height : w.bottom + GAP;
     const near = ['speed', 'lines', 'guide', 'pull', 'windbox', 'chart', 'cutbox'].map(id => rect({ id })).filter(r => r.width && r.top < y + a.height + GAP && r.bottom > y - GAP),
       onLeft = r => r.left + r.right < 2 * mid;
     const lo = Math.max(0, ...near.filter(onLeft).map(r => r.right)) + GAP,
-      hi = Math.min(innerWidth, ...near.filter(r => !onLeft(r)).map(r => r.left)) - GAP, room = 2 * Math.min(mid - lo, hi - mid),
-      I = inset(), centre = { h: 'c', x: mid - innerWidth / 2 };
-    const narrow = room < 150, beside = mid - lo < hi - mid ? { h: 'l', x: lo - I.l } : { h: 'r', x: innerWidth - I.r - hi };
+      hi = Math.min(W, ...near.filter(r => !onLeft(r)).map(r => r.left)) - GAP, room = 2 * Math.min(mid - lo, hi - mid),
+      I = inset(), centre = { h: 'c', x: mid - W / 2 };
+    const narrow = room < 150, beside = mid - lo < hi - mid ? { h: 'l', x: lo - I.l } : { h: 'r', x: W - I.r - hi };
     L.at.acts = { ...from({ left: mid, right: mid, top: y, bottom: y + a.height }, 1), ...narrow ? beside : centre, m: Math.floor(narrow ? hi - lo : room) };
     for (const i of ['clock', 'nav', 'words']) Object.assign(L.at[i], centre);
     const cut = rect({ id: 'cutbox' }), over = r => r.width && cut.left < r.right && cut.right > r.left && cut.top < r.bottom && cut.bottom > r.top,
@@ -138,8 +140,8 @@
   /** While sailing: a race or a lesson brings other pieces, and the screen may have been turned. */
   let seen = '';
   function watch() {
-    const k = document.body.className + innerWidth + 'x' + innerHeight + $('recap').hidden;
-    if (k !== seen) { apply(); seen = document.body.className + innerWidth + 'x' + innerHeight + $('recap').hidden; }
+    const key = () => [document.body.className, ...view(), innerWidth, innerHeight, $('recap').hidden].join();
+    if (key() !== seen) { apply(); seen = key(); }
   }
   /** Buttons to the other side: a layout of one's own is mirrored. */
   function mirror(g) {
@@ -202,11 +204,11 @@
   function tick() {
     if (!T.on) return;
     if (side() !== T.side) { keep(); begin(); }
-    samples(); const L = draft;
-    if (L.w !== innerWidth || L.h !== innerHeight) {
+    samples(); const L = draft, [W, H] = view();
+    if (L.w !== W || L.h !== H) {
       if (!past.length && JSON.stringify(L) === base) { begin(); return void requestAnimationFrame(tick); }
       for (const p of list(L)) if (L.at[p.id] && rect(p).width) L.at[p.id] = { ...from(rect(p), L.at[p.id].k) };
-      L.w = innerWidth; L.h = innerHeight; apply();
+      L.w = W; L.h = H; apply();
     }
     for (const [id, f] of frames) {
       const p = f.p, r = p.id === 'top' ? around($('top')) : rect(p), w = Math.max(r.width, 34), h = Math.max(r.height, 34), s = f.el.style;
@@ -271,20 +273,20 @@
     const r = rect(f.p), b = bar.getBoundingClientRect(), m = 24,
       over = y => r.left < b.right + m && r.right > b.left - m && r.top < y + b.height + m && r.bottom > y - m;
     if (!over(b.top)) return;
-    const I = inset(), lo = I.t + 8, hi = innerHeight - I.b - 8 - b.height; let best = null;
+    const I = inset(), lo = I.t + 8, hi = view()[1] - I.b - 8 - b.height; let best = null;
     for (let y = lo; y <= hi; y += 10) if (!over(y) && (best === null || Math.abs(y - b.top) < Math.abs(best - b.top))) best = y;
-    if (best === null) best = (r.top + r.bottom) / 2 > innerHeight / 2 ? lo : Math.max(lo, hi);
+    if (best === null) best = (r.top + r.bottom) / 2 > view()[1] / 2 ? lo : Math.max(lo, hi);
     bar.style.top = best + 'px'; bar.style.translate = '-50% 0';
   }
   /** Puts a piece to a box on the screen and keeps it on it. */
   function place(p, r, k) {
-    const w = r.right - r.left, h = r.bottom - r.top, W = innerWidth, H = innerHeight, x = w > W ? (W - w) / 2 : clamp(r.left, 0, W - w),
+    const w = r.right - r.left, h = r.bottom - r.top, [W, H] = view(), x = w > W ? (W - w) / 2 : clamp(r.left, 0, W - w),
       y = h > H ? 0 : clamp(r.top, 0, H - h);
     draft.at[p.id] = from({ left: x, right: x + w, top: y, bottom: y + h }, k); draft.w = W; draft.h = H; put(p, draft);
   }
   /** Edges that catch: the margins, the middle, and the other pieces, level with them or a gap away. */
   function snapTo(p, r) {
-    const I = inset(), m = edge(), W = innerWidth, H = innerHeight, X = [[I.l + m, 0], [W / 2, .5], [W - I.r - m, 1]], Y = [[I.t + m, 0], [H - I.b - m, 1]];
+    const I = inset(), m = edge(), [W, H] = view(), X = [[I.l + m, 0], [W / 2, .5], [W - I.r - m, 1]], Y = [[I.t + m, 0], [H - I.b - m, 1]];
     for (const f of frames.values()) {
       if (f.p === p || hidden(f.p)) continue;
       const o = f.p.id === 'top' ? around($('top')) : rect(f.p);

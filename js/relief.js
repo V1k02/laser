@@ -20,7 +20,7 @@
       const i = Math.min(q.width - 1, u * q.width | 0), j = Math.min(q.height - 1, v * q.height | 0);
       return px[(j * q.width + i) * 4] / 255 * .021;
     };
-    const t = new THREE.Texture(map); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; t.flipY = true;
+    const t = new THREE.Texture(map); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; window.Files.lean(t, () => pic('table.webp')); t.needsUpdate = true; t.flipY = true;
     const geo = new THREE.PlaneGeometry(W, H, S.small ? 143 : 287, S.small ? 76 : 153), P = geo.attributes.position, U = geo.attributes.uv;
     for (let i = 0; i < P.count; i++) { const u = U.getX(i), v = 1 - U.getY(i), e = Math.min(u, v, 1 - u, 1 - v) < .002; P.setZ(i, .006 + (e ? 0 : at(u, v))); }
     geo.rotateX(-Math.PI / 2); geo.computeVertexNormals(); 

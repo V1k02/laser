@@ -13,19 +13,22 @@
   const kept = new Map();
   async function part(man, name) {
     const F = window.Sheets, m = man[name],
+      draw = () => F.file(name + (SMALL ? '-s' : '') + '.webp').then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })),
       [pic, bin] = await Promise.all([
-        F.file(name + (SMALL ? '-s' : '') + '.webp').then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })),
+        draw(),
         F.file(name + '.bin').then(async b => F.ungzip(new Uint8Array(await b.arrayBuffer())))
       ]);
-    return { m, pic, ...F.numbers(m, bin) };
+    return { m, pic, draw, ...F.numbers(m, bin) };
   }
+  /** The picture goes to whoever builds the place, and off when the graphics card has it (Files.lean). For the next time it is unpacked again. */
+  async function taken(L) { const pic = L.pic || await L.draw(); L.pic = null; return { ...L, pic }; }
   /** Fetches what a place needs. The last two stay in memory. */
   function read(p) {
     let q = kept.get(p.id);
     if (q) return q;
     q = window.Sheets.list().then(man => Promise.all([part(man, p.id), part(man, p.id + '-w')])).then(([near, wide]) => ({ near, wide }));
     kept.set(p.id, q); q.catch(() => kept.delete(p.id));
-    for (const k of [...kept.keys()].slice(0, -2)) { kept.get(k).then(A => { A.near.pic.close?.(); A.wide.pic.close?.(); }, () => {}); kept.delete(k); }
+    for (const k of [...kept.keys()].slice(0, -2)) { kept.get(k).then(A => { A.near.pic?.close?.(); A.wide.pic?.close?.(); }, () => {}); kept.delete(k); }
     return q;
   }
 
@@ -165,7 +168,7 @@
       pos[i * 3 + 1] += top[i];      // the woods stand on the hills, but the light falls on the hills as they are: the crowns have their own (FRAG)
     const pic = L => {
       const t = new THREE.Texture(L.pic); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = SMALL ? 4 : 16;
-      t.needsUpdate = true; bag.push(t);
+      window.Files.lean(t, L.draw); t.needsUpdate = true; bag.push(t);
       return { value: t };
     }, sd = L => {
       const t = new THREE.DataTexture(L.sd, L.m.s[0], L.m.s[1], THREE.RedFormat);
@@ -376,7 +379,7 @@
 
   /** Builds the land of a place: { group, dist, away, tick, dispose }. */
   async function make(world, p) {
-    const A = await read(p), K = chart(p, A), G = plants(A, K), group = new THREE.Group(), bag = []; await rest();
+    const B = await read(p), [near, wide] = await Promise.all([taken(B.near), taken(B.wide)]), A = { near, wide }, K = chart(p, A), G = plants(A, K), group = new THREE.Group(), bag = []; await rest();
     group.add(await land(world, p, A, K, bag, G)); await rest(); const woods = await dress(world, p, A, K, G);
     await rest();
     for (const o of [...woods, ...marks(world, p, K, bag)]) group.add(o);

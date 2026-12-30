@@ -221,10 +221,14 @@
         sheet: .84, autoHike: true, autoVang: false, autoCunningham: false, autoOuthaul: false
       });
       this.ui = { ...UI, hide: [...UI.hide], vol: {} }; window.Looks.begin(this); this.buildUI(); this.buildSettings();
-      this.restore(); this.applyUI(); this.resize();
+      this.restore(); this.applyUI(); this.resize(); $('lighter').hidden = !window.Files.light;
       if (TOUCH) this.openRope('sheet', true);
       addEventListener('resize', () => { this.applyGfx(); this.resize(); });
       new ResizeObserver(() => this.resize()).observe($('sea'));
+      this.renderer.domElement.addEventListener('webglcontextrestored', async () => {
+        this.blank = true; this.world.revive(); await Promise.race([window.Files.refill(), new Promise(r => setTimeout(r, 8000))]);
+        this.blank = false; window.Marina.revive?.();
+      });      // nothing is drawn until the pictures are back: it would be black
       this.last = performance.now(); requestAnimationFrame(t => this.frame(t));
     }
     /* ---------- main menu: the boat sails itself behind it ---------- */
@@ -336,7 +340,7 @@
       $('setmenu').addEventListener('click', e => {
         const b = e.target.closest('[data-k]');
         if (!b) return;
-        this.ui.club = b.dataset.v === '1'; this.applyUI(); this.save(); window.Ashore?.choice();
+        this.ui.club = b.dataset.v === '1'; window.Files.light = false; $('lighter').hidden = true; this.applyUI(); this.save(); window.Ashore?.choice();
       });
       $('setshow').innerHTML = PARTS.map(([k, n]) => `<label class="p-${k}"><input type="checkbox" data-part="${k}">${n}</label>`).join('');
       $('setsnd').innerHTML = window.Sound.PARTS.map(([k, n]) => row('v-' + k, n, 0, 100)).join('') + `<p>${tr`Browsers let a page make sound only after the first tap or key. On an iPhone the switch on the side mutes the game too.`}</p>`;
@@ -478,11 +482,11 @@
       const u = this.ui, d = this.dpr(), auto = u.gfx === 'auto', key = [d, auto, !auto && [u.sharp, u.shadow, u.mirror]].join();
       if (key === this.gfxKey) return;
       this.gfxKey = key;
-      this.autos = this.recall(Math.min(d, 2)); this.spot = this.scenery(); this.auto = this.autos[this.spot];
+      this.autos = this.recall(Math.min(d, window.Files.light ? 1.5 : 2)); this.spot = this.scenery(); this.auto = this.autos[this.spot];
       this.tune = null; this.beat = this.pulse();
       this.useGfx(auto ? this.auto : { shadow: u.shadow, mirror: u.mirror ? .5 : 0, scale: Math.max(.4, d * u.sharp / 100) });
     }
-    useGfx(q) { this.scale = q.scale; this.world.setQuality(q.shadow, q.mirror); this.resize(); }
+    useGfx(q) { this.scale = window.Files.light ? Math.min(q.scale, 1.5) : q.scale; this.world.setQuality(q.shadow, q.mirror); this.resize(); }
     /** What Auto found out on earlier visits, so that a slow phone starts at the detail it can draw and not with ten slow seconds. Each scene has its own. top: the sharpest there is on this screen. */
     recall(top) {
       let m;
@@ -2079,12 +2083,13 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       requestAnimationFrame(t => this.frame(t));
       const gap = (now - this.last) / 1000, dt = Math.min(.1, gap), V = this.level; this.last = now;
       this.gap = Math.min(1, gap);
-      if (dt <= 0) return;
+      if (dt <= 0 || this.blank) return;
       window.Stick?.step(dt); window.Ashore?.sync();
       if (window.Parts?.on || window.Shop.on) { (window.Shop.on ? window.Shop : window.Parts).frame(dt); return; }
       if (window.Bench.on && !window.Bench.club) { window.Bench.frame(dt); return; }
       this.stand();
       if (window.Replay.on && window.Replay.kept && !this.race?.net) { window.Replay.frame(dt); return; }      // a race from before
+      window.Ashore?.tend(dt);
       if (window.Atlas?.on) { window.Atlas.frame(dt); if (!$('brief').hidden && !$('regattas').hidden) this.brief(dt); this.pace(dt); return; }
       if (window.Ashore?.on) { if (!$('brief').hidden && !$('regattas').hidden) this.brief(dt); window.Ashore.frame(dt); this.shown(); this.pace(dt); return; }
       const seen = $('site').hidden && !window.Ashore?.waiting;
@@ -2271,7 +2276,7 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
     async muster(at, n = 3, key, how) {
       const pause = ms => new Promise(r => setTimeout(r, ms)), id = this.mustering = {};
       if (at && at !== this.at) window.Shores.read(at).catch(() => {});      // on its way while the rest is made ready
-      await pause(350); await this.warm();
+      await pause(350); if (this.mustering === id && window.Ashore?.on && !$('brief').hidden) window.Marina.doze(); await this.warm();
       if (this.mustering !== id) return;
       if (at && at !== this.at) this.scout(at);
       await Promise.race([window.Looks.load(this), pause(6000)]);      // who sails the others

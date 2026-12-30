@@ -530,7 +530,7 @@ body.tuning #club>*{visibility:hidden}
 @media(pointer:fine){.laid #cutbox{width:202px;background:var(--cloth);box-shadow:var(--rim)}.laid #tiller{width:202px;border-radius:1px;box-shadow:var(--rim);clip-path:inset(-8px -40px -50px)}}
 @media(pointer:coarse){.laid #tiller{width:var(--hw)}.laid #cutbox{width:var(--hw)}}
 /* the editor */
-#einset{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#einset{position:fixed;inset:0;box-sizing:border-box;pointer-events:none;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visible}.arranging #settings,.arranging #ropename,.arranging #lesson{visibility:hidden}.arranging #pull{animation:none}.arranging:not(.laid) #tiller{margin-top:8px}
 .arranging .ghost{opacity:.3!important}
 #edit{position:fixed;inset:0;z-index:8;touch-action:none;user-select:none;-webkit-user-select:none;cursor:default}
@@ -597,7 +597,7 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
 
 <main id="home" hidden>
   <button id="purse" class="purse"></button>
-  <div id="brand"><svg viewBox="0 0 120 84" aria-hidden="true"><circle cx="92" cy="17" r="12"/><path d="M6 36c9-8 18-8 27 0s18 8 27 0 18-8 27 0 18 8 27 0M18 54c8-7 16-7 24 0s16 7 24 0 16-7 24 0M32 71c7-6 14-6 21 0s14 6 21 0"/></svg><strong>Catspaw</strong><p>One boat, one sail, and whatever the wind brings.</p><button id="hnext" hidden></button></div>
+  <div id="brand"><svg viewBox="0 0 120 84" aria-hidden="true"><circle cx="92" cy="17" r="12"/><path d="M6 36c9-8 18-8 27 0s18 8 27 0 18-8 27 0 18 8 27 0M18 54c8-7 16-7 24 0s16 7 24 0 16-7 24 0M32 71c7-6 14-6 21 0s14 6 21 0"/></svg><strong>Catspaw</strong><p>One boat, one sail, and whatever the wind brings.</p><p id="lighter" role="status" hidden>The browser had run out of memory. This once the game opens with the simple menu, which needs less.</p><button id="hnext" hidden></button></div>
   <div id="go"><button id="sail">Set sail</button><button id="racing">Race</button><button id="mapb">Map</button><button id="school">Training</button><button id="prof">Profile</button><button id="hangar">Boathouse</button>
     <div id="windpick"><span id="wl">Wind</span><div id="winds" role="radiogroup" aria-labelledby="wl"></div></div>
     <div id="sub"><button id="set2">Settings</button><button id="learn">How to sail</button><span id="lang" role="radiogroup" aria-label="Language"><button role="radio" data-lang="en" aria-label="English">EN</button><button role="radio" data-lang="sk" lang="sk" aria-label="Slovenčina">SK</button><button role="radio" data-lang="de" lang="de" aria-label="Deutsch">DE</button></span></div></div>
@@ -770,6 +770,7 @@ try {
   stage.textContent = tr`Launching…`;
   const gltf = await new GLTFLoader().parseAsync(boats.buffer, ''), models = { cloneSkinned: clone };
   for (const o of [...gltf.scene.children]) models[o.name] = o;
+  Files.leanModel(gltf);
   try { await Promise.race([Promise.all(['700 40px "Barlow Semi Condensed"', '600 40px "Barlow Semi Condensed"', '600 40px Barlow', '500 40px Barlow'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1500))]); } catch (e) { /* fallback font is fine */ }
   window.game = new Game(models); Online.boot(window.game); Device.boot(window.game); Stick.boot(window.game); Report.boot(window.game); if (!window.claude?.hot?.data?.pos) game.goHome(); else document.body.classList.remove('home'); Rooms.boot(window.game); Hello.open(window.game);
   const open = () => { document.getElementById('load')?.remove(); Boot.done(); }; if (Ashore.waiting) open(); else { game.first = open; setTimeout(open, 9000); } setTimeout(Files.tidy, 30000);      // the simple menu opens with the first picture of the water behind it

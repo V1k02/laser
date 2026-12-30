@@ -120,7 +120,7 @@ window.Marina = { load(game, tell) {
   /** Puts the picture into its frame and on the graphics card. A finer one takes the place of the one that was there. */
   async function fill(R, t, f, add, pri) {
     const b = await bitmap(f, add, pri);
-    return turn(() => { if (t.version) t.dispose(); t.source = new THREE.Source(b); t.needsUpdate = true; R.initTexture(t); return t; });
+    return turn(() => { if (t.version) t.dispose(); t.source = new THREE.Source(b); window.Files.lean(t, () => bitmap(f)); t.needsUpdate = true; R.initTexture(t); return t; });
   }
   const kindOf = n => ({ srgb: !n.endsWith('_n'), clampTo: n.startsWith('props') });
   /** The geometry of one mesh, as js/unpack.js left it. */
@@ -188,7 +188,7 @@ window.Marina = { load(game, tell) {
   let lastRest = 0, open = false;
   const nap = ms => new Promise(r => setTimeout(r, ms)), rest = async () => {
     if (performance.now() - lastRest >= (open ? 5 : 12)) { await nap(open ? 20 : 0); lastRest = performance.now(); }
-    while (open && !window.Ashore.on) await nap(400);
+    while (open && (!window.Ashore.on || S && !awake())) await nap(400);
   };
   /** Many pictures may arrive together: they go to the graphics card one after the other. */
   let line = Promise.resolve(); const turn = f => { const p = line.then(rest).then(f); line = p.catch(() => {}); return p; };
@@ -219,14 +219,17 @@ window.Marina = { load(game, tell) {
     }));
     sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
     /* the light of the sky, for reflections */
-    const pm = new THREE.PMREMGenerator(R), eq = new THREE.WebGLRenderTarget(512, 256, { type: THREE.HalfFloatType }), quad = S.quad = new Quad(),
-      em = new THREE.ShaderMaterial({
+    const pm = new THREE.PMREMGenerator(R), quad = S.quad = new Quad(),
+      em = () => new THREE.ShaderMaterial({
         uniforms: u, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
         fragmentShader: `${HEAVEN} varying vec2 vU; void main(){ float a = (vU.x - .5) * 6.2831853, e = (vU.y - .5) * 3.14159265; vec3 d = vec3(cos(e) * cos(a), sin(e), cos(e) * sin(a)); vec3 c = min(heaven(d, 1.0), vec3(9.0)); gl_FragColor = vec4(mix(vec3(.16, .17, .15), c, smoothstep(-.03, .01, d.y)), 1.0); }`
       });
-    R.setRenderTarget(eq); quad.draw(R, em); R.setRenderTarget(null);
-    eq.texture.mapping = THREE.EquirectangularReflectionMapping; S.env = pm.fromEquirectangular(eq.texture).texture;
-    eq.dispose(); em.dispose(); scene.environment = S.env;
+    S.heaven = () => {
+      const eq = new THREE.WebGLRenderTarget(512, 256, { type: THREE.HalfFloatType }), m = em(), old = R.getRenderTarget();
+      R.setRenderTarget(eq); quad.draw(R, m); R.setRenderTarget(old); eq.texture.mapping = THREE.EquirectangularReflectionMapping;
+      const t = pm.fromEquirectangular(eq.texture).texture; eq.dispose(); m.dispose(); return t;
+    };
+    S.env = S.heaven(); scene.environment = S.env;
     /* materials */
     const cache = new Map(), mat = (m, inst) => {
       const store = roomOf(m.zone), inside = !!store || m.zone === 'inside', kind = m.mat.replace(/props[234]/, 'props'),
@@ -317,7 +320,7 @@ window.Marina = { load(game, tell) {
   async function glint(x, y, z) {
     const { R, scene, pm } = S, cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: false }),
       cc = new THREE.CubeCamera(.1, 200, cube);
-    cc.position.set(x, y, z); cc.coordinateSystem = R.coordinateSystem; cc.updateCoordinateSystem();
+    await rest(); cc.position.set(x, y, z); cc.coordinateSystem = R.coordinateSystem; cc.updateCoordinateSystem();
     cc.updateMatrixWorld(true);
     const plain = f => {
       const t = R.getRenderTarget(), tm = R.toneMapping; R.toneMapping = THREE.NoToneMapping;
@@ -579,10 +582,39 @@ window.Marina = { load(game, tell) {
     });
     return { main, down, up, ray, pre, dn, us, god, end, w: 0, h: 0 };
   }
+  /** The graphics card has lost everything, and the pictures are back on it: the lights and reflections are made again. */
+  async function revive() {
+    if (!S?.env) return;
+    if (S.dozing) { S.lost = true; return; }
+    const old = S.env, inn = S.envIn; S.env = S.heaven(); S.scene.environment = S.env;
+    S.scene.traverse(o => { for (const m of [o.material].flat()) if (m && m.envMap === old) m.envMap = S.env; });
+    S.sun.shadow.needsUpdate = true; S.jumped = 1;
+    if (inn) { S.envIn = await glint(-3, 3.0, -12.2); for (const M of S.own) M.envMap = S.envIn; }
+    for (const [k, r] of Object.entries(S.rooms)) if (r.env) { r.env = await glint(...STOCK[k].eye); for (const M of r.own) M.envMap = r.env; }
+  }
+  /** A phone has not the room for the club and a race at once. While the player sails, or reads about a race whose boats are being made ready, the pictures of the club are off the graphics card; wake() brings them back. */
+  function doze() {
+    if (!S?.small) return;
+    S.rest = true; if (S.dozing) return;
+    if (S.waking) return void S.waking.then(() => { if (S.rest) doze(); });
+    const L = [...Object.values(S.tex), ...['uSky', 'uShore', 'uIn', 'uOut', 'uPaths'].map(k => u[k].value), ...Object.values(S.rooms).map(r => r.light)].filter(Boolean),
+      back = window.Files.doze(L);
+    S.dozing = async () => {
+      await back(); let t = performance.now();
+      for (const x of L) if (x.source.data) { S.R.initTexture(x); if (performance.now() - t > 12) { await nap(0); t = performance.now(); } }
+    };
+  }
+  const awake = () => !S?.dozing && !S?.waking;
+  function wake() {
+    if (S) S.rest = false;
+    if (!S?.dozing) return S?.waking || Promise.resolve();
+    const w = S.dozing; S.dozing = null; return S.waking = w().catch(e => console.warn('club:', e)).then(() => { S.waking = null; if (S.lost) { S.lost = false; revive(); } });
+  }
   /** Gives the memory of the pictures in between back while the player sails. */
   function sleep() {
     const p = S?.post;
     if (!p) return;
+    doze();
     for (const t of [p.main, p.ray, ...p.down, ...p.up, S.mirror]) t.dispose();
     S.sun.shadow.map?.dispose(); S.sun.shadow.map = null; S.sun.shadow.needsUpdate = true;
   }
@@ -647,7 +679,7 @@ window.Marina = { load(game, tell) {
     return S;
   }, u, lit, HOUSE, STORE, WORKS, ROOMS, roomAt, SUN, stock(id) {
     return stocked[id] ||= stock(id).catch(e => { stocked[id] = null; throw e; });
-  }, load(game, tell) { return busy ||= load(game, tell).catch(e => { busy = S = null; throw e; }); }, draw, sleep };
+  }, load(game, tell) { return busy ||= load(game, tell).catch(e => { busy = S = null; throw e; }); }, draw, sleep, doze, wake, awake, revive };
 },
   /** The pictures that the materials of a parcel need. */
   wanted(mats) {

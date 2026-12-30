@@ -1029,7 +1029,7 @@
   }
 
   /* ---------- coming and going ---------- */
-  const wanted = g => g.ui.club ?? !(navigator.connection?.saveData || location.protocol === 'file:');
+  const wanted = g => !window.Files.light && (g.ui.club ?? !(navigator.connection?.saveData || location.protocol === 'file:'));
   const covered = () => ['levels', 'regattas', 'site', 'parts', 'shop', 'atlas', 'replay'].some(i => !$(i).hidden);
   function wait(open, p = 0) {
     $('cwait').hidden = !open;
@@ -1057,7 +1057,11 @@
     if (!booted) { booted = true; menu(); hands(); }
     if (!wanted(g) || gone) return choice();
     if (on) { dirty = Object.keys(S.boards); return; }
-    if (ready) return enter();
+    if (ready && Marina.awake()) return enter();
+    if (ready) {      // a phone: the pictures of the club are on their way back, which takes a moment
+      document.body.classList.add('ashoring'); const t = setTimeout(() => { if (G.home && !on) wait(!covered(), 0); }, 700);
+      await Marina.wake(); clearTimeout(t); if (!on) enter(); return;
+    }
     document.body.classList.add('ashoring'); wait(!covered(), 0); $('csimple').focus({ preventScroll: true });
     try {
       await Marina.load(g, p => { if (!$('cwait').hidden) wait(true, p); });
@@ -1110,11 +1114,19 @@
       if (B) for (const o of [B.H, B.F, B.R, B.T]) o.visible = c;
     }
   }
+  /** The race page covers the club, and on a phone its pictures were put away for that. When the page closes they come back. */
+  let nodding = 0;
+  function tend(dt) {
+    if (!on || !S || Marina.awake()) { if (nodding) { nodding = 0; if (on) wait(false); } return; }
+    if ($('regattas').hidden || $('brief').hidden) Marina.wake();
+    nodding = covered() ? 0 : nodding + dt; if (nodding > .7) wait(true, .5);
+  }
   function frame(dt) {
     sync();
     if (veil && (covered() || !--veil)) { veil = 0; wait(false); }
-    const more = G.unseen();
-    if (covered()) { dirty = Object.keys(S.boards); if (more) Marina.draw(0); return; }
+    const more = G.unseen(), up = Marina.awake();
+    if (covered()) { dirty = Object.keys(S.boards); if (more && up) Marina.draw(0); return; }
+    if (!up) return;
     if (dirty.length) paint(dirty.pop());
     const still = !$('settings').hidden || !$('card').hidden;
     if (still) stop();
@@ -1134,7 +1146,7 @@
     return on;
   }, get waiting() {
     return !$('cwait').hidden;
-  }, me, hand, act, arrive, leave, choice, after, care, dress, frame, sync, key, paint, get things() {
+  }, me, hand, act, arrive, leave, choice, after, care, dress, frame, tend, sync, key, paint, get things() {
     return THINGS;
   }, use: id => choose(THINGS.find(t => t.id === id)), route };
 })();

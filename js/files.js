@@ -401,8 +401,59 @@
   /** The club ('club') or what stands in its shop ('shop'): the list, and the geometry, unpacked in the background. */
   function parcel(name, add) { const man = get(`club/${name}.json`, add).then(b => JSON.parse(new TextDecoder().decode(b))), bin = get(`club/${name}.bin`, add), parts = Promise.all([man, bin]).then(([m, b]) => window.Unpack.parts(b, m)); parts.catch(() => {}); return { man, parts }; }
 
+  /* ---------- pictures that are on the graphics card ---------- */
+  /** Unpacked, a picture takes a hundred times the room of its file, and three.js keeps it although the graphics card has its own. On a phone that is what makes the browser close the page. So the copy goes once the card has it.
+   * again() makes it once more, should the card lose everything: phones do that to pages in the background. t shares its picture with others: all of them are given. */
+  const bare = new Map();
+  function lean(t, again) {
+    const all = new Set([t].flat()), n = [...all];
+    for (const q of n) q.onUpdate = () => {
+      q.onUpdate = null; all.delete(q); if (!all.size) empty(n, again);
+    };
+  }
+  const forget = e => bare.delete(e.target);
+  function empty(n, again) {
+    const s = n[0].source, d = s.data; if (!d) return; s.data = null; if (d.close) d.close(); else if (d.getContext) d.width = d.height = 0;
+    for (const t of n) { if (!bare.has(t)) t.addEventListener('dispose', forget); bare.set(t, { n, again }); }
+  }
+  /** Brings pictures back that went off the card. */
+  async function back(L) {
+    const done = new Set();
+    await Promise.all(L.map(async ([t, { n, again }]) => {
+      if (done.has(n)) return; done.add(n);
+      let d; for (let i = 0; i < 40 && !(d = await again().catch(e => { if (!i) console.warn('picture:', e); })); i++) await new Promise(r => setTimeout(r, 2000));      // no connection just now: it is tried again
+      if (!d) return; t.source.data = d; lean(n, again); for (const q of n) q.needsUpdate = true;
+    }));
+  }
+  const refill = () => back([...bare]);
+  /** Takes these off the card until the function it gives is called: what stands in the club while the player sails. */
+  function doze(ts) {
+    const L = [...ts].filter(t => bare.has(t)).map(t => [t, bare.get(t)]); for (const [t] of L) t.dispose();
+    return () => back(L);
+  }
+
+  /** The same for the pictures inside the .glb of the boats: they are read from the file again. */
+  function leanModel(g) {
+    const J = g.parser.json, by = new Map();
+    g.scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const k in m) if (m[k]?.isTexture) (by.get(m[k].source) || by.set(m[k].source, new Set()).get(m[k].source)).add(m[k]); });
+    for (const L of by.values()) {
+      const ts = [...L], n = ts.map(t => g.parser.associations.get(t)?.textures).find(i => i !== undefined), q = J.textures[n], i = q && (q.extensions?.EXT_texture_webp?.source ?? q.source), im = J.images[i];
+      if (im?.bufferView !== undefined) lean(ts, async () => {
+        const b = await boats(), v = new DataView(b.buffer, b.byteOffset), at = 20 + v.getUint32(12, true) + 8, w = J.bufferViews[im.bufferView];
+        return createImageBitmap(new Blob([b.subarray(at + (w.byteOffset || 0), at + (w.byteOffset || 0) + w.byteLength)], { type: im.mimeType }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+      });
+    }
+  }
+
   /* ---------- straight away ---------- */
   const small = Math.min(screen.width, screen.height) < 700 || (navigator.deviceMemory || 8) < 4; let ui = {}; try { ui = JSON.parse(localStorage.getItem('catspaw') || '{}').ui || {}; } catch (e) { /* storage is optional */ }
-  const club = ui.club ?? !(navigator.connection?.saveData || disk), first = { boats: boats(), club: null }; first.boats.catch(() => {}); if (club && !disk) { const said = []; let n = 0; first.club = { ...parcel('club', k => { n += k; for (const t of said) t(k); }), hear(t) { if (n) t(n); said.push(t); } }; }
-  window.Files = { url, size, get, start, ahead, has, tidy, boats, parcel, first, small, club };
+  /* A page that the browser closes for want of memory gets no word of it, and is opened again. So the game notes that it is running, and takes the note back whenever it is left. Is the note still there at the start, the last visit ended that way:
+   * then it opens with the simple menu this once, and so does not run into the same wall again. */
+  const ALIVE = 'catspaw-alive', touch = matchMedia('(pointer: coarse)').matches, note = on => { try { on ? localStorage.setItem(ALIVE, Date.now()) : localStorage.removeItem(ALIVE); } catch (e) { /* storage is optional */ } };
+  let light = false; try { const d = Date.now() - localStorage.getItem(ALIVE); light = touch && d >= 0 && d < 6e4; } catch (e) { /* storage is optional */ }
+  if (touch) {
+    const seen = () => note(!document.hidden); seen(); setInterval(seen, 15e3); document.addEventListener('visibilitychange', seen); addEventListener('pagehide', () => note(false)); addEventListener('pageshow', seen);
+  }
+  const club = !light && (ui.club ?? !(navigator.connection?.saveData || disk)), first = { boats: boats(), club: null }; first.boats.catch(() => {}); if (club && !disk) { const said = []; let n = 0; first.club = { ...parcel('club', k => { n += k; for (const t of said) t(k); }), hear(t) { if (n) t(n); said.push(t); } }; }
+  window.Files = { url, size, get, start, ahead, has, tidy, boats, parcel, lean, leanModel, refill, doze, first, small, club, light };
 })();

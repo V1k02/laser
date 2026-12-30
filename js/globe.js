@@ -317,8 +317,8 @@ window.Globe = { start() {
     const g = S.frame = new THREE.Group(), [a, b, c, d] = man.world.box, w = c - a, h = d - b, T = .021, U = .016;
     S.scene.add(g);
     const tex = async (f, sr, rx, ry) => {
-      const i = await createImageBitmap(new Blob([await window.Files.get(`club/${S.small ? 'lo' : 'hi'}/${f}.webp`)]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }),
-        t = new THREE.Texture(i);
+      const draw = async () => createImageBitmap(new Blob([await window.Files.get(`club/${S.small ? 'lo' : 'hi'}/${f}.webp`)]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }),
+        t = new THREE.Texture(await draw()); window.Files.lean(t, draw);
       t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8;
       if (sr) t.colorSpace = THREE.SRGBColorSpace;
       t.needsUpdate = true;

@@ -135,7 +135,8 @@
       world.coastModels.House.traverse(o => { if (o.isMesh) set(o.geometry, o.material, huts); });
       /* The plants of the club garden: pictures of leaves and grasses on crossed cards. They come a moment later; the beach is there without them. */
       const load = async f => {
-        const t = new THREE.Texture(await createImageBitmap(new Blob([await window.Files.get(f)], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
+        const draw = async () => createImageBitmap(new Blob([await window.Files.get(f)], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }),
+          t = new THREE.Texture(await draw()); window.Files.lean(t, draw);
         t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t;
       };
       this.ready = Promise.all([load('club/lo/leaves.webp'), load('club/lo/plants.webp')]).then(([leaves, plants]) => {

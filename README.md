@@ -343,6 +343,7 @@ node tests/lang.js               # every text has a Slovak and a German translat
 node tests/rooms.js              # online races: a room and a whole race over slow links, with clocks that disagree, broken connections and a change of lead
 node tests/online.js 8123        # the same between real browsers, with a meeting server of its own (add room, heir, load, open, away or post for one part)
 node tests/club.js 8123 en       # the club in a browser: every place can be walked to and opens (needs Playwright, and a web server on that port)
+node tests/memory.js 8123        # a phone held sideways: no picture stays in memory twice, the club makes room for a race and comes back, and the game recovers when the browser closed the page (needs Playwright, and a web server on that port)
 node tests/map.js 8123 en        # the map in a browser: markers, flights, hands, unlocking and paying, a race and free sailing at a place, and no connection; add fingers or rest for one half of it
 node tests/clubesc.js 8123       # the same with a captured mouse: every page gives the cursor back, and Esc leads straight back to the view
 node tests/signals.js            # the start of a race: every signal at the right second, the recall, the same wind at the gun after any wait

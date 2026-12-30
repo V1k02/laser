@@ -1281,6 +1281,7 @@
     'Always there: it leads back to Settings.': 'Immer da: Es führt zurück zu den Einstellungen.',
     'Shown when needed, for example to right the boat.': 'Erscheint bei Bedarf, zum Beispiel zum Aufrichten.',
     'Shown in races.': 'Erscheint in Regatten.',
+    'The browser had run out of memory. This once the game opens with the simple menu, which needs less.': 'Dem Browser war der Speicher ausgegangen. Das Spiel öffnet diesmal mit dem einfachen Menü, das weniger braucht.',
     'One boat, one sail, and whatever the wind brings.': 'Ein Boot, ein Segel und der Wind, wie er kommt.',
     'Set sail': 'Segel setzen',
     'Read how it works, watch it done, then try it yourself.': 'Lies, wie es geht, sieh es dir an, dann versuch es selbst.',
@@ -2264,7 +2265,7 @@
     /* minutes */
     '{} minutes to the start: the class flag goes up.': '{} Minuten bis zum Start: Die Klassenflagge geht hoch.',
     /* privacy, offline */
-    'The browser also keeps the files of the game, so that it opens faster and works without a connection. They hold nothing about you.': 'Der Browser behält auch die Dateien des Spiels, damit es schneller öffnet und ohne Verbindung läuft. Darin steht nichts über dich.',
+    'The browser also keeps the files of the game, so that it opens faster and works without a connection. They hold nothing about you. On phones and tablets it notes the time while the game is open, to see whether the browser had to close it for want of memory.': 'Der Browser behält auch die Dateien des Spiels, damit es schneller öffnet und ohne Verbindung läuft. Darin steht nichts über dich. Auf Handys und Tablets merkt sich das Spiel die Uhrzeit, solange es offen ist, um zu sehen, ob der Browser es aus Speichermangel schließen musste.',
     /* reports, faults, confirmed email */
     'Your name, club and About me are not shown to other players, because they were reported as rude. If that is a mistake, write to the address on the page Privacy.': 'Dein Name, dein Club und „Über mich“ werden anderen nicht gezeigt, weil sie als anstößig gemeldet wurden. Ist das ein Irrtum, schreib an die Adresse auf der Seite Datenschutz.',
     'Your email is not confirmed yet. Open the link in the message we sent you, and a forgotten password will never lock you out.': 'Deine E-Mail-Adresse ist noch nicht bestätigt. Öffne den Link in unserer Nachricht, dann sperrt dich ein vergessenes Passwort nie aus.',

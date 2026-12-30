@@ -9,8 +9,10 @@
   /* ---------- sailcloth ---------- */
   const TRIM = { 6: '#1c5fc4', 4: '#f5780f' };                       // corners of the sail by class, as on the real ones; the ILCA 7 is all white
   const CW = 1024, CH = 2048; let weave = null;
-  /** Bare cloth. Its thousands of threads are drawn once, for all sails. */
+  /** Bare cloth. Its thousands of threads are drawn once for all sails that are made together. */
+  let tired = 0;
   function cloth() {
+    clearTimeout(tired); tired = setTimeout(() => { weave.width = weave.height = 0; weave = null; }, 5000);
     if (weave) return weave;
     weave = document.createElement('canvas'); weave.width = CW; weave.height = CH; const g = weave.getContext('2d');
     g.fillStyle = '#eceae2'; g.fillRect(0, 0, CW, CH);
@@ -20,8 +22,12 @@
     }
     return weave;
   }
+  function sailTexture(...q) {
+    const t = new THREE.CanvasTexture(sailCloth(...q)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    window.Files.lean(t, async () => sailCloth(...q)); return t;
+  }
   /** size: 1, or less for a sail that is never seen close up. */
-  function sailTexture(number, accent, mirror, nat, trim, size = 1) {
+  function sailCloth(number, accent, mirror, nat, trim, size = 1) {
     const W = CW, H = CH, c = document.createElement('canvas'); c.width = W * size; c.height = H * size;
     const g = c.getContext('2d'); g.scale(size, size);
     if (mirror) { g.translate(W, 0); g.scale(-1, 1); }              // drawn as seen from this side, so numbers always read
@@ -68,8 +74,7 @@
     g.save(); g.translate(X(.47), Y(mirror ? .575 : .635)); g.scale(1.02, .72); g.fillText(number, 0, 0);
     if (nat) { g.font = g.font.replace('190', '150'); g.fillText(nat, 0, -176); }
     g.restore();
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    return t;
+    return c;
   }
 
   const NU = 20, NV = 34;

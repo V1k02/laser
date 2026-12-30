@@ -1289,6 +1289,7 @@
     'Always there: it leads back to Settings.': 'Je tu vždy, vedie späť do nastavení.',
     'Shown when needed, for example to right the boat.': 'Zobrazia sa, keď treba, napríklad na postavenie lode.',
     'Shown in races.': 'Zobrazuje sa v pretekoch.',
+    'The browser had run out of memory. This once the game opens with the simple menu, which needs less.': 'Prehliadaču došla pamäť. Hra sa teraz výnimočne otvorila s jednoduchým menu, ktoré jej potrebuje menej.',
     'One boat, one sail, and whatever the wind brings.': 'Jedna loď, jedna plachta a vietor, aký práve príde.',
     'Set sail': 'Vyplávať',
     'Read how it works, watch it done, then try it yourself.': 'Prečítaj si, ako to funguje, pozri si ukážku a potom to skús.',
@@ -2223,7 +2224,7 @@
     /* minutes */
     '{} minutes to the start: the class flag goes up.': n => `${n} ${+n < 5 ? "minúty" : "minút"} do štartu: ide hore vlajka triedy.`,
     /* privacy, offline */
-    'The browser also keeps the files of the game, so that it opens faster and works without a connection. They hold nothing about you.': 'Prehliadač si uchováva aj súbory hry, aby sa otvorila rýchlejšie a fungovala bez pripojenia. Nie je v nich nič o tebe.',
+    'The browser also keeps the files of the game, so that it opens faster and works without a connection. They hold nothing about you. On phones and tablets it notes the time while the game is open, to see whether the browser had to close it for want of memory.': 'Prehliadač si uchováva aj súbory hry, aby sa otvorila rýchlejšie a fungovala bez pripojenia. Nie je v nich nič o tebe. Na telefónoch a tabletoch si poznačí čas, kým je hra otvorená, aby zistila, či ju prehliadač musel zavrieť pre nedostatok pamäte.',
     /* reports, faults, confirmed email */
     'Your name, club and About me are not shown to other players, because they were reported as rude. If that is a mistake, write to the address on the page Privacy.': 'Tvoje meno, klub a text O mne sa ostatným nezobrazujú, lebo ich niekto nahlásil ako nevhodné. Ak je to omyl, napíš na adresu na stránke Súkromie.',
     'Your email is not confirmed yet. Open the link in the message we sent you, and a forgotten password will never lock you out.': 'Tvoj e-mail ešte nie je potvrdený. Otvor odkaz v správe, ktorú sme ti poslali, a zabudnuté heslo ťa nikdy neodstaví.',

@@ -47,13 +47,13 @@
         const g = mesh(game.models, n).geometry;
         base[n] = { P: g.attributes.position.array, N: g.attributes.normal.array, I: g.index.array };
       }
-      const pic = F.get('js/looks.webp').then(b => createImageBitmap(new Blob([b], { type: 'image/webp' }), {
+      const draw = () => F.get('js/looks.webp').then(b => createImageBitmap(new Blob([b], { type: 'image/webp' }), {
         premultiplyAlpha: 'none', colorSpaceConversion: 'none',
         ...(F.small ? { resizeWidth: 768, resizeHeight: 1024, resizeQuality: 'high' } : {})
-      }));
+      })), pic = draw();
       const [L, P] = await Promise.all([F.get('js/looks.bin').then(b => window.Unpack.looks(b, base)), pic]);
       const t = new THREE.Texture(P); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 4; t.needsUpdate = true; game.renderer.initTexture(t); u.uPic.value = t;
+      t.anisotropy = 4; F.lean(t, draw); t.needsUpdate = true; game.renderer.initTexture(t); u.uPic.value = t;
       const all = L.pop(); H = JSON.parse(new TextDecoder().decode(all.list));
       DATA = { all, look: Object.fromEntries(H.looks.slice(1).map((n, i) => [n, L[i]])), models: game.models }; share();
       for (const f of wait) f(); wait.clear(); return true;

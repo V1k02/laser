@@ -120,6 +120,8 @@
       this.sky = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 20), m);
       this.sky.frustumCulled = false; this.sky.renderOrder = -10; this.scene.add(this.sky);
     }
+    /** The graphics card has lost everything (a phone, while the page was in the background): what was drawn on it is drawn again, the pictures are fetched again. */
+    revive() { this.env = null; this.bakeEnv(); this.light.shadow.needsUpdate = true; }
     /** The light of the sky, for everything that shines. Every wind has its own sky; the tools for it stay, or their shaders would be made again each time. */
     bakeEnv() {
       const B = this.baker ||= { g: new THREE.PMREMGenerator(this.renderer), s: new THREE.Scene().add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), new THREE.ShaderMaterial({
