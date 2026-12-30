@@ -118,7 +118,7 @@
   /* lines that can look after themselves; touching one by hand takes it back */
   const AUTO = { sheet: 'autoSheet', vang: 'autoVang', cunningham: 'autoCunningham', outhaul: 'autoOuthaul', hike: 'autoHike' };
   /* what the player can change about the screen; null means pick by screen size */
-  const UI = { gfx: 'auto', sharp: 100, shadow: true, mirror: true, style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, look: 'turn', tilt: false, tilt0: 0, club: null, hide: ['route'], lay: null, keys: {}, signs: {}, snd: false, vol: {}, awake: true, buzz: true, faults: true, v: 2 };      // v: settings from before the arrows were off by default have none
+  const UI = { gfx: 'auto', sharp: 100, shadow: true, mirror: true, style: null, size: null, rope: null, pad: 100, solid: 100, flip: false, look: 'turn', tilt: false, tilt0: 0, club: null, hide: ['route'], lay: null, keys: {}, signs: {}, snd: false, vol: {}, awake: true, buzz: true, faults: true, text: null, hc: null, v: 2 };      // v: settings from before the arrows were off by default have none
   const SCENES = ['sea', 'race', 'club', 'map'], DETAIL = 'catspaw-detail';      // what Auto knows about each scene, and where that is kept: on this device only
   const GFX = { low: { sharp: 50, shadow: false, mirror: false }, medium: { sharp: 70, shadow: true, mirror: true }, high: { sharp: 100, shadow: true, mirror: true } };
   const WINDS = [[6, tr`Light#wind`], [11, tr`Steady#wind`], [16, tr`Fresh#wind`], [21, tr`Strong#wind`]];
@@ -182,6 +182,11 @@
       $('setgfx').innerHTML = seg('gfx', tr`Quality`, [['auto', tr`Auto#quality`], ['low', tr`Low#quality`], ['medium', tr`Mid#quality`], ['high', tr`High#quality`]]) + row('sharp', tr`Sharpness`, 40, 100) + seg('shadow', tr`Shadows`, [['0', tr`Off#shown`], ['1', tr`On#shown`]]) + seg('mirror', tr`Reflections`, [['0', tr`Off#shown`], ['1', tr`On#shown`]]) + '<p id="gfxnow"></p>';
       $('u-sharp').addEventListener('input', e => this.setGfx('sharp', +e.target.value));
       $('setgfx').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) this.setGfx(b.dataset.k, b.dataset.k === 'gfx' ? b.dataset.v : b.dataset.v === '1'); });
+      $('setread').innerHTML = seg('text', tr`Text size`, [['100', tr`Normal#text`], ['115', tr`Large#text`], ['130', tr`Largest#text`]])
+        + seg('hc', tr`Strong contrast`, [['0', tr`Off#shown`], ['1', tr`On#shown`]]);
+      $('setread').addEventListener('click', e => {
+        const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; this.ui[k] = k === 'hc' ? b.dataset.v === '1' : +b.dataset.v; this.applyUI(); this.save();
+      });
       $('setmenu').innerHTML = seg('club', tr`Main menu`, [['1', tr`3D club`], ['0', tr`Simple#menu`]]) + `<p>${tr`The 3D club loads about 14 MB the first time, 9 MB on a phone. A slow phone runs the simple menu more smoothly.`}</p>`;
       $('setmenu').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; this.ui.club = b.dataset.v === '1'; this.applyUI(); this.save(); window.Ashore?.choice(); });
       $('setshow').innerHTML = PARTS.map(([k, n]) => `<label class="p-${k}"><input type="checkbox" data-part="${k}">${n}</label>`).join('');
@@ -217,7 +222,7 @@
     /** Reset touches only the section on show. */
     resetTab() {
       if (this.tab === 'snd') { this.ui.vol = this.sound.vol = {}; if (this.sound.ac) this.sound.mix(); this.applyUI(); return; }
-      const keys = { gfx: ['gfx', 'sharp', 'shadow', 'mirror'], ctl: ['style', 'size', 'rope', 'pad', 'solid', 'flip', 'look', 'tilt', 'tilt0'], show: ['hide', 'lay', 'club'] }[this.tab]; if (this.tab === 'ctl' && this.ui.flip) window.Arrange.mirror(this);
+      const keys = { gfx: ['gfx', 'sharp', 'shadow', 'mirror'], ctl: ['style', 'size', 'rope', 'pad', 'solid', 'flip', 'look', 'tilt', 'tilt0'], show: ['hide', 'lay', 'club', 'text', 'hc'] }[this.tab]; if (this.tab === 'ctl' && this.ui.flip) window.Arrange.mirror(this);
       if (this.tab === 'keys') { Keys.ask(null); Keys.load({}); Keys.changed(); return; }
       if (keys) { for (const k of keys) this.ui[k] = k === 'hide' ? [...UI.hide] : UI[k]; this.applyUI(); if (this.tab === 'show') window.Ashore?.choice(); return; }
       for (const e of $('p-sail').querySelectorAll('[type=checkbox]')) { e.checked = e.id === 'a-hike' || e.id === 'a-coach' || e.id === 'a-rules'; e.dispatchEvent(new Event('change')); }
@@ -285,7 +290,18 @@
       for (const b of document.querySelectorAll('#setgfx [data-k]')) b.setAttribute('aria-checked', b.dataset.v === String(v[b.dataset.k])); if (document.activeElement !== $('u-sharp') || a) $('u-sharp').value = s; $('o-sharp').textContent = s + '%';
       const c = this.renderer.domElement; $('gfxnow').textContent = tr`${c.width} × ${c.height} at ${Math.round(this.fps)} frames a second.` + (a ? ' ' + tr`Auto lowers detail only when the game runs slowly.` : '');
     }
+    /** Size of the texts and contrast: as chosen, or as the device is set up. */
+    legible() {
+      const u = this.ui, H = document.documentElement; if (!this.usual_) {
+        const e = document.createElement('span'); e.style.cssText = 'position:absolute;visibility:hidden;font-size:medium'; document.body.append(e); let k = parseFloat(getComputedStyle(e).fontSize) / 16;
+        if (TOUCH && CSS.supports('font', '-apple-system-body')) { e.style.font = '-apple-system-body'; k = Math.max(k, parseFloat(getComputedStyle(e).fontSize) / 17); }      // the text size chosen on an iPhone
+        e.remove(); this.usual_ = { text: k >= 1.24 ? 130 : k >= 1.1 ? 115 : 100, more: matchMedia('(prefers-contrast: more)') }; this.usual_.more.addEventListener?.('change', () => this.applyUI());
+      }
+      const text = [100, 115, 130].includes(u.text) ? u.text : this.usual_.text, hc = u.hc ?? this.usual_.more.matches; H.style.setProperty('--tx', text / 100); H.classList.toggle('hc', hc); H.classList.toggle('big', text > 100);
+      for (const b of document.querySelectorAll('#setread [data-k]')) b.setAttribute('aria-checked', b.dataset.k === 'text' ? +b.dataset.v === text : b.dataset.v === (hc ? '1' : '0'));
+    }
     applyUI() {
+      this.legible();
       this.applyGfx(); this.showGfx();
       const u = this.ui, small = this.small.matches, off = k => !window.Arrange.on && u.hide.includes(k), v = { style: u.style ?? (small ? 'compact' : 'full'), size: u.size ?? (small ? 90 : 100), rope: u.rope ?? (small ? 80 : 100), pad: u.pad, solid: u.solid, flip: u.flip, look: u.look }, S = document.body.style, C = document.body.classList;
       for (const [k, n] of [['size', '--k'], ['rope', '--p'], ['pad', '--g'], ['solid', '--o']]) { S.setProperty(n, v[k] / 100); $('u-' + k).value = v[k]; $('o-' + k).textContent = v[k] + '%'; }
@@ -303,7 +319,7 @@
     /** The button under a result that leads to what has just opened. */
     news(el, A) { el.hidden = !A || !A.length; if (el.hidden) return; el.dataset.id = A[0].id; const t = tr`New on the map: ${A.map(p => p.name).join(', ')}`; if (el.textContent !== t) el.textContent = t; }
     openRaces() {
-      this.goHome(); Season.resume(this); $('week').innerHTML = window.Week.card(this); const card = R => { const C = COURSES[R.id], b = this.bests[this.bestKey(R.id)]; const X = window.Places, p = X && !X.raceOpen(this, R) && X.BY[R.at]; if (p) return `<button class="reg shut" data-map="${p.id}"><canvas id="rc-${R.id}"></canvas><span><b>${R.name}</b><small>${R.place}</small><small class="why"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7.5a5 5 0 0 1 10 0V10h1.5v10h-13V10zm2.2 0h5.6V7.5a2.8 2.8 0 0 0-5.6 0z"/></svg>${tr`Locked`}. ${X.goal(this, p).text}</small></span></button>`; return `<button class="reg" data-race="${R.id}"><canvas id="rc-${R.id}"></canvas><span><b>${R.name}</b><small>${R.place}</small><small>${R.kn ? tr`${R.kn} knots` : tr`Your wind`}. ${R.shape}</small>${b ? `<em>${tr`${this.me.rig.name} best ${mmss(b)}`}</em>` : ''}</span></button>`; };
+      this.goHome(); Season.resume(this); $('week').innerHTML = window.Week.card(this); const card = R => { const C = COURSES[R.id], b = this.bests[this.bestKey(R.id)]; const X = window.Places, p = X && !X.raceOpen(this, R) && X.BY[R.at]; if (p) return `<button class="reg shut" data-map="${p.id}"><canvas id="rc-${R.id}" aria-hidden="true"></canvas><span><b>${R.name}</b><small>${R.place}</small><small class="why"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7.5a5 5 0 0 1 10 0V10h1.5v10h-13V10zm2.2 0h5.6V7.5a2.8 2.8 0 0 0-5.6 0z"/></svg>${tr`Locked`}. ${X.goal(this, p).text}</small></span></button>`; return `<button class="reg" data-race="${R.id}"><canvas id="rc-${R.id}" aria-hidden="true"></canvas><span><b>${R.name}</b><small>${R.place}</small><small>${R.kn ? tr`${R.kn} knots` : tr`Your wind`}. ${R.shape}</small>${b ? `<em>${tr`${this.me.rig.name} best ${mmss(b)}`}</em>` : ''}</span></button>`; };
       $('racelist').innerHTML = [...new Set(RACES.map(R => R.area))].map(a => `<h3>${a}</h3><div class="regs">${RACES.filter(R => R.area === a).map(card).join('')}</div>`).join(''); $('brief').hidden = $('room').hidden = true; $('racepick').hidden = false; $('regattas').hidden = false; $('regattas').scrollTop = 0; this.pick = null;
       for (const R of RACES) { const q = this.ctx('rc-' + R.id); if (q) Course.drawCourse(...q, COURSES[R.id]); } { const q = this.ctx('rc-week'); if (q) Course.drawCourse(...q, COURSES[window.Week.race().R.id]); } $('racelist').querySelector('button').focus({ preventScroll: true });
     }
@@ -1249,6 +1265,10 @@ this.newMark = () => put(m.Mark, [0, 0]); this.marks = []; this.layCourse(COURSE
       const q = this.ctx('veer'); if (!q) return; const [g, w, h] = q, W = this.wind, x0 = this.me.x, mid = this.usual() + W.bend(x0), X = t => w / 2 + clamp(wrap(W.dir(x0, t) - mid) / D / 16, -1, 1) * (w / 2 - 6), n = 40, span = 100; g.font = '500 12px Barlow, sans-serif'; g.textBaseline = 'top';
       g.strokeStyle = 'rgba(16,45,56,.3)'; g.lineWidth = 1; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke(); g.fillStyle = '#49616a'; g.textAlign = 'left'; g.fillText(tr`Left#wind`, 0, h - 13); g.textAlign = 'right'; g.fillText(tr`Right#wind`, w, h - 13);
       g.strokeStyle = '#1c6f80'; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i <= n; i++) { const y = 5 + i / n * (h - 7), x = X(W.t - i / n * span); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.fillStyle = '#102d38'; g.beginPath(); g.arc(X(W.t), 5, 4.5, 0, 7); g.fill();
+      /* the same in words, for a screen reader: now, and half a minute ago */
+      if ((this.veerSaid = (this.veerSaid ?? 0) - 1) > 0) return; this.veerSaid = 20; const at = t => {
+        const a = Math.round(wrap(W.dir(x0, t) - mid) / D); return a > 0 ? tr`${a}° right` : a < 0 ? tr`${-a}° left` : tr`the usual direction`;
+      }, said = tr`The wind over the last ${span} seconds, compared with its usual direction. Now: ${at(W.t)}. 30 s ago: ${at(W.t - 30)}`; if ($('veer').getAttribute('aria-label') !== said) $('veer').setAttribute('aria-label', said);
     }
     sections() {                                                    // the sail cut at three heights, seen from above
       const q = this.ctx('cuts'); if (!q) return; const [g, w, h] = q, b = this.me, sh = b.shape, rows = [[5, tr`Head#section`], [3, tr`Middle#section`], [1, tr`Foot#section`]], rh = h / 3, dir = b.windward > 0 ? 1 : -1; g.font = '500 13px Barlow, sans-serif'; g.textBaseline = 'middle';

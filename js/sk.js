@@ -2482,6 +2482,15 @@
     'Share': 'Zdieľať',
     'Watch again': 'Pozrieť znova',
     'Watch': 'Pozrieť',
-    'Your last {} races are kept in this browser.': 'V tomto prehliadači sú uložené posledné rozjazdy, najviac {}.'
+    'Your last {} races are kept in this browser.': 'V tomto prehliadači sú uložené posledné rozjazdy, najviac {}.',
+    /* Text size and contrast */
+    'Text size': 'Veľkosť textu',
+    'Normal#text': 'Bežná',
+    'Large#text': 'Väčšia',
+    'Largest#text': 'Najväčšia',
+    'Strong contrast': 'Výrazný kontrast',
+    /* The shifts of the wind, for a screen reader */
+    'the usual direction': 'obvyklý smer',
+    'The wind over the last {} seconds, compared with its usual direction. Now: {}. 30 s ago: {}': 'Vietor za posledných {} sekúnd v porovnaní s obvyklým smerom. Teraz: {}. Pred 30 s: {}'
   };
 })();

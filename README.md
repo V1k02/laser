@@ -100,6 +100,8 @@ If somebody is over the line too early, flag X goes up with one sound until they
 
 Sound is made in the browser, there are no sound files: wind and water, ropes, blocks and cleat, the boom, the sail, waves on the hull, the horn and the watch, gulls, halyards on the masts of the club. Settings, **Sound** has one volume for everything and one for each of the four parts. A new player is asked on the first card; a page may only make sound after a tap or a key, so a later visit starts with the first touch.
 
+Settings, **Screen** sets the size of the texts (normal, large, largest) and strong contrast; until something is chosen there, both follow what the device is set to. In `index.html` every text size is multiplied by `--tx`, headings by `--th`.
+
 Settings, **Screen** has the comforts of the device: the screen stays on while sailing, the phone vibrates in a gust, when boats touch, at the gun and in a capsize (not on an iPhone, which does not allow it), and the game can fill the screen (not on an iPhone either; add it to the home screen instead).
 
 The game opens without a connection after the first visit. Training, free sailing and races against the computer work; online races and the register need a connection. With a connection the newest version is always used.

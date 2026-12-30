@@ -94,7 +94,7 @@
   const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   function card(g) {
     const n = now(), { R, how } = race(n), W = mine(g, n), T = goals(n), tick = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-    return `<h3>${tr`This week`} <small>${ends()}</small></h3><div class="wk"><button class="reg" data-week="${n}"><canvas id="rc-week"></canvas><span><b>${tr`Race of the week`}</b><small>${R.name}, ${R.place}</small><small>${tr`${how.kn} knots`}. ${tr`The same wind for everybody, in the ILCA 6`}</small>${W.t ? `<em>${tr`Your best ${mmss(W.t)}`}</em>` : ''}</span></button>
+    return `<h3>${tr`This week`} <small>${ends()}</small></h3><div class="wk"><button class="reg" data-week="${n}"><canvas id="rc-week" aria-hidden="true"></canvas><span><b>${tr`Race of the week`}</b><small>${R.name}, ${R.place}</small><small>${tr`${how.kn} knots`}. ${tr`The same wind for everybody, in the ILCA 6`}</small>${W.t ? `<em>${tr`Your best ${mmss(W.t)}`}</em>` : ''}</span></button>
       <div class="goals"><b>${tr`Goals of the week`}</b><ul>${T.map((q, i) => { const done = W.g >> i & 1; return `<li${done ? ' class="on"' : ''}><i>${done ? tick : ''}</i><span>${q.text()}</span><small>${done ? tr`Done#goal` : q.show ? q.show(W.k[i]) : q.of > 1 ? `${W.k[i]} / ${q.of}` : ''}</small></li>`; }).join('')}</ul><p>${tr`Each goal is worth ${window.Shop.coins(GOAL)}, all three ${ALL} more.`}</p></div></div>`;
   }
 
