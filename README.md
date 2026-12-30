@@ -210,6 +210,7 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - `js/season.js`: the choice before a race, and championships from the first race to the table.
 - `js/ghost.js`: the player's best race on each course, written down twice a second, kept in the browser and sailed again.
 - `js/week.js`: the race of the week, the goals and the badges. All of it follows from the date, so nothing has to be fetched.
+- `js/boot.js`: when the game does not start, it says why (old browser, no 3D, a file that did not arrive, slow, anything else) and tries again; the second time it throws the kept files away first.
 - `js/howto.js`: "How to sail", nine small cards with drawings.
 - `js/stick.js`: game controllers and steering by tilting the phone. A controller moves the focus in menus, works like its own set of keys on the water and walks in the club.
 - `js/reel.js`: the last ten races, kept in the browser's database to be watched again from the profile, and the picture of a result to send to somebody (no names of others on it).
@@ -253,6 +254,7 @@ Settings, Screen, Main menu switches between the club and the simple menu. The s
 - `js/models.bin`: the boats and the sailor. `js/models.js` is the same for a page opened straight from disk.
 - `js/looks.bin` and `js/looks.webp`: the shapes and faces of the other sailors, 270 kB together. They are fetched when somebody needs them.
 - `fonts/`: Barlow and Barlow Semi Condensed ([SIL Open Font License](fonts/OFL.txt)), here so that the first picture does not wait for another server.
+- `icons/share.jpg`: the picture that messengers show with a link to the game. The addresses at the top of `index.html` (`canonical`, `og:url`, `og:image`) have to change if the game moves.
 - `lib/`: [Three.js](https://threejs.org) 0.170 and [PeerJS](https://peerjs.com) 1.5.5, unchanged, each with its MIT licence. They are here so that opening the game asks no other server than its own.
 - `js/hello.js`: the question on the first visit, the next lesson for a newcomer, and what a guest is told about keeping their progress.
 - `js/marina.js`: draws the club. It takes `club/`, adds the baked light to Three.js materials, and draws the sun with one still shadow map (it moves along when the player leaves the yard for the meadow), the water with its mirror image, haze, light shafts, flags, gulls, butterflies, and the glow around bright things. It is only started when the club is shown.
@@ -309,6 +311,7 @@ node tests/cup.js                # rivals and championships: levels, points, the
 node tests/week.js               # race of the week, goals, badges, and the ghost sails the same way again
 RIG=7 node tests/helm.js         # the same with another sail: 4, 6 (default) or 7; works for every test above
 node tests/replay.js             # a recorded race: the gains and losses add up to the gap at the finish
+node tests/boot.js 8123          # what is said when the game cannot start, and that trying again works (the same needs)
 node tests/stick.js 8123         # a made-up game controller in the menus, on the water and in the club, and a tilted phone (the same needs)
 node tests/reel.js 8123          # a race kept in the browser, watched again from the profile, and its picture (the same needs)
 node tests/steer.js 8123 en      # steering with a thumb: real touches on a phone and a tablet, and that nothing covers the dial (needs Playwright, and a web server on that port)
@@ -375,6 +378,12 @@ ATLAS_CACHE=some/folder python3 -I tools/atlas/build.py all       # or the names
 node tools/atlas/table.js table.png; python3 tools/atlas/table.py table.png      # the map on the chart table
 node tests/files.js
 ```
+
+## Names, and what belongs to whom
+
+Catspaw is independent. It has no connection with the ILCA class, the makers of the boat, or the clubs, regattas and places it names, and none of them has approved it. The names say which real event or water a race is modelled on and belong to their owners; courses, wind, rivals and results are made up. The game says the same under Races and on the page About the game.
+
+No licence has been chosen for the code and the pictures of this repository, so all rights are reserved: it can be read, but not copied into other work without asking. Parts by others keep their own licences: the fonts (`fonts/OFL.txt`), `lib/` (MIT), the CC0 material of the club and the sailors, and the map data below.
 
 ## Map data
 

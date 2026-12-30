@@ -813,7 +813,7 @@
     'The spring regatta of Yacht Club Slovan. A small lake, flat water and a short course twice round.': 'Jarná regata Yacht Clubu Slovan. Malé jazero, rovná voda a krátka trať na dva okruhy.',
     'Flat lake': 'Pokojné jazero',
     'Up and down, twice': 'Proti vetru a po vetre, dvakrát',
-    'The autumn regatta of Yacht Club Slovan, sailed in memory of Tonka Malá. Light wind that shifts a lot, so keep an eye on it on the beat.': 'Jesenná regata Yacht Clubu Slovan na pamiatku Tonky Malej. Slabý vietor sa často stáča, preto ho pri križovaní sleduj.',
+    'The autumn regatta of Yacht Club Slovan. Light wind that shifts a lot, so keep an eye on it on the beat.': 'Jesenná regata Yacht Clubu Slovan. Slabý vietor sa často stáča, preto ho pri križovaní sleduj.',
     'Triangle, then up and down': 'Trojuholník, potom proti vetru a po vetre',
     'The youth cup that opens the season at Jachtársky klub Tatran in March. One lap of a small triangle, the shortest race here.': 'Pohár mládeže, ktorým Jachtársky klub Tatran v marci otvára sezónu. Jeden okruh po malom trojuholníku, najkratšie preteky v hre.',
     'Small triangle': 'Malý trojuholník',
@@ -1126,7 +1126,7 @@
     'Who sees it': 'Kto to vidí',
     'Accounts run on Firebase, a service of Google. Google handles the login in the United States and takes part in the EU-U.S. Data Privacy Framework. The reason in law is that you asked for the account (Article 6(1)(b) of the GDPR). For protection against misuse it is a legitimate interest (Article 6(1)(f)).': 'Účty bežia na službe Firebase od Googlu. Prihlasovanie spracúva Google v USA a je zapojený do rámca ochrany údajov medzi EÚ a USA (Data Privacy Framework). Právnym základom je, že o účet žiadaš (článok 6 ods. 1 písm. b) GDPR). Pri ochrane pred zneužitím je to oprávnený záujem (článok 6 ods. 1 písm. f)).',
     'In online races': 'V online pretekoch',
-    'A free service called PeerJS introduces the players\' browsers to each other. After that they talk to each other directly, so people in the room could find out your internet address. They see your name, sail number, boat and sailor. Nothing of it is kept after the race.': 'Prehliadače hráčov navzájom spojí bezplatná služba PeerJS. Potom už komunikujú priamo, takže ľudia v miestnosti by mohli zistiť tvoju IP adresu. Vidia tvoje meno, číslo plachty, loď a postavu. Po pretekoch sa z toho nič neuchováva.',
+    'A free service called PeerJS introduces the players\' browsers to each other. After that they talk to each other directly, so people in the room could find out your internet address. They see your name, sail number, boat and sailor. The game keeps nothing of it on a server. The browser of each player keeps its last ten races to watch again, with the names of the boats.': 'Prehliadače hráčov navzájom spojí bezplatná služba PeerJS. Potom už komunikujú priamo, takže ľudia v miestnosti by mohli zistiť tvoju IP adresu. Vidia tvoje meno, číslo plachty, loď a postavu. Na žiadnom serveri z toho hra nič neuchováva. Prehliadač každého hráča si necháva posledných desať rozjázd na opätovné pozretie, aj s menami lodí.',
     'How long, and how to delete it': 'Ako dlho a ako to zmazať',
     'An account stays until you delete it. Delete my account, on the page My account, removes you from the register and deletes the saved progress at once. Google removes the login from its backups within 180 days.': 'Účet zostáva, kým ho nezmažeš. Tlačidlo Zmazať môj účet na stránke Môj účet ťa hneď vymaže z registra a zmaže uložený postup. Google odstráni prihlasovacie údaje zo svojich záloh do 180 dní.',
     'Your rights': 'Tvoje práva',
@@ -1216,7 +1216,6 @@
     'Make a room': 'Vytvoriť miestnosť',
     'You get a code to send to the others. Up to six boats can race.': 'Dostaneš kód, ktorý pošleš ostatným. Pretekať môže najviac šesť lodí.',
     'Launching…': 'Spúšťame na vodu…',
-    'The 3D view could not start. It needs WebGL 2 and a connection to load Three.js.': '3D pohľad sa nepodarilo spustiť. Potrebuje WebGL 2 a pripojenie na načítanie Three.js.',
     '3D view of your dinghy at sea. Drag to look around, scroll to zoom.': '3D pohľad na tvoju plachetnicu na mori. Ťahaním sa rozhliadneš, kolieskom priblížiš.',
     'Boat speed': 'Rýchlosť lode',
     'Sail trim': 'Nastavenie plachty',
@@ -2491,6 +2490,27 @@
     'Strong contrast': 'Výrazný kontrast',
     /* The shifts of the wind, for a screen reader */
     'the usual direction': 'obvyklý smer',
-    'The wind over the last {} seconds, compared with its usual direction. Now: {}. 30 s ago: {}': 'Vietor za posledných {} sekúnd v porovnaní s obvyklým smerom. Teraz: {}. Pred 30 s: {}'
+    'The wind over the last {} seconds, compared with its usual direction. Now: {}. 30 s ago: {}': 'Vietor za posledných {} sekúnd v porovnaní s obvyklým smerom. Teraz: {}. Pred 30 s: {}',
+    /* About the game: independence, real names, work of others */
+    'About the game': 'O hre',
+    'Catspaw is a hobby project: a boat, a sail and the wind, as close to real sailing as a browser allows.': 'Catspaw je projekt pre radosť: loď, plachta a vietor, tak blízko skutočnému plachteniu, ako to prehliadač dovolí.',
+    'Real names': 'Skutočné mená',
+    'This game is independent. It has no connection with the ILCA class, the makers of the boat, or any club or regatta named in it, and none of them has approved it.': 'Táto hra je nezávislá. Nemá spojenie s triedou ILCA, s výrobcami lode ani so žiadnym klubom či regatou, ktoré sa v nej spomínajú, a nikto z nich ju neschvaľoval.',
+    'Their names say which real event, club or water a race is modelled on, and belong to their owners. The courses, the wind, the rivals and the results in the game are made up. Real race documents always count more than what you read here.': 'Ich názvy hovoria, podľa ktorého skutočného podujatia, klubu alebo vody sú preteky urobené, a patria svojim vlastníkom. Trate, vietor, súperi a výsledky v hre sú vymyslené. Skutočné pretekové dokumenty majú vždy väčšiu váhu ako to, čo čítaš tu.',
+    'Is your name, club or regatta here and should not be? Write at {}, and it will be taken out.': 'Je tu tvoje meno, klub alebo regata a nemá tu byť? Napíš na {} a odstránime to.',
+    'Not a sailing course': 'Nie je to kurz plachtenia',
+    'The game shows how things work. On real water you need lessons, a life jacket, clothes for the temperature of the water, the weather forecast and somebody who knows that you are out.': 'Hra ukazuje, ako veci fungujú. Na skutočnej vode potrebuješ výcvik, záchrannú vestu, oblečenie podľa teploty vody, predpoveď počasia a niekoho, kto vie, že si na vode.',
+    'Work of others': 'Práca iných',
+    'Map: {} by EOX IT Services GmbH and {}, both CC BY 4.0, changed, with modified Copernicus Sentinel data. {} Bathymetry, {}, Natural Earth.': 'Mapa: {} od EOX IT Services GmbH a {}, obe CC BY 4.0, upravené, s upravenými údajmi Copernicus Sentinel. {} Bathymetry, {}, Natural Earth.',
+    'Letters: Barlow (Open Font License). Program parts: Three.js and PeerJS (MIT). Materials, plants and some objects of the club: Poly Haven and ambientCG (CC0). Sailors: made from MakeHuman (CC0).': 'Písmo: Barlow (Open Font License). Časti programu: Three.js a PeerJS (MIT). Materiály, rastliny a niektoré predmety klubu: Poly Haven a ambientCG (CC0). Postavy: vytvorené z MakeHuman (CC0).',
+    'Modelled on real events. The game has no connection with their organisers, the clubs or the ILCA class.': 'Podľa skutočných podujatí. Hra nemá spojenie s ich organizátormi, s klubmi ani s triedou ILCA.',
+    /* When the game does not start */
+    'This browser is too old for the game. Update it, or open the game in another one.': 'Tento prehliadač je pre hru príliš starý. Aktualizuj ho alebo otvor hru v inom.',
+    'This browser cannot draw in 3D at the moment. Switch on hardware acceleration in its settings, close other games and tabs, or try another browser.': 'Tento prehliadač teraz nedokáže kresliť v 3D. Zapni v jeho nastaveniach hardvérovú akceleráciu, zavri iné hry a karty alebo skús iný prehliadač.',
+    'Part of the game did not arrive. Check the connection and try again.': 'Časť hry sa nestiahla. Skontroluj pripojenie a skús to znova.',
+    'This takes longer than usual. The connection may be slow. You can wait or try again.': 'Trvá to dlhšie ako zvyčajne. Pripojenie môže byť pomalé. Môžeš počkať alebo to skúsiť znova.',
+    'The game could not start. Try again. If it happens every time, tell us what stands below this.': 'Hra sa nespustila. Skús to znova. Ak sa to stáva zakaždým, napíš nám, čo stojí pod týmto textom.',
+    'Try again': 'Skúsiť znova',
+    'The game needs JavaScript. Switch it on in the settings of the browser.': 'Hra potrebuje JavaScript. Zapni ho v nastaveniach prehliadača.'
   };
 })();

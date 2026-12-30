@@ -3,6 +3,20 @@
 <head>
 <meta charset="utf-8">
 <title>Catspaw dinghy sailing</title>
+<meta name="description" content="Learn to sail and race an ILCA dinghy in your browser. Free, in English and Slovak, for computers, tablets and phones: 43 lessons, real regatta waters, online races.">
+<link rel="canonical" href="https://v1k02.github.io/laser/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Catspaw">
+<meta property="og:title" content="Catspaw dinghy sailing">
+<meta property="og:description" content="Learn to sail and race a real dinghy, in your browser.">
+<meta property="og:url" content="https://v1k02.github.io/laser/">
+<meta property="og:image" content="https://v1k02.github.io/laser/icons/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A sailor hiking out of a white dinghy under dark mountains">
+<meta property="og:locale" content="en_GB">
+<meta property="og:locale:alternate" content="sk_SK">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="A 3D single-handed dinghy sailing simulator. You steer an ILCA-size boat and trim mainsheet, vang, cunningham, outhaul and daggerboard, and the sail changes shape and speed to match. Shows a white-sailed dinghy on blue-green sea with a trim panel of coloured ropes, a wind dial, a trim coach and a triangle race against three rivals. Also called a sailing game, Laser-style sailing simulator or sail trim trainer.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -105,7 +119,7 @@ h2{font:700 calc(19px*var(--tx))/1 var(--head);margin:0}
 #hwbody ul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:7px}#hwbody li{display:grid;grid-template-columns:1fr auto;column-gap:10px;padding-left:14px;position:relative;line-height:1.3;font-size:calc(16px*var(--tx))}#hwbody li::before{content:'';position:absolute;left:0;top:3px;bottom:2px;width:5px;border-radius:3px;background:var(--c)}#hwbody li i{font-style:normal;grid-row:1;grid-column:2}#hwbody li span{grid-column:1/-1}
 #card footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 24px 18px;flex:none}#card footer button{min-width:112px;min-height:44px}#hwnext{background:var(--sea);color:#fff}#hwback:disabled{visibility:hidden}#hwn{color:var(--dim);font-variant-numeric:tabular-nums;font-size:calc(15px*var(--tx))}
 #load,#rigging{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#0d4754;color:#fff;z-index:9;padding:20px}
-#load h1,#rigging h1{display:block;font-size:58px;margin:0 0 6px}#load p,#rigging p{margin:0;font-size:calc(17px*var(--tx))}#rigging[hidden]{display:none}#rigging.off{opacity:0;pointer-events:none;transition:opacity .28s}
+#load h1,#rigging h1{display:block;font-size:58px;margin:0 0 6px}#load p,#rigging p{margin:0;font-size:calc(17px*var(--tx))}#rigging[hidden]{display:none}#load p[data-why]{max-width:440px;margin:12px auto 0;line-height:1.45}#load.stop #stage{display:none}#retry{justify-self:center;min-height:48px;margin-top:20px;padding:0 26px;font-size:calc(17px*var(--tx));background:var(--red);color:#fff}#fault{display:block;max-width:440px;margin:18px auto 0;font-size:calc(13px*var(--tx));opacity:.8;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}#fault[hidden]{display:none}#rigging.off{opacity:0;pointer-events:none;transition:opacity .28s}
 
 /* narrower windows and tablets: the less used buttons fold into a menu */
 @media(max-width:1179px){
@@ -249,7 +263,7 @@ body.lesson :is(#air,#right,#say,#top){visibility:hidden}
 /* ---------- races ---------- */
 #regattas{position:fixed;inset:0;z-index:6;overflow:auto;touch-action:pan-y;color:#fff;background:rgba(5,42,53,max(.93,var(--sol)));padding:max(24px,var(--t)) max(5vw,var(--r)) 32px max(5vw,var(--l))}
 #regattas header{display:grid;grid-template-columns:1fr auto auto;gap:4px 16px;align-items:center;max-width:1180px;margin:0 auto 20px}#regattas h2{font-size:clamp(34px,5vw,58px)}#regattas header p{margin:0;font-size:calc(17px*var(--tx));grid-row:2;grid-column:1/-1}#regattas button{color:var(--ink)}#regattas header button{min-height:44px}
-#racelist{max-width:1180px;margin:0 auto}#racelist h3{font:700 calc(24px*var(--th))/1 var(--head);margin:26px 0 10px}#racelist h3:first-child{margin-top:0}.regs{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+#racelist{max-width:1180px;margin:0 auto}#free{max-width:1180px;margin:28px auto 24px;font-size:calc(14px*var(--tx));line-height:1.45;color:#b9d2d5}#regattas #free button{min-height:0;padding:12px 0!important;margin:-12px 0;background:none;color:#fff;padding:0;text-decoration:underline;text-underline-offset:4px;font-size:inherit}#racelist h3{font:700 calc(24px*var(--th))/1 var(--head);margin:26px 0 10px}#racelist h3:first-child{margin-top:0}.regs{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
 .reg{display:grid;grid-template-columns:116px 1fr;gap:14px;align-items:center;text-align:left;white-space:normal;padding:10px;border-radius:6px}.reg canvas{width:116px;height:116px;border-radius:4px;background:#8fc0c6}.reg span{display:grid;gap:4px}.reg b{font:700 calc(21px*var(--th))/1.1 var(--head)}.reg small{font-size:calc(14px*var(--tx));font-weight:500;color:var(--dim)}.reg em{font-style:normal;font-size:calc(14px*var(--tx));color:var(--sea)}.reg.shut canvas{filter:grayscale(1);opacity:.55}.reg.shut b{color:var(--dim)}.reg .why{color:var(--ink);display:flex;gap:6px;align-items:start}.reg .why svg{width:16px;height:16px;flex:none;fill:currentColor}.newp{background:#e8f1ee;color:var(--sea);font-weight:700;white-space:normal}
 #brief{max-width:1180px;margin:0 auto}#bbody{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px}#bmap{width:100%;height:min(62vh,600px);border-radius:8px;background:#8fc0c6;display:block}
 #babout{margin:0 0 14px;font-size:calc(17px*var(--tx));line-height:1.45;max-width:34em}#bfacts{margin:0 0 18px;gap:5px 18px;font-size:calc(16px*var(--tx));grid-template-columns:auto 1fr}#bfacts dt{color:#b9d2d5}#bfacts dd{text-align:left;white-space:normal}#border{font:700 calc(20px*var(--th))/1.2 var(--head);margin:0 0 8px}
@@ -616,7 +630,7 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
 <canvas id="averil" hidden aria-hidden="true"></canvas>
 
 <main id="regattas" hidden aria-label="Races">
-  <div id="racepick"><header><h2>Races</h2><p>Pick a regatta. You see the course before you start.</p><button id="tomap">Map</button><button id="racehome">Main menu</button></header><button id="cupgo" hidden></button><div id="week"></div><button id="toroom"><svg viewBox="0 0 120 92" aria-hidden="true"><path class="s" d="M45 8C32 24 19 43 13 62l32-2zM103 24C94 36 85 50 81 64l22-2z"/><path class="m" d="M46 6v64M104 22v48"/><path class="h" d="M4 70h62c-4 6-9 9-17 9H9c-4 0-5-3-5-9zM74 70h43c-3 5-7 7-12 7H78c-3 0-4-3-4-7z"/></svg><span><b>Race online</b><small>Make a room, send your friends the code and race each other.</small></span></button><div id="racelist"></div></div>
+  <div id="racepick"><header><h2>Races</h2><p>Pick a regatta. You see the course before you start.</p><button id="tomap">Map</button><button id="racehome">Main menu</button></header><button id="cupgo" hidden></button><div id="week"></div><button id="toroom"><svg viewBox="0 0 120 92" aria-hidden="true"><path class="s" d="M45 8C32 24 19 43 13 62l32-2zM103 24C94 36 85 50 81 64l22-2z"/><path class="m" d="M46 6v64M104 22v48"/><path class="h" d="M4 70h62c-4 6-9 9-17 9H9c-4 0-5-3-5-9zM74 70h43c-3 5-7 7-12 7H78c-3 0-4-3-4-7z"/></svg><span><b>Race online</b><small>Make a room, send your friends the code and race each other.</small></span></button><div id="racelist"></div><p id="free">Modelled on real events. The game has no connection with their organisers, the clubs or the ILCA class. <button data-page="about">About the game</button></p></div>
   <div id="room" hidden><header><h2>Race online</h2><p id="rsay">Sail against others, everyone on their own device.</p><button id="rback">All races</button></header>
     <p id="rerr" role="alert" hidden></p>
     <form id="rdoor" autocomplete="off"><label>Your name<input id="rname" maxlength="24"></label>
@@ -676,7 +690,14 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
 
 <section id="result" class="pan" hidden role="dialog" aria-label="Level result"><div id="stars"></div><h2></h2><p id="resultt"></p><p id="levelwon" class="won" hidden></p><button id="resultk" class="keepit" hidden></button><button id="resultn" class="newp" hidden></button><button id="next">Next level</button><div><button id="redo">Again</button><button id="tolevels">All levels</button></div></section>
 
-<div id="load"><h1>Catspaw</h1><p id="stage">Rigging the boat…</p></div>
+<div id="load"><h1>Catspaw</h1><p id="stage" role="status">Rigging the boat…</p>
+  <p data-why="old" hidden>This browser is too old for the game. Update it, or open the game in another one.</p>
+  <p data-why="gl" hidden>This browser cannot draw in 3D at the moment. Switch on hardware acceleration in its settings, close other games and tabs, or try another browser.</p>
+  <p data-why="net" hidden>Part of the game did not arrive. Check the connection and try again.</p>
+  <p data-why="slow" hidden>This takes longer than usual. The connection may be slow. You can wait or try again.</p>
+  <p data-why="other" hidden>The game could not start. Try again. If it happens every time, tell us what stands below this.</p>
+  <button id="retry" hidden>Try again</button><small id="fault" hidden></small><noscript><p>The game needs JavaScript. Switch it on in the settings of the browser.</p></noscript></div>
+<script src="js/boot.js"></script>
 <div id="rigging" role="status" hidden><h1>Catspaw</h1><p>Rigging the boat…</p></div>
 
 <script src="js/unpack.js"></script>
@@ -738,6 +759,7 @@ body.arranging.arranging.tuning :is(#top,#left,#air,#right,#say){visibility:visi
 <script type="module">
 const stage = document.getElementById('stage');
 try {
+  Boot.whole();
   const [THREE, { GLTFLoader }, { clone }, boats] = await Promise.all([import('three'), import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js'), Files.first.boats]);
   window.THREE = THREE;
   stage.textContent = tr`Launching…`;
@@ -745,10 +767,9 @@ try {
   for (const o of [...gltf.scene.children]) models[o.name] = o;
   try { await Promise.race([Promise.all(['700 40px "Barlow Semi Condensed"', '600 40px "Barlow Semi Condensed"', '600 40px Barlow', '500 40px Barlow'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1500))]); } catch (e) { /* fallback font is fine */ }
   window.game = new Game(models); Online.boot(window.game); Device.boot(window.game); Stick.boot(window.game); Report.boot(window.game); if (!window.claude?.hot?.data?.pos) game.goHome(); else document.body.classList.remove('home'); Rooms.boot(window.game); Hello.open(window.game);
-  const open = () => document.getElementById('load')?.remove(); if (Ashore.waiting) open(); else { game.first = open; setTimeout(open, 9000); } setTimeout(Files.tidy, 30000);      // the simple menu opens with the first picture of the water behind it
+  const open = () => { document.getElementById('load')?.remove(); Boot.done(); }; if (Ashore.waiting) open(); else { game.first = open; setTimeout(open, 9000); } setTimeout(Files.tidy, 30000);      // the simple menu opens with the first picture of the water behind it
 } catch (e) {
-  console.error(e);
-  stage.textContent = tr`The 3D view could not start. It needs WebGL 2 and a connection to load Three.js.` + ' ' + e.message;
+  console.error(e); Boot.fail(e);
 }
 </script>
 </body>

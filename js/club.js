@@ -4,7 +4,7 @@
   'use strict';
   const $ = id => document.getElementById(id), esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const time = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, day = d => { d = new Date(d); return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`; };
-  const PAGES = [['card', tr`Sailor's card`], ['results', tr`Results`], ['ranking', tr`Me and my rivals`], ['records', tr`Best times`], ['training', tr`Training record`], ['badges', tr`Badges`], ['week', tr`Race of the week`], ['players', tr`Players`], ['clubs', tr`Clubs`], ['edit', tr`Edit my details`], ['account', tr`Log in`], ['privacy', tr`Privacy`]];
+  const PAGES = [['card', tr`Sailor's card`], ['results', tr`Results`], ['ranking', tr`Me and my rivals`], ['records', tr`Best times`], ['training', tr`Training record`], ['badges', tr`Badges`], ['week', tr`Race of the week`], ['players', tr`Players`], ['clubs', tr`Clubs`], ['edit', tr`Edit my details`], ['account', tr`Log in`], ['privacy', tr`Privacy`], ['about', tr`About the game`]];
   const SUB = { player: 'players', club: 'clubs' };                 // pages without a menu entry of their own, and the one they belong to
   const CLUBS = ['Jachtársky klub Tatran', 'Yacht Club Sĺňava Piešťany', 'Yachtclub Slávia STU'];   // offered while typing
   const LOGO = '<svg viewBox="0 0 120 84" aria-hidden="true"><circle cx="92" cy="17" r="12"/><path d="M6 36c9-8 18-8 27 0s18 8 27 0 18-8 27 0 18 8 27 0M18 54c8-7 16-7 24 0s16 7 24 0 16-7 24 0M32 71c7-6 14-6 21 0s14 6 21 0"/></svg>';
@@ -105,13 +105,23 @@
         + h(tr`With an account`) + table([[tr`What`, ''], [tr`What for`, ''], [tr`Who sees it`, '']], kept.map(r => `<tr>${r.map(t => `<td>${t}</td>`).join('')}</tr>`), '')
         + p(tr`Accounts run on Firebase, a service of Google. Google handles the login in the United States and takes part in the EU-U.S. Data Privacy Framework. The reason in law is that you asked for the account (Article 6(1)(b) of the GDPR). For protection against misuse it is a legitimate interest (Article 6(1)(f)).`)
         + (window.FIREBASE?.appCheck ? p(tr`When you log in or create an account, reCAPTCHA of Google checks that you are not a program. It looks at the browser and at how the page is used, under Google's own privacy policy.`) : '')
-        + h(tr`In online races`) + p(tr`A free service called PeerJS introduces the players' browsers to each other. After that they talk to each other directly, so people in the room could find out your internet address. They see your name, sail number, boat and sailor. Nothing of it is kept after the race.`)
+        + h(tr`In online races`) + p(tr`A free service called PeerJS introduces the players' browsers to each other. After that they talk to each other directly, so people in the room could find out your internet address. They see your name, sail number, boat and sailor. The game keeps nothing of it on a server. The browser of each player keeps its last ten races to watch again, with the names of the boats.`)
         + p(tr`An open room can be joined by anyone, a room with a code by those who have the code. If the free service does not answer, players with an account find each other through the game's own register. For that it holds what the two browsers need to connect, including the internet address, and deletes it a few seconds later. If the page is loaded again in the middle of a race, this browser remembers the room for three minutes.`)
         + h(tr`How long, and how to delete it`) + p(`${tr`An account stays until you delete it. Delete my account, on the page My account, removes you from the register and deletes the saved progress at once. Google removes the login from its backups within 180 days.`} <button class="lnk" data-page="account">${O.user ? tr`My account` : tr`Log in`}</button>`)
         + h(tr`Your rights`) + p(tr`You can see and change your details yourself under Edit my details. You can also ask for a copy, a correction or deletion, or object to the use. If something is wrong, you can complain to the data protection authority of your country. In Slovakia it is ${out('dataprotection.gov.sk', 'Úrad na ochranu osobných údajov')}.`)
         + h(tr`Under 16`) + p(tr`Ask your parent or guardian before you create an account, and use a nickname.`)
         + h(tr`Contact`) + p(tr`This is a hobby project. Write to the person who runs it at ${out('github.com/V1k02/laser/issues', 'github.com/V1k02/laser/issues')}. That page is public, so leave private details out and ask for another way to talk.`)
         + p(tr`Last changed on ${day(Date.UTC(2026, 11, 30))}.`);
+    },
+    about() {
+      const h = t => `<h4>${t}</h4>`, p = t => `<p>${t}</p>`, out = (url, t) => `<a href="https://${url}" target="_blank" rel="noopener">${t}</a>`;
+      return p(tr`Catspaw is a hobby project: a boat, a sail and the wind, as close to real sailing as a browser allows.`)
+        + h(tr`Real names`) + p(tr`This game is independent. It has no connection with the ILCA class, the makers of the boat, or any club or regatta named in it, and none of them has approved it.`)
+        + p(tr`Their names say which real event, club or water a race is modelled on, and belong to their owners. The courses, the wind, the rivals and the results in the game are made up. Real race documents always count more than what you read here.`)
+        + p(tr`Is your name, club or regatta here and should not be? Write at ${out('github.com/V1k02/laser/issues', 'github.com/V1k02/laser/issues')}, and it will be taken out.`)
+        + h(tr`Not a sailing course`) + p(tr`The game shows how things work. On real water you need lessons, a life jacket, clothes for the temperature of the water, the weather forecast and somebody who knows that you are out.`)
+        + h(tr`Work of others`) + p(tr`Map: ${out('cloudless.eox.at', 'Sentinel-2 cloudless 2016')} by EOX IT Services GmbH and ${out('esa-worldcover.org', 'ESA WorldCover 2021')}, both CC BY 4.0, changed, with modified Copernicus Sentinel data. ${out('emodnet.ec.europa.eu', 'EMODnet')} Bathymetry, ${out('registry.opendata.aws/terrain-tiles', 'Terrain Tiles')}, Natural Earth.`)
+        + p(tr`Letters: Barlow (Open Font License). Program parts: Three.js and PeerJS (MIT). Materials, plants and some objects of the club: Poly Haven and ambientCG (CC0). Sailors: made from MakeHuman (CC0).`);
     },
     account() {
       if (!O.on) return OFF; const u = O.user, field = (id, label, type, more) => `<tr><th><label for="${id}">${label}</label></th><td><input id="${id}" type="${type}" required ${more}></td></tr>`;
