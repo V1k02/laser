@@ -12,7 +12,8 @@ from kit import MATS, MASK, lin
 PLAIN = ("gel", "satin", "matt", "steel", "brass")
 SAME = dict(paint="painted", clad="painted", wains="painted", cork="painted")
 LMAX = 4.0                                                   # the brightest baked light that fits
-CELLS, CELLS3 = (6, 4), (4, 2)
+CELLS, CELLS3, CELLS4 = (6, 4), (4, 2), (8, 4)
+GRID = (CELLS, CELLS, CELLS3, CELLS4)                       # columns and rows of the pictures props, props2, props3, props4
 GARDEN = ("garden", "grove", "wood", "beds", "shrubs", "meadow")
 parcel = lambda z: 1 if z in STORE else 2 if z in GARDEN else 3 if works(z) else 0      # each has a picture of its own for the scanned models
 STORE = ("store", "storeglass")                              # the goods of the chandlery: a parcel of their own, loaded after the rest
@@ -55,7 +56,7 @@ def run(OUT, BLEND):
     from PIL import Image
     pm = {}
     for i, st, n in [(i, st, n) for st in (0, 1, 2, 3) for i, n in enumerate(sorted({o["mat"] for o in bpy.data.objects if str(o.get("mat", "")).startswith("p.") and parcel(o["zone"]) == st}))]:      # which file each scanned model uses; how much of it is metal
-        assert i < (CELLS[0]*CELLS[1] if st != 2 else CELLS3[0]*CELLS3[1]), "too many scans for one picture"
+        assert i < GRID[st][0]*GRID[st][1], "too many scans for one picture"
         m = bpy.data.materials[n]
         diff = next(q.image.filepath for q in m.node_tree.nodes if q.type == "TEX_IMAGE")
         diff = os.path.abspath(bpy.path.abspath(diff))
@@ -78,7 +79,7 @@ def run(OUT, BLEND):
             continue
         d = MATS.get(m, {}) if not m.startswith("p.") else {}
         if m.startswith("p."):
-            q, C = pm[parcel(z), m], CELLS3 if parcel(z) == 2 else CELLS
+            q, C = pm[parcel(z), m], GRID[parcel(z)]
             if q["i"] is not None:
                 U = np.mod(U, 1.0) if (U.min() < -.01 or U.max() > 1.01) else np.clip(U, 0, 1)
                 cx, cy = q["i"] % C[0], q["i"]//C[0]
@@ -178,7 +179,7 @@ def run(OUT, BLEND):
     mats["painted"] = dict(rough=1, bump=.28, nor="rough_wood")
     man["mats"] = mats
     lightmaps(OUT, RAW)
-    json.dump(dict(man=man, store=store, work=work, tex={t: dict(q, src=files(t)) for t, q in texs.items()}, props=[p for k, p in pm.items() if k[0] == 0], props2=[p for k, p in pm.items() if k[0] == 1], props3=[p for k, p in pm.items() if k[0] == 2], props4=[p for k, p in pm.items() if k[0] == 3], cells=CELLS, cells3=CELLS3, leaves=kit.LEAF_PNG, plants=kit.PLANT_PNG, mask=kit.MASK_PNG, dest=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "club"))), open(f"{RAW}/list.json", "w"))
+    json.dump(dict(man=man, store=store, work=work, tex={t: dict(q, src=files(t)) for t, q in texs.items()}, props=[p for k, p in pm.items() if k[0] == 0], props2=[p for k, p in pm.items() if k[0] == 1], props3=[p for k, p in pm.items() if k[0] == 2], props4=[p for k, p in pm.items() if k[0] == 3], cells=CELLS, cells3=CELLS3, cells4=CELLS4, leaves=kit.LEAF_PNG, plants=kit.PLANT_PNG, mask=kit.MASK_PNG, dest=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "club"))), open(f"{RAW}/list.json", "w"))
     print("written", round(time.time() - t0), "s")
 
 

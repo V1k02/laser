@@ -35,7 +35,7 @@ if (!only || only === 'tex') {
     if (q.c !== undefined) await save(await sharp(q.src.c).modulate({ saturation: q.c }).png().toBuffer(), t + '_c', S, 74);
     if (q.n) await save(await nr(q.src.n, q.src.r, q.src.ch, S), t + '_n', S, 74);
   }));
-  for (const [list, name, C, cells] of [[L.props, 'props', 512, L.cells], [L.props2, 'props2', 384, L.cells], [L.props3, 'props3', 512, L.cells3], [L.props4, 'props4', 384, L.cells]]) {
+  for (const [list, name, C, cells] of [[L.props, 'props', 512, L.cells], [L.props2, 'props2', 384, L.cells], [L.props3, 'props3', 512, L.cells3], [L.props4, 'props4', 384, L.cells4]]) {
     const cx = cells[0], cy = Math.ceil(list.length / cx), W = cx * C, H = cells[1] * C, A = [], B = []; if (cy > cells[1]) throw new Error('too many scans');
     await Promise.all(list.map(async p => { const at = { left: p.i % cx * C, top: Math.floor(p.i / cx) * C }; A.push({ input: await sharp(p.diff).resize(C, C).toBuffer(), ...at }); if (fs.existsSync(p.nor)) B.push({ input: await (fs.existsSync(p.arm) ? nr(p.nor, p.arm, 1, C) : nr(p.nor, p.arm.replace('_arm_', '_rough_'), 0, C)), ...at }); }));
     const base = bg => sharp({ create: { width: W, height: H, channels: 3, background: bg } });

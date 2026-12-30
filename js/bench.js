@@ -38,13 +38,22 @@
   const PLACES = { hangar_hull: [35.30, 2.29, -9.28], hangar_foils: [35.58, 2.04, -5.97], hangar_rig: [39.823, 2.53, -6.64] };
   /** The lines on the board: name, colour, height, and the blocks that are drawn at their ends. */
   const LINES = [{ id: 'vang', c: 0xb8301c, y: .33, a: 'BlockDouble', b: 'BlockBecket' }, { id: 'cunningham', c: 0x2f8a4e, y: -.02, a: 'BlockMicroBecket', b: 'BlockSmall' }, { id: 'outhaul', c: 0x1f62b0, y: -.37, a: 'BlockMicroBecket', b: 'BlockSmall' }], BLOCKS = LINES.flatMap(L => [[-.50, L.y], [.20, L.y], [.50, L.y - .047]]);
+  /** Where the lamps hang (blender/club/hangar.py), and how bright they are. The last one stands for the light from the window, which falls on the board with the lines. */
+  const LAMPS = [[35.20, 3.37, -9.28, 1.25], [35.20, 3.31, -6.06, .8], [35.20, 3.41, -11.98, .7], [37.70, 3.49, -9.50, .9], [38.60, 3.69, -6.64, .8], [32.70, 3.49, -9.28, .7], [38.35, 3.05, -6.45, 1.5]]; let lit = null;
   const NICKS = [[0, .93], [1, .47], [0, .55], [0, 1.16], [1, .22], [0, .74]];      // which foil, and how far from its top
   class Outfit {
     constructor(game, env, own) {
-      this.game = game; this.env = env; this.own = own; this.mats = new Map(); const g = this.g = new THREE.Group(); this.hull(); this.foils(); this.rig(); this.tools(); g.add(this.H, this.F, this.R, this.T); g.updateMatrixWorld(true); this.inv.value.copy(this.R.matrixWorld).invert(); this.seen = ''; this.dress();
+      this.game = game; this.env = env; this.own = own; this.mats = new Map(); const g = this.g = new THREE.Group(); this.hull(); this.foils(); this.rig(); this.tools(); g.add(this.H, this.F, this.R, this.T); g.updateMatrixWorld(true); this.inv.value.copy(this.R.matrixWorld).invert(); this.seen = ''; this.dress(); if (own) { const all = new Set(); g.traverse(o => o.isMesh && all.add(o.material)); for (const m of [...all, ...own]) this.lamps(m); }
+    }
+    /** The light of the workshop's lamps, for what the hands move: everything else in the room has it in a picture. */
+    lamps(m) {
+      if (m.userData.lamps || !m.isMeshStandardMaterial) return; m.userData.lamps = true; lit ||= { value: LAMPS.map(q => new THREE.Vector4(q[0], q[1], q[2], q[3] * 3.4)) }; const was = m.onBeforeCompile, key = m.customProgramCacheKey();
+      m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.uniforms.uLamp = lit; s.fragmentShader = `uniform vec4 uLamp[${LAMPS.length}];\n` + s.fragmentShader.replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
+        for (int i = 0; i < ${LAMPS.length}; i++) { vec3 d = (viewMatrix * vec4(uLamp[i].xyz, 1.0)).xyz + vViewPosition; float r2 = dot(d, d); directLight.direction = d / sqrt(r2); directLight.visible = true; directLight.color = vec3(1.0, .80, .58) * uLamp[i].w * smoothstep(.05, .5, inverseTransformDirection(directLight.direction, viewMatrix).y) / (r2 + .12); RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }`); };
+      m.customProgramCacheKey = () => key + 'lamps';
     }
     mat(m) { let q = this.mats.get(m); if (!q) { q = m.clone(); q.userData = {}; this.mine(q); this.mats.set(m, q); } return q; }
-    mine(m) { m.envMap = this.env; this.own?.add(m); return m; }
+    mine(m) { m.envMap = this.env; if (this.own) { m.envMapIntensity = 1.6; this.own.add(m); } return m; }
     copy(src, to, each = () => {}) { src.traverse(o => { if (!o.isMesh) return; const q = new THREE.Mesh(o.geometry, this.mat(o.material)); q.name = o.material.name; q.castShadow = q.receiveShadow = true; each(q, o); to.add(q); }); return to; }
     hull() {
       const H = this.H = new THREE.Group(), F = this.fh = new Field(); H.position.set(...PLACES.hangar_hull); H.rotation.z = Math.PI; this.copy(this.game.models.Boat.getObjectByName('HullMesh'), H);
@@ -329,7 +338,7 @@
     if (e.code === 'ArrowLeft' || e.code === 'KeyQ') turn(-1); else if (e.code === 'ArrowRight' || e.code === 'KeyE') turn(1); else if (/^Digit[1-6]$/.test(e.code)) { const J = jobs()[+e.code[5] - 1]; if (J) begin(J.id); } else return; e.preventDefault();
   }
   /** Takes the boat into the boathouse of the club, while it is being built. */
-  async function move(M, rest) { const o = new Outfit(M.game, M.env, M.rooms.works.own); await rest(); o.g.traverse(q => q.layers.set(1)); o.settle(); for (const x of o.g.children) { x.visible = false; M.scene.add(x); } o.H.updateMatrixWorld(true); o.R.updateMatrixWorld(true); o.inv.value.copy(o.R.matrixWorld).invert(); for (const x of [o.H, o.F, o.R, o.T]) { x.traverse(q => { if (q !== o.T && q.parent === o.T) q.visible = true; }); M.go(() => M.R.compile(x, M.cam, M.scene)); await rest(); } for (const t of [o.fh.t, o.fh.tf, o.ff.t, o.ff.tf, o.fr.t, o.fr.tf, o.plate.t]) M.R.initTexture(t); for (const q of o.T.children) q.visible = false; mine = o; return o; }
+  async function move(M, rest) { const o = new Outfit(M.game, M.env, M.rooms.works.own); await rest(); o.g.traverse(q => q.layers.set(1)); o.settle(); for (const x of [...o.g.children]) { x.visible = false; M.scene.add(x); } o.H.updateMatrixWorld(true); o.R.updateMatrixWorld(true); o.inv.value.copy(o.R.matrixWorld).invert(); for (const x of [o.H, o.F, o.R, o.T]) { x.traverse(q => { if (q !== o.T && q.parent === o.T) q.visible = true; }); M.go(() => M.R.compile(x, M.cam, M.scene)); await rest(); } for (const t of [o.fh.t, o.fh.tf, o.ff.t, o.ff.tf, o.fr.t, o.fr.tf, o.plate.t]) M.R.initTexture(t); for (const q of o.T.children) q.visible = false; mine = o; return o; }
   /** The boat in the boathouse as she is now: after sailing, or with new colours. */
   function fresh() { if (mine && !on) mine.settle(); }
 
