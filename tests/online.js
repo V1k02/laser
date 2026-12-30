@@ -57,7 +57,7 @@ const ok = (n, v, x) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ?
     await quick(B); const v = await B.till(v => v && v.n === 'Anna,Boris'); ok('and finds it when there is', v && v.code === a.code, v); ok('two boats: the clock runs', !!(await B.till(v => v && v.at > 0)));
     await C.evaluate(() => { game.openRaces(); Rooms.open(); document.getElementById('rlook').click(); }); await C.waitForSelector('#rfound [data-door]'); ok('it is in the list of open rooms', /2/.test(await C.textContent('#rfound small'))); await C.click('#rfound [data-door]'); ok('and can be joined from there', !!(await C.till(v => v && v.n === names)));
     await A.evaluate(() => { Rooms.room.at = Rooms.room.now() + 500; Rooms.room.tell(); }); ok('the race starts by itself', (await Promise.all([A, B, C].map(p => p.till(v => v && v.race)))).every(Boolean));
-    await A.evaluate(() => Rooms.leave()); ok('and the open room outlives the one who opened it', !!(await B.till(v => v && v.host && v.n === 'Boris,Cyril'))); await wait(1500); const D = await player('Dana'); await quick(D); ok('under its open name', !!(await D.till(v => v && v.n === 'Boris,Cyril,Dana')), await D.see()); await done([A, B, C, D]);
+    /* on a slow computer the name is let go late */ await A.evaluate(() => { const later = window.setTimeout; window.setTimeout = (f, ms, ...q) => later(f, ms === 500 ? 2600 : ms, ...q); Rooms.leave(); }); ok('and the open room outlives the one who opened it', !!(await B.till(v => v && v.host && v.n === 'Boris,Cyril'))); await wait(1500); const D = await player('Dana'); await quick(D); ok('under its open name', !!(await D.till(v => v && v.n === 'Boris,Cyril,Dana')), await D.see()); await done([A, B, C, D]);
   });
 
   await part('away', async () => {

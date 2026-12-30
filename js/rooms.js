@@ -198,20 +198,20 @@
         catch (e) {
           if (e.type === 'unavailable-id') {
             if (done) { this.doors.delete(id); return taken(); }
-            if (!i) { await window.Meet.nap(1200); continue; }
+            if (i < 4) { await window.Meet.nap(1000); continue; }      // the one who had it before has only just gone, and until it is free nobody finds the room
             const a = await this.oust(id);
             if (!here()) break;
             if (a === 'host') return this.demote();
             if (a === 'who' && taken) { this.doors.delete(id); return taken(); }
           }
         }
-        await window.Meet.nap(i < 5 ? 1000 : 4000);      // the one who had it before has only just gone: until then nobody finds the room
+        await window.Meet.nap(4000);
       }
       if (this.doors.get(id) === mark) this.doors.delete(id);
     },
     /** Somebody else has the name. If it is the one who led this room before, they learn that it is led from here now. */
     async oust(id) {
-      const q = this.room; if (!this.line || !q) return ''; let link; try { link = await this.line.call(id); } catch (e) { return ''; }
+      const q = this.room; if (!this.line || !q) return ''; let link; try { link = await this.line.call(id, 4000); } catch (e) { return ''; }
       return new Promise(ok => {
         const t = setTimeout(() => { link.close(); ok(''); }, 3000);
         link.on('data', m => { clearTimeout(t); setTimeout(() => link.close(), 300); ok(m && m.k === 'no' ? m.why : ''); });
