@@ -125,7 +125,7 @@ The main menu is a small sailing club by a lake that you walk around in: the mou
 
 The grounds are there to stroll in. The dock can be walked to its far end and out on all its arms. West of the shop a signpost shows the way along the shore, past an old boat and a willow, to a fire place with a view of the lake; a rose arch leads to a hammock and to the garden walk behind the houses. Labels lead to the dock, the garden and the fire place; clicking one walks there.
 
-Settings, Screen, Main menu switches between the club and the simple menu. The simple menu also comes by itself if the club cannot load, on a connection that asks to save data, and when the page is opened as a file. The club can be seen after about 8 MB the first time (6 MB on a phone); the shop and the full-size pictures of what stands further away follow. On later visits it comes from the browser's own store.
+Settings, Screen, Main menu switches between the club and the simple menu. The simple menu also comes by itself if the club cannot load, on a connection that asks to save data, and when the page is opened as a file. The club can be seen after about 8 MB the first time (6 MB on a phone); the shop, the boathouse and the full-size pictures of what stands further away follow. On later visits it comes from the browser's own store.
 
 ## Code
 
